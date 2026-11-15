@@ -110,7 +110,7 @@ The [coverage matrix](coverage-matrix.md) traces **96 screens and features**: 78
 | Area | Action |
 |---|---|
 | Ownership | Confirmed by the documentation owner on 15 November 2026: Solutions Architect & Development Engineer and document owner Madushanka Weeriyasinghe; business owner Dijital Team, for the platform and all four applications |
-| Document control | One consistent table per manual: title, purpose, version, publication date, status, application version, platform, release reference, Solutions Architect & Development Engineer, business owner, document owner, audience, classification, related documents. Review and approval rows removed (no review yet); the status states this. Verification details moved to section K |
+| Document control | One consistent table per manual: title, purpose, version, publication date, status, application version, platform, release reference, Solutions Architect & Development Engineer, business owner, document owner, audience, classification, related documents. Review and approval rows removed: the documentation owner confirmed that no formal review or approval process applies; the status states this. Verification details moved to section K |
 | Typography | Typographic en and em dashes replaced with standard hyphens across the suite, except where they are part of on-screen labels or quoted application text; PDF header and footer use "-" and "|" |
 
 ## 7. Automated checks

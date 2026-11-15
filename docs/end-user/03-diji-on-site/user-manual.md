@@ -8,7 +8,7 @@
 | Document purpose | Explains how to read on-site attendance activity from fingerprint terminals and, for administrators, keep the feed healthy and identity mappings accurate. |
 | Document version | 1.5 |
 | Publication date | 15 November 2026 |
-| Document status | Final draft. Not yet formally reviewed or approved. Hosted UAT verification is outstanding (see section K). |
+| Document status | Final. No formal review or approval process applies to these manuals. Hosted UAT verification was not performed (see section K). |
 | Application version | Diji On-site v0.4.0 (`onsite-web`), including Identity Management |
 | Platform name | DijiOne by Dijital Team |
 | Release reference | `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit on 15 November 2026) |
@@ -25,12 +25,12 @@ Dates are the dates of the documentation commits in the repository; all revision
 
 | Version | Date | Summary of changes | Prepared by | Review or approval status |
 |---|---|---|---|---|
-| 1.0 | 15 November 2026 | First complete manual: sections A-K, screenshots of the running release code, role matrix, glossary and validation documents. (documentation commit `9974b01`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
-| 1.1 | 15 November 2026 | Publication-readiness pass: Find your section table, release reference, gap-closing screenshots, accuracy corrections, PDF quality fixes; product findings moved to a separate document. (documentation commit `74c284b`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
-| 1.2 | 15 November 2026 | Editorial pass: focused screenshot crops, rewritten role guides, Workflow diagrams index and first set of Mermaid workflow diagrams, new PDF layout. (documentation commit `346d63c`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
-| 1.3 | 15 November 2026 | Final quality pass: redesigned and split diagrams, annotated close-ups, PDF contents with page numbers, role screens, supplier and client explanations, implementation-checked corrections. (documentation commit `7171c00`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
-| 1.4 | 15 November 2026 | Document control and revision history added; information classification and distribution stated; footer shows version and classification. (documentation commit `41923a1`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
-| 1.5 | 15 November 2026 | Document control corrected: confirmed Solutions Architect & Development Engineer, business owner and document owner; unconfirmed review and approval fields removed; standard hyphens used throughout. (this revision) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
+| 1.0 | 15 November 2026 | First complete manual: sections A-K, screenshots of the running release code, role matrix, glossary and validation documents. (documentation commit `9974b01`) | Madushanka Weeriyasinghe | No formal review |
+| 1.1 | 15 November 2026 | Publication-readiness pass: Find your section table, release reference, gap-closing screenshots, accuracy corrections, PDF quality fixes; product findings moved to a separate document. (documentation commit `74c284b`) | Madushanka Weeriyasinghe | No formal review |
+| 1.2 | 15 November 2026 | Editorial pass: focused screenshot crops, rewritten role guides, Workflow diagrams index and first set of Mermaid workflow diagrams, new PDF layout. (documentation commit `346d63c`) | Madushanka Weeriyasinghe | No formal review |
+| 1.3 | 15 November 2026 | Final quality pass: redesigned and split diagrams, annotated close-ups, PDF contents with page numbers, role screens, supplier and client explanations, implementation-checked corrections. (documentation commit `7171c00`) | Madushanka Weeriyasinghe | No formal review |
+| 1.4 | 15 November 2026 | Document control and revision history added; information classification and distribution stated; footer shows version and classification. (documentation commit `41923a1`) | Madushanka Weeriyasinghe | No formal review |
+| 1.5 | 15 November 2026 | Document control corrected: confirmed Solutions Architect & Development Engineer, business owner and document owner; review and approval fields removed (no formal review process applies); standard hyphens used throughout. (this revision) | Madushanka Weeriyasinghe | No formal review |
 
 **Diji On-site by Dijital Team**: on-site attendance activity from fingerprint terminals.
 
