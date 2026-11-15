@@ -12,7 +12,7 @@ The user manuals for the DijiOne platform and its four applications. Written for
 | 3 | [Diji On-site](03-diji-on-site/user-manual.md): on-site attendance from fingerprint terminals | Attendance viewers and administrators | [PDF](pdf/03-diji-on-site-user-manual.pdf) |
 | 4 | [DijiAtWork](04-diji-at-work/user-manual.md): check-in, check-out and attendance corrections | All employees; managers | [PDF](pdf/04-diji-at-work-user-manual.pdf) |
 
-Each manual stands on its own and follows the same structure: Introduction, Getting started, Interface, Roles and permissions, Step-by-step workflows, Role-specific guides, Common scenarios, Troubleshooting and FAQs, Glossary, Quick reference, Document information.
+Each manual stands on its own and follows the same structure: a **Find your section** table and a **Workflow diagrams** index, then Introduction, Getting started, Interface, Roles and permissions, Step-by-step workflows, Role-specific guides, Common scenarios, Troubleshooting and FAQs, Glossary, Quick reference, Document information.
 
 ## Where to start
 
@@ -33,14 +33,16 @@ Each manual stands on its own and follows the same structure: Introduction, Gett
 - [Verification report](validation/verification-report.md): how the documentation was produced and checked
 - [Known limitations](validation/known-limitations.md): what could not be verified, and the remaining UAT checklist
 - [Product findings](validation/product-findings.md): issues for future development, kept separate from the manuals
+- [Diagram inventory](validation/diagram-inventory.md): every workflow diagram, its purpose and type
 
 ## About this documentation
 
 | | |
 |---|---|
-| Version | 1.1, 15 November 2026 (publication-readiness pass) |
+| Version | 1.2, 15 November 2026 (editorial and publication-quality pass, with workflow diagrams) |
 | Based on | DijiOne release line `release/onsite-v1` at commit `b5ce3d4` |
-| Screenshots | 157 genuine captures of the running applications with fictional demonstration data |
+| Screenshots | 157 genuine captures of the running applications with fictional demonstration data (154 shown in the manuals) |
+| Workflow diagrams | 36 Mermaid diagrams written in the Markdown; they render on GitHub and in the PDFs |
 | Source of truth | These Markdown files. The PDFs are generated from them and are not stored in Git. To create them, run `npm ci` once, then `node docs/end-user/tools/build-pdf.mjs` from the repository root. They appear in `docs/end-user/pdf/` and form the PDF package together. |
 | Checks | `node docs/end-user/tools/check-docs.mjs` validates links, images, anchors, required sections and sensitive text. |
 

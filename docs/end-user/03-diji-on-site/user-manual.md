@@ -15,6 +15,7 @@
 
 - [Find your section](#find-your-section)
 
+- [Workflow diagrams](#workflow-diagrams)
 - [A. Introduction](#a-introduction)
 - [B. Getting started](#b-getting-started)
 - [C. Understanding the interface](#c-understanding-the-interface)
@@ -26,6 +27,19 @@
 - [I. Glossary](#i-glossary)
 - [J. Quick reference](#j-quick-reference)
 - [K. Document information](#k-document-information)
+
+## Workflow diagrams
+
+This manual includes 6 workflow diagrams. How to read the flowcharts: **cream** boxes are steps you take, **orange** boxes are steps taken by an administrator or manager, **grey dashed** boxes happen automatically, **green** boxes are done by people outside Dijital Team (clients or suppliers), **red-outlined** boxes are end points where nothing more happens, and diamonds are decisions. Status diagrams show each status as a box; the label on each arrow is what causes the change.
+
+| # | Diagram | Shows | Where | Type |
+|---|---|---|---|---|
+| 1 | From fingerprint punch to Diji On-site | How a punch at an office becomes visible in Diji On-site | [Purpose](#purpose) | `flowchart` |
+| 2 | Is the data current? | How to read the freshness bar and what to do when the feed is stale | [The freshness bar](#the-freshness-bar) | `flowchart` |
+| 3 | Reviewing flagged days | Working through review flags | [E5. Review flagged days](#e5-review-flagged-days) | `flowchart` |
+| 4 | Identity mapping | Mapping a new ZKBioTime ID to a team member | [E7. (Admin) Verify identity mappings](#e7-admin-verify-identity-mappings) | `flowchart` |
+| 5 | Mapping decisions | Which mapping action fits each situation | [E7. (Admin) Verify identity mappings](#e7-admin-verify-identity-mappings) | `flowchart` |
+| 6 | Site enablement | How a new office becomes visible in Diji On-site | [E8. (Admin) Enable a site](#e8-admin-enable-a-site) | `flowchart` |
 
 ---
 
@@ -40,6 +54,26 @@ Each office (a **site**) has fingerprint terminals (ZKBioTime). Every time someo
 - per-person summaries over a period;
 - days that may need a closer look;
 - whether the feed from each office is current.
+
+```mermaid
+---
+title: From fingerprint punch to Diji On-site
+---
+flowchart TD
+  A["Team member taps a fingerprint terminal"]:::user --> B["Punch recorded at the office"]:::auto
+  B --> C["The office's Diji On-site Agent sends it on"]:::auto
+  C --> D["DijiOne copies new events about every minute"]:::auto
+  D --> E{"ZKBioTime ID mapped to a team member for that date?"}
+  E -->|"Yes"| F["Shown in Overview, Today, Activity and Team Members"]:::auto
+  E -->|"No"| G["Kept as an unmapped punch until an admin maps the ID"]:::admin
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+A punch normally appears within about two minutes when the feed is live. Unmapped punches are stored safely and appear once the ID is mapped for the right period.
 
 ### What Diji On-site is not
 
@@ -116,6 +150,29 @@ Every attendance page shows how current the data is:
 When the Agent has not reported recently, a banner warns: "New punches may not be reaching Diji On-site Attendance. Treat 'no activity' with care until the feed is current."
 
 ![Overview with a stale feed](screenshots/03-overview-today-stale.png)
+
+```mermaid
+---
+title: Is the data current?
+---
+flowchart TD
+  A["Read the freshness bar"]:::user --> B{"Feed live?"}
+  B -->|"Feed live"| C["Recent punches are included; read the page normally"]:::user
+  B -->|"Feed stale or Data may be delayed"| D["New punches may be missing; do not treat no activity as absence"]:::user
+  D --> E["Tell an On-site Admin"]:::user
+  E --> F["Admin checks Site Health: Agent heartbeat and recent syncs"]:::admin
+  F --> G{"Does Sync now bring it up to date?"}
+  G -->|"Yes"| C
+  G -->|"No"| H["Contact the person responsible for that office's Agent"]:::admin
+  H --> I["When the Agent resumes, the waiting punches arrive"]:::auto
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Diji On-site cannot restart an office Agent itself. While the feed is stale, check **Latest event received** before drawing conclusions.
 
 ### Review flags
 
@@ -223,6 +280,26 @@ A person with several ZKBioTime IDs appears as one row.
 
 ![Exceptions](screenshots/35-exceptions.png)
 
+```mermaid
+---
+title: Reviewing flagged days
+---
+flowchart TD
+  A["Day flagged, for example Single activity or Possible duplicate tap"]:::auto --> B["Open Exceptions, or Today with Needs review"]:::user
+  B --> C["Look at the day or the team member's profile panel"]:::user
+  C --> D{"Is there an explanation?"}
+  D -->|"Yes"| E["No action needed"]:::user
+  D -->|"No"| F["Follow up with the person or their manager"]:::user
+  F -.-> G["If the ID or mapping looks wrong, tell an On-site Admin"]:::user
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Flags are prompts only. They never change the recorded punches.
+
 ### E6. (Admin) Check feed health and request a sync
 
 1. Open **Site Health**. It shows **LAST MIRROR SYNC**, **LATEST RUN**, **LATEST EVENT RECEIVED**, **AGENT HEARTBEAT**, per-site feed state, **Reconciliation (source vs mirror)** event counts and **Recent syncs** (scheduled every minute; manual requests show as AD_HOC). The page refreshes every 30 seconds.
@@ -245,6 +322,31 @@ A person with several ZKBioTime IDs appears as one row.
 | **Roles** | On-site Admin |
 | **Prerequisites** | Evidence of who owns the ZKBioTime ID and from when (for example an IT enrolment sheet confirmed by HR). |
 | **Start at** | **Identity Management** |
+
+```mermaid
+---
+title: Identity mapping
+---
+flowchart TD
+  A["New ID listed in Unmapped IDs"]:::auto --> B["Admin gathers evidence: who owns the ID, and from when"]:::admin
+  B --> C["Select Map, choose the team member"]:::admin
+  C --> D["Enter Owned from and Verification evidence"]:::admin
+  D --> E["Confirm mapping"]:::admin
+  E --> F{"Warning shown?"}
+  F -->|"No"| G["Mapping Verified"]:::auto
+  F -->|"Yes"| H{"Does your evidence support it?"}
+  H -->|"Yes"| I["Confirm again"]:::admin
+  H -->|"No"| J["Stop and check the evidence"]:::admin
+  I --> G
+  G --> K["Punches in the ownership period appear in attendance views"]:::auto
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+The "Unverified" hint on an unmapped ID is never used automatically. The **Owned from** date comes from your evidence, never from the first punch.
 
 1. Choose the site and period. **Readiness** shows **ZKBIOTIME IDS OBSERVED**, **VERIFIED IDS**, **UNMAPPED IDS**, **UNMAPPED PUNCHES**, **VERIFIED COVERAGE** and **UNRESOLVED CONFLICTS**.
 
@@ -279,9 +381,54 @@ Other actions under **More** on a mapping or ID: **close** a mapping (last owned
 > **Caution:** Mapping changes decide whose attendance a punch counts as. Act only on documented evidence.
 > If the page reports "Identity Management changes are temporarily disabled", mapping changes have been frozen by the system administrators. View-only functions still work.
 
+```mermaid
+---
+title: Mapping decisions
+---
+flowchart LR
+  A{"What changed?"}
+  A -->|"New ID and the owner is known"| B["Map the ID"]:::admin
+  A -->|"Owner left or stopped using the ID"| C["More: close the mapping on the last owned day"]:::admin
+  A -->|"Mapping details were wrong"| D["More: correct, with a reason and the right period"]:::admin
+  A -->|"ID now used by someone else"| E["More: reassign to the new owner from a date"]:::admin
+  A -->|"Suggested association is wrong"| F["More: reject the association"]:::admin
+  A -->|"Owner not known yet"| G["Leave it unmapped until there is evidence"]:::admin
+  B --> H["Change recorded in History"]:::auto
+  C --> H
+  D --> H
+  E --> H
+  F --> H
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Mapping was performed in the running application; close, correct, reassign and reject were checked against the implementation only. Every change is kept in **History**.
+
 ### E8. (Admin) Enable a site
 
 1. Open **Sites**. Sites are discovered from the attendance source and stay **Disabled** until enabled. If none are listed, run **Sync now** on **Site Health** first.
+
+```mermaid
+---
+title: Site enablement
+---
+flowchart TD
+  A["New office starts sending punches"]:::auto --> B["Site discovered: Disabled"]:::auto
+  B --> C["Admin selects Enable"]:::admin
+  C --> D["Enabled: in every Site selector"]:::auto
+  D --> E["Admin maps the site's IDs"]:::admin
+  D -->|"Disable"| B
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Disabling a site only hides it; no data is deleted. If a new office is not listed, run **Sync now** on **Site Health** first.
 
    ![Sites discovered](screenshots/42-sites-discovered.png)
 
@@ -296,22 +443,47 @@ Other actions under **More** on a mapping or ID: **close** a mapping (last owned
 
 ## F. Role-specific operating guides
 
+Each guide below is a complete routine for one role. The workflow references (E1, E7 …) point to more detail and screenshots if you need them.
+
+> **Remember:** Diji On-site shows **recorded activity** (fingerprint punches). It is not an absence, lateness or payroll record. No activity means no recorded punch, not that someone was absent.
+
 ### On-site Viewer
 
-1. **Overview**: choose your site and period; check the freshness bar.
-2. **Today**: who has recorded activity today; use **Needs review**.
-3. **Exceptions**: review flagged days for your area.
-4. **Export to Excel** when you need a copy.
-5. If the feed is stale, tell an On-site Admin before drawing conclusions.
+**Your job:** see who has recorded on-site activity and follow up on days that look unusual.
+
+**Every working day**
+1. Open **Overview**, choose your **Site** and period, and read the **freshness bar** first. If it is not live, the latest punches may be missing (E1).
+2. Open **Today** to see each team member's first and latest activity. Select **Needs review** to show only flagged rows (E2).
+3. For a person you need to look at closely, open **Team Members** and select their name to see their profile panel and recent days (E4).
+
+**Every week**
+- Open **Exceptions** for the past week and work through the flagged days. Flags are prompts only; confirm with the person or their manager before drawing conclusions (E5).
+
+**When you need a copy**
+- On **Today**, select **Export to Excel**. The file downloads straight away (E2).
+
+**If something looks wrong**
+- The freshness bar is stale or an office shows no activity at all: tell an On-site Admin.
+- A person is missing from the lists: their fingerprint ID may not be mapped yet. Tell an On-site Admin.
 
 ### On-site Admin
 
-Daily:
-1. **Site Health**: every enabled site live, Agent heartbeat recent, no failed syncs.
-2. **Identity Management → Readiness**: keep **UNMAPPED IDS** and **UNRESOLVED CONFLICTS** at zero; map new IDs with evidence (E7).
-3. Close or reassign mappings when people leave or terminals are re-enrolled.
+**Your job:** keep the feed live and make sure every punch is matched to the right person.
 
-When a new office comes online: wait for it to appear under **Sites**, **Enable** it (E8), then map its IDs.
+**Every working day**
+
+| # | Where | Check | If not |
+|---|---|---|---|
+| 1 | **Site Health** | Every enabled site is live, **AGENT HEARTBEAT** is recent and **Recent syncs** shows no failures. | Select **Sync now**. If it stays stale, contact the person responsible for that office's Agent (E6). |
+| 2 | **Identity Management** → **Readiness** | **UNMAPPED IDS** and **UNRESOLVED CONFLICTS** are zero. | Map new IDs from documented evidence: **Unmapped IDs** → **Map…** → choose the team member, **Owned from** date and evidence → **Confirm mapping** (E7). |
+| 3 | **Overview** | Activity looks normal for each site. | Investigate with **Today** and **Activity**. |
+
+**When people or offices change**
+- *Someone leaves, or a terminal is re-enrolled:* open their mapping and use **More** to close or reassign it from the right date (E7).
+- *A mapping was wrong:* use **More** → correct, with a reason. **History** keeps every change.
+- *A new office comes online:* run **Sync now** on **Site Health**, then **Sites** → **Enable** the new site (E8), then map its IDs.
+
+> **Caution:** Mapping changes decide whose attendance a punch counts as. Act only on documented evidence, such as an enrolment sheet confirmed by HR.
 
 ---
 
@@ -392,7 +564,7 @@ When a new office comes online: wait for it to appear under **Sites**, **Enable*
 |---|---|
 | Document title | Diji On-site: User Manual |
 | Application | Diji On-site (`onsite-web`) |
-| Document version | 1.1 |
+| Document version | 1.2 |
 | Publication date | 15 November 2026 |
 | Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | onsite-web v0.4.0 (release line commit `b5ce3d4`, including Identity Management) |

@@ -17,6 +17,7 @@
 
 - [Find your section](#find-your-section)
 
+- [Workflow diagrams](#workflow-diagrams)
 - [A. Introduction](#a-introduction)
 - [B. Getting started](#b-getting-started)
 - [C. Understanding the interface](#c-understanding-the-interface)
@@ -28,6 +29,23 @@
 - [I. Glossary](#i-glossary)
 - [J. Quick reference](#j-quick-reference)
 - [K. Document information](#k-document-information)
+
+## Workflow diagrams
+
+This manual includes 10 workflow diagrams. How to read the flowcharts: **cream** boxes are steps you take, **orange** boxes are steps taken by an administrator or manager, **grey dashed** boxes happen automatically, **green** boxes are done by people outside Dijital Team (clients or suppliers), **red-outlined** boxes are end points where nothing more happens, and diamonds are decisions. Status diagrams show each status as a box; the label on each arrow is what causes the change.
+
+| # | Diagram | Shows | Where | Type |
+|---|---|---|---|---|
+| 1 | Recruitment request workflow (overview) | End-to-end: from a Lever posting to what the client sees | [Where the data comes from](#where-the-data-comes-from) | `flowchart` |
+| 2 | Request stage lifecycle | The nine client-facing stages a request moves through | [Status and stage badges](#status-and-stage-badges) | `stateDiagram-v2` |
+| 3 | Client visibility | The checks that decide what a client sees | [What clients can and cannot see](#what-clients-can-and-cannot-see) | `flowchart` |
+| 4 | From Lever posting to talent request | What a sync does with each posting's DTC tag | [E2. Map a Lever posting to a client](#e2-map-a-lever-posting-to-a-client) | `flowchart` |
+| 5 | Mapping changes made by a sync | How a posting's mapping changes when its Lever tag changes | [E2. Map a Lever posting to a client](#e2-map-a-lever-posting-to-a-client) | `flowchart` |
+| 6 | Staff mapping actions | Verify manually, Change, Unmap and Reopen | [E2. Map a Lever posting to a client](#e2-map-a-lever-posting-to-a-client) | `flowchart` |
+| 7 | Candidate sharing | How a candidate becomes visible to the client, and how to hide them again | [E5. Share candidates with the client](#e5-share-candidates-with-the-client) | `flowchart` |
+| 8 | Interview scheduling | Scheduling an interview and recording its outcome | [E7. Schedule an interview and track it](#e7-schedule-an-interview-and-track-it) | `flowchart` |
+| 9 | Client access link lifecycle | The states of a client access link and what changes them | [E10. Give a client access](#e10-give-a-client-access) | `flowchart` |
+| 10 | Request review | The Customer Success review decision on a pending request | [E12. Review a pending request (Customer Success, TA Manager)](#e12-review-a-pending-request-customer-success-ta-manager) | `flowchart` |
 
 ---
 
@@ -50,6 +68,33 @@ Clients who ask Dijital Team to find people often cannot see what is happening a
 4. Lever stages are translated into nine client-friendly stages: **Request Submitted → Requirement Confirmed → Sourcing → Screening → Client Review → Interviews → Offer → Onboarding → Deployed**.
 
 DijiTalentFlow refreshes from Lever automatically every 6 hours, and staff can request a refresh with **Sync now**.
+
+```mermaid
+---
+title: Recruitment request workflow (overview)
+---
+flowchart TD
+  A["Posting in Lever with the tag DTC - Client Name"]:::user --> B["Sync: every 6 hours, or Sync now"]:::auto
+  B --> C{"Posting mapped to a verified client?"}
+  C -->|"No"| D["Listed in Recruitment Postings; the client sees nothing"]:::auto
+  D --> E["TA fixes the tag in Lever or selects Verify manually"]:::user
+  E --> C
+  C -->|"Yes"| F["Talent request appears in All Requests"]:::auto
+  F --> G["TA updates the stage and client-safe status text"]:::user
+  F --> H["TA shares candidates with Client Visible"]:::user
+  F --> I["TA schedules interviews"]:::user
+  G --> J["Client follows progress in the Client Talent Review Workspace"]:::ext
+  H --> J
+  I --> J
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Lever holds the recruitment data; DijiTalentFlow decides what each client may see. Nothing reaches a client until the posting is mapped to that client and staff choose what to share.
+
 
 ### What DijiTalentFlow owns
 
@@ -133,6 +178,35 @@ The top bar reads **Talent Acquisition Workspace**.
 | **Visible** / **Hidden** | Whether a candidate is shared with the client |
 | Posting mapping: **Auto-verified, Manually verified, Manually unmapped, Needs review, Unmapped** | Whether a posting is trusted to belong to a client |
 
+```mermaid
+---
+title: Request stage lifecycle
+---
+stateDiagram-v2
+  state "Request Submitted" as S1
+  state "Requirement Confirmed" as S2
+  state "Sourcing" as S3
+  state "Screening" as S4
+  state "Client Review" as S5
+  state "Interviews" as S6
+  state "Offer" as S7
+  state "Onboarding" as S8
+  state "Deployed" as S9
+  [*] --> S1
+  S1 --> S2
+  S2 --> S3
+  S3 --> S4
+  S4 --> S5
+  S5 --> S6
+  S6 --> S7
+  S7 --> S8
+  S8 --> S9
+  S9 --> [*]
+```
+
+Staff move a request with **Update Stage** (E4); the client sees the new stage, progress and status text straight away. This is the usual order, but **Update Stage** lets you choose any stage, for example to step back when a shortlist is rejected.
+
+
 ### Client portal menu (Client Talent Review Workspace)
 
 **Overview**, **Requests**, **Interviews**, **Sign out**. Everything is read-only.
@@ -184,6 +258,30 @@ Clients see **only**: their own organisation's requests (title, code, stage, cli
 
 Clients **never** see: other clients' data, unshared candidates, candidate contact details, internal messages, document records, Lever-internal stage names, or the fact that a candidate is being considered elsewhere.
 
+```mermaid
+---
+title: Client visibility
+---
+flowchart TD
+  L["Client opens a valid access link"]:::ext --> A{"Posting mapped to this client?"}
+  A -->|"No"| X["Request not shown"]:::stop
+  A -->|"Yes"| B["Client sees the request: title, code, stage, status text, progress"]:::ext
+  B --> C{"Candidate ticked Client Visible?"}
+  C -->|"No"| X2["Candidate not shown"]:::stop
+  C -->|"Yes"| D["Client sees the candidate's client-safe details"]:::ext
+  D --> E{"Interview marked Visible to client?"}
+  E -->|"No"| X3["Interview not shown"]:::stop
+  E -->|"Yes"| F["Client sees the interview with a Join link"]:::ext
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Every level must be switched on for the client to see something. If a client says something is missing, work down this chart.
+
+
 ---
 
 ## E. Step-by-step workflows
@@ -219,6 +317,30 @@ Clients **never** see: other clients' data, unshared candidates, candidate conta
 | **Roles** | All staff (Reopen needs All Clients scope) |
 | **Start at** | **Recruitment Postings** |
 
+```mermaid
+---
+title: From Lever posting to talent request
+---
+flowchart TD
+  A["Lever posting read at sync"]:::auto --> B{"DTC tag on the posting?"}
+  B -->|"None"| U["Unmapped"]:::auto
+  B -->|"One well-formed tag naming a known client"| V["Auto-verified"]:::auto
+  B -->|"Broken tag"| N1["Needs review: MALFORMED_TAG"]:::auto
+  B -->|"Unknown client name"| N2["Needs review: UNKNOWN_CLIENT_IDENTIFIER"]:::auto
+  V --> R["Talent request visible to that client"]:::auto
+  U --> X["Not visible to any client"]:::stop
+  N1 --> X
+  N2 --> X
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+DijiTalentFlow never guesses a client from a title or other text. Postings that are not auto-verified wait for staff (steps below).
+
+
 How mapping works:
 
 - If the posting has exactly one well-formed tag `DTC - <exact client name>`, DijiTalentFlow maps it automatically: **Auto-verified**.
@@ -253,6 +375,43 @@ Steps:
 **Possible problems:** If a correct Lever tag later disagrees with a manual mapping, the manual mapping is kept and a TA Manager is notified of the conflict. Removing a DTC tag from an auto-verified posting reverts it to Unmapped and the client loses visibility at the next sync.
 
 > **Caution:** **Verify manually**, **Change** and **Unmap** change what a client can see.
+
+```mermaid
+---
+title: Mapping changes made by a sync
+---
+flowchart LR
+  UN(["Unmapped"]):::stop -->|"correct DTC tag added in Lever"| AV(["Auto-verified"]):::ext
+  NR(["Needs review"]):::stop -->|"tag fixed in Lever"| AV
+  AV -->|"DTC tag removed in Lever"| UN
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+A sync changes only postings that no one has decided by hand. Each change takes effect at the next sync, every 6 hours or after **Sync now**.
+
+```mermaid
+---
+title: Staff mapping actions
+---
+flowchart TD
+  UN(["Unmapped or Needs review"]):::stop -->|"Verify manually"| MV(["Manually verified"]):::ext
+  AV(["Auto-verified"]):::ext -->|"Change"| MV
+  AV -->|"Unmap"| MU(["Manually unmapped"]):::stop
+  MV -->|"Unmap"| MU
+  MU -->|"Reopen, needs All Clients scope"| UN
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Rounded boxes are mapping statuses; green ones are visible to the client, red-outlined ones are not. **Change** on a **Manually verified** posting moves it to another client and keeps it manually verified. A later sync never overrides a manual decision: a **Manually verified** posting keeps its client even if the Lever tag disagrees (a TA Manager is notified), and a **Manually unmapped** posting stays unmapped until someone selects **Reopen**.
+
 
 ### E3. Find and review talent requests
 
@@ -312,6 +471,29 @@ The **Overview** tab shows description, seniority, location, engagement, target 
 | **Prerequisites** | The request's posting is mapped (E2). |
 | **Start at** | Request → **Candidates** tab (or the **Applications** page) |
 
+```mermaid
+---
+title: Candidate sharing
+---
+flowchart TD
+  A["Candidate applies in Lever to a mapped posting"]:::auto --> B["Listed on the request's Candidates tab as Hidden"]:::auto
+  B --> C{"Should the client review this candidate?"}
+  C -->|"Not yet"| B
+  C -->|"Yes"| D["TA ticks Client Visible"]:::user
+  D --> E["Visible: saved immediately"]:::auto
+  E --> F["Client sees the candidate under Candidates shared with you"]:::ext
+  E --> G["TA unticks Client Visible"]:::user
+  G --> B
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Sharing is per candidate and per request, and takes effect at once. The candidate's stage and status still come from Lever.
+
+
 1. Open the **Candidates** tab. Each row shows **CANDIDATE**, **STAGE** and **STATUS** (both "Synced from Lever") and **CLIENT VISIBLE**.
 
    ![Candidates tab](screenshots/25-request-candidates-tab.png)
@@ -347,6 +529,30 @@ Use this when a candidate already in DijiTalentFlow should be considered for ano
 |---|---|
 | **Roles** | All staff |
 | **Start at** | Request → **Interviews** tab |
+
+```mermaid
+---
+title: Interview scheduling
+---
+flowchart TD
+  A["Request, Interviews tab, Schedule Interview"]:::user --> B["Choose Candidate, Date and Time, Interview Type, Meeting Link"]:::user
+  B --> C{"Internal-only interview?"}
+  C -->|"Yes"| D["Clear Visible to client"]:::user
+  C -->|"No"| E["Leave Visible to client ticked"]:::user
+  D --> F["Saved: on the tab and in Interview Manager"]:::auto
+  E --> F
+  E -.->|"if the candidate is shared"| K["Client sees it under Interviews"]:::ext
+  F --> G["After the interview, set the status in Interview Manager"]:::user
+  G --> H["Scheduled, Completed, Cancelled, Rescheduled or No Show"]:::auto
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+**Visible to client** is ticked by default, so clear it for internal screens. The client only sees an interview when the candidate has also been shared.
+
 
 1. Select **Schedule Interview**.
 
@@ -430,6 +636,27 @@ To see offers, open **Applications** with the Offer filter (the dashboard's **Of
 
 > **Caution:** The link *is* the client's credential. Send it only to the intended contact. One link per contact. Revoke it when an engagement ends.
 
+```mermaid
+---
+title: Client access link lifecycle
+---
+flowchart TD
+  G["Generate access link: shown once, copy it"]:::user --> A(["Active"]):::ext
+  A -->|"Extend"| A
+  A -->|"expiry date passes"| E(["Expired"]):::stop
+  A -->|"Revoke: immediate, no confirmation"| R(["Revoked"]):::stop
+  A -->|"Regenerate"| R
+  A -.->|"Regenerate also issues"| N["A new Active link, shown once"]:::auto
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Rounded boxes are link statuses. A revoked link can never be reactivated; generate a new one instead. **Regenerate** revokes the old link and shows the new link once, so copy it before leaving the page.
+
+
 ### E11. What the client does (Client Talent Review Workspace)
 
 | | |
@@ -468,34 +695,84 @@ If the link is invalid or expired, the client sees "This access link is invalid 
 
 When a request is **Pending Review**, the request header shows **Review Request** to Customer Success and TA Managers, with options to approve, reject or ask for clarification. In the current release requests are created from Lever postings that are already approved, so this button normally does not appear and the dashboard's review section is empty. *(Verified through implementation; no pending request existed to demonstrate.)*
 
+```mermaid
+---
+title: Request review
+---
+flowchart TD
+  A["Request with CS status Pending Review"]:::auto --> B["Customer Success or TA Manager selects Review Request"]:::admin
+  B --> C{"Decision"}
+  C -->|"Approve"| D["Approved"]:::auto
+  C -->|"Ask for clarification"| F["Clarification Required"]:::auto
+  C -->|"Reject"| E["Rejected"]:::stop
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+In the current release requests come from Lever already approved, so this review normally does not occur. The diagram reflects the implementation; it was not demonstrated in the running application.
+
+
 ---
 
 ## F. Role-specific operating guides
 
+Each guide below is a complete routine for one role. The workflow references (E1, E5 …) point to more detail and screenshots if you need them.
+
+> **Remember:** Lever is the source of truth for candidates and stages. DijiTalentFlow decides **what the client can see**. Every action marked with a caution below changes the client's view immediately.
+
 ### Talent Acquisition Member
 
-Daily routine:
-1. **Operations Dashboard**: check "Up to date"; look at tiles.
-2. **Recruitment Postings** → **Needs review** and **Unmapped**: fix tags in Lever or **Verify manually** (E2).
-3. **All Requests**: update stage and client-facing text where progress has moved (E4).
-4. On each active request, share the right candidates (E5) and schedule interviews (E7).
-5. **Interview Manager**: mark yesterday's interviews **Completed**, **No Show** and so on.
-6. **Client Access Links**: create, extend or revoke links as engagements change (E10).
+**Your job:** keep each client's view of their requests accurate, current and appropriate.
+
+**Every working day**
+
+| # | Where | What to do |
+|---|---|---|
+| 1 | **Operations Dashboard** | Check the **Recruitment data (Lever)** panel says **Up to date** with a recent time. Use **Sync now** only if you need changes made in Lever in the last few hours (E1). |
+| 2 | **Recruitment Postings** → **Needs review** and **Unmapped** | Fix the `DTC - <Client Name>` tag in Lever (preferred), or select **Verify manually**, choose the client and **Save**. Until a posting is mapped, the client cannot see the request (E2). |
+| 3 | **All Requests** | For each request where progress has moved, select **Update Stage** and write client-safe status text (E4). |
+| 4 | Request → **Candidates** | Tick **Client Visible** for each candidate the client should review. Untick to hide (E5). |
+| 5 | Request → **Interviews** | **Schedule Interview** for new interviews. Clear **Visible to client** for internal-only ones (E7). |
+| 6 | **Interview Manager** | Set yesterday's interviews to **Completed**, **No Show**, **Cancelled** or **Rescheduled** (E7). |
+
+**As needed**
+- *A client contact needs access:* **Client Access Links** → choose the client, contact and expiry → **Generate access link** → **Copy link** and send it yourself. The link is shown once (E10).
+- *A link is about to expire:* **Extend** it. *Lost or shared with the wrong person:* **Regenerate** (the old link stops) or **Revoke** (immediate, no confirmation) (E10).
+- *An engagement ends:* **Revoke** the client's links.
+- *Considering a pool candidate for another request:* request → **Candidates** → **Add Candidate** (E6).
+- *Internal note or document record:* use the request's **Messages** or **Documents** tab. Clients never see these (E8).
+
+> **Caution:** **Client Visible**, **Update Stage** text, **Verify manually**, **Change**, **Unmap** and access links all change what a client sees. Write status text as if the client is reading it, because they are.
 
 ### Customer Success
 
-All of the above, plus watch **NEEDS ATTENTION — PENDING CUSTOMER SUCCESS REVIEW** on the dashboard and use **Review Request** when it appears (E12). Customer Success often owns client relationships, so typically manages access links and the client-facing wording.
+**Your job:** everything in the TA Member routine, plus owning the client relationship.
+
+- Check **NEEDS ATTENTION — PENDING CUSTOMER SUCCESS REVIEW** on the dashboard. In the current release it is normally empty; if a request appears, open it and select **Review Request** to approve, reject or ask for clarification (E12).
+- Usually you manage the client's access links and agree the client-facing wording with the TA team (E4, E10).
 
 ### TA Manager
 
-All of the above, plus:
-- Watch notifications for **mapping conflicts** (a Lever tag disagrees with a manual mapping) and **scheduled sync failures**.
-- Use **Reopen** on postings (requires All Clients scope) when a manually unmapped posting should be reconsidered.
-- Ask a Platform Admin to adjust team members' client scope.
+**Your job:** everything in the Customer Success routine, plus keeping the data trustworthy.
+
+- **Notifications**: act on **mapping conflicts** (a Lever tag disagrees with a manual mapping; the manual mapping is kept until you decide) and on **scheduled sync failures** (E1, E2).
+- **Recruitment Postings**: use **Reopen** on a manually unmapped posting that should be reconsidered (needs **All Clients** scope) (E2).
+- Ask a Platform Admin to adjust a team member's client scope when their portfolio changes.
 
 ### Client contact (Talent Client)
 
-Open the link you received, then use **Overview**, **Requests** and **Interviews**. Everything is read-only. Ask your Dijital Team contact for a new link when yours expires, or if you need to see a candidate who is not listed.
+**Your job:** follow the progress of your organisation's requests and review the candidates shared with you.
+
+1. Open the access link you received from Dijital Team. Keep it private: anyone with the link can see your workspace.
+2. **Overview**: your active requests, candidates in process, interviews this week and offers in progress.
+3. **Requests**: open a request to see its stage and the candidates shared with you.
+4. **Interviews**: upcoming interviews, with a **Join** link for online interviews.
+5. Select **Sign out** when you finish, especially on a shared computer.
+
+Everything is read-only. If your link has expired, or you expected to see a candidate who is not listed, contact your Dijital Team contact (E11).
 
 ---
 
@@ -586,7 +863,7 @@ Open the second request → **Add Candidate** → choose the existing candidate.
 |---|---|
 | Document title | DijiTalentFlow: User Manual |
 | Application | DijiTalentFlow (Talent Acquisition Workspace `talent-web`; Client Talent Review Workspace `talentflow-portal-web`) |
-| Document version | 1.1 |
+| Document version | 1.2 |
 | Publication date | 15 November 2026 |
 | Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | talent-web v1.1.0; Client Talent Review Workspace v1.0.2 (release line commit `b5ce3d4`) |

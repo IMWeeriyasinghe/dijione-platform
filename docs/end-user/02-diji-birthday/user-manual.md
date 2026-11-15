@@ -16,6 +16,7 @@
 
 - [Find your section](#find-your-section)
 
+- [Workflow diagrams](#workflow-diagrams)
 - [A. Introduction](#a-introduction)
 - [B. Getting started](#b-getting-started)
 - [C. Understanding the interface](#c-understanding-the-interface)
@@ -27,6 +28,20 @@
 - [I. Glossary](#i-glossary)
 - [J. Quick reference](#j-quick-reference)
 - [K. Document information](#k-document-information)
+
+## Workflow diagrams
+
+This manual includes 7 workflow diagrams. How to read the flowcharts: **cream** boxes are steps you take, **orange** boxes are steps taken by an administrator or manager, **grey dashed** boxes happen automatically, **green** boxes are done by people outside Dijital Team (clients or suppliers), **red-outlined** boxes are end points where nothing more happens, and diamonds are decisions. Status diagrams show each status as a box; the label on each arrow is what causes the change.
+
+| # | Diagram | Shows | Where | Type |
+|---|---|---|---|---|
+| 1 | Birthday cake workflow (overview) | End-to-end: from detection to a completed delivery | [Purpose](#purpose) | `flowchart` |
+| 2 | Order status lifecycle | How a cake order moves between statuses, and what causes each move | [Order statuses](#order-statuses) | `stateDiagram-v2` |
+| 3 | Address verification and release | The routine P&C step and the two possible results | [E3. Verify an address and release an order (the routine step)](#e3-verify-an-address-and-release-an-order-the-routine-step) | `flowchart` |
+| 4 | Requires Attention | Fixing an order that has an exception | [E4. Resolve an order that needs attention](#e4-resolve-an-order-that-needs-attention) | `flowchart` |
+| 5 | On Hold decision | Choosing what to do with a short-notice order | [E5. Decide on an order that is on hold](#e5-decide-on-an-order-that-is-on-hold) | `flowchart` |
+| 6 | Supplier fulfilment | The supplier's steps in the Supplier Portal, and what happens when there is a problem | [E12. Supplier Portal: what the supplier does](#e12-supplier-portal-what-the-supplier-does) | `flowchart` |
+| 7 | Who does what | Responsibilities of the system, P&C and the supplier for each order | [F. Role-specific operating guides](#f-role-specific-operating-guides) | `flowchart` |
 
 ---
 
@@ -43,6 +58,30 @@ Dijital Team sends a birthday cake to each eligible team member. DIJI Birthday a
 5. **Completion (automatic):** a delivered order becomes **Completed**.
 
 People only need to act on **exceptions**: missing data, short notice, holds, supplier problems.
+
+```mermaid
+---
+title: Birthday cake workflow (overview)
+---
+flowchart TD
+  A["Daily scan reads team members from BambooHR"]:::auto --> B["Cake order created: Pending Verification"]:::auto
+  B --> C["P&C confirms the address with the team member and selects Verify Address"]:::admin
+  C --> D["Released and emailed to the supplier: Sent To Supplier"]:::auto
+  D --> E["Supplier accepts, prepares, delivers and selects Mark Delivered"]:::ext
+  E --> F["Completed automatically"]:::auto
+  A -.->|"data missing"| X["Requires Attention: P&C fixes it"]:::admin
+  A -.->|"too little notice"| Y["On Hold: P&C decides"]:::admin
+  X -.-> C
+  Y -.-> C
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+In a normal birthday, verifying the address is the only step a person takes inside Dijital Team. Everything else is automatic or done by the supplier.
+
 
 ### What happens automatically and what people do
 
@@ -120,7 +159,7 @@ Before the first detection run the dashboard is empty and Detection health shows
 | **Requires Attention** | Something is missing or wrong (the exception is shown) | P&C: fix it |
 | **On Hold** | Paused, for example lead time too short | P&C: decide |
 | **Sent To Supplier** | Released; waiting for the supplier | Supplier: accept |
-| **Change Requested** | Supplier asked for a change | P&C |
+| **Change Requested** | Exists in the status list, but the Supplier Portal does not set it in this release: a supplier's **Request a change** is recorded as an open issue and the status stays the same | P&C (resolve the issue) |
 | **Confirmed** | Supplier accepted | Supplier |
 | **Preparing** | Supplier is preparing it | Supplier |
 | **Out for Delivery** | On the way | Supplier |
@@ -128,6 +167,45 @@ Before the first detection run the dashboard is empty and Detection health shows
 | **Completed** | Finished (set automatically after delivery) | — |
 | **Unable to Fulfil** | Supplier cannot do it | P&C |
 | **Cancelled** | Cancelled | — (can be reopened by an admin) |
+
+```mermaid
+---
+title: Order status lifecycle
+---
+stateDiagram-v2
+  state "Pending Verification" as PV
+  state "Requires Review" as RR
+  state "Requires Attention" as RA
+  state "On Hold" as OH
+  state "Sent To Supplier" as SS
+  state "Confirmed" as CF
+  state "Preparing" as PR
+  state "Out for Delivery" as OD
+  state "Delivered" as DL
+  state "Completed" as CO
+  state "Unable to Fulfil" as UF
+  [*] --> PV : Detection
+  [*] --> RA : Detection, data missing
+  [*] --> OH : Detection, lead time too short
+  PV --> SS : Verify Address, standard order
+  PV --> RR : Verify Address, flagged order
+  RR --> SS : Confirm and Release
+  RA --> PV : Cause fixed
+  RA --> SS : Send to Supplier
+  OH --> PV : Released or rescheduled
+  SS --> CF : Supplier accepts
+  CF --> PR : Start Preparing
+  PR --> OD : Out for Delivery
+  OD --> DL : Mark Delivered
+  DL --> CO : Automatic
+  SS --> UF : Supplier cannot fulfil
+  CF --> UF : Supplier cannot fulfil
+  PR --> UF : Supplier cannot fulfil
+  CO --> [*]
+```
+
+Not shown, to keep the chart readable: **Hold** can pause an order at most steps before the supplier accepts; **Cancel** (with a reason) is possible at any step up to **Out for Delivery**, and a cancelled order can be reopened by an admin. An **Unable to Fulfil** order needs a P&C decision: reassign the supplier and send it again, or cancel.
+
 
 ### Lead time classes
 
@@ -206,24 +284,50 @@ The note under the filters explains that team-member data refreshes from BambooH
 | **Prerequisites** | You have confirmed the address directly with the team member. DIJI Birthday does not contact team members. |
 | **Start at** | Dashboard → **Address verification required**, or **Cake Orders** |
 
+```mermaid
+---
+title: Address verification and release
+---
+flowchart TD
+  A["Order: Pending Verification"]:::auto --> B["P&C confirms the address directly with the team member"]:::admin
+  B --> C{"Address correct?"}
+  C -->|"No"| D["Edit address"]:::admin
+  C -->|"Yes"| E["Check Fulfilment Assignment"]:::admin
+  D --> E
+  E --> F["Select Verify Address, no confirmation step"]:::admin
+  F --> G{"Order flagged for review?"}
+  G -->|"No, standard order"| H["Released at once: Sent To Supplier, supplier emailed"]:::auto
+  G -->|"Yes"| I["Requires Review"]:::auto
+  I --> J["P&C checks it and selects Confirm and Release"]:::admin
+  J --> H
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Verifying the address is the approval: for a standard order there is no separate release step. Verify only when you have confirmed the address with the team member.
+
+
 1. Open the order. The header shows the reference (for example `BDAY-EMP101-2026-00001`), status, team member and office, and the action buttons **Verify Address**, **Confirm & Release**, **Send to Supplier**, **Resend**, **Hold**, **Release**, **Cancel**, **Delete**. Buttons that do not apply are greyed out.
 
-   ![Order detail](screenshots/22-order-detail-top.png)
+   ![Order header and details](screenshots/22-order-detail-top.png)
 
-2. Scroll to **Address Verification** and check the address (source: BambooHR). If it is wrong, select **Edit address** and correct it.
-3. Check **Fulfilment Assignment** (supplier, delivery date, product, cake variant). Change only for an exception, then **Save assignment**.
+2. Scroll down to **Address Verification** and check the address (source: BambooHR). If it is wrong, select **Edit address** and correct it.
+3. Check **Fulfilment Assignment** (supplier, delivery date, product, cake variant). The system fills these in; change them only for an exception, then select **Save assignment**.
 
-   ![Full order page](screenshots/23-order-detail-full.png)
+   ![Fulfilment Assignment and Address Verification before verification](screenshots/23-order-detail-full.png)
 
-4. Select **Verify Address**.
+4. Select **Verify Address** at the top of the order.
 
-**Expected result:** It takes effect immediately, with no confirmation dialog. The address becomes **VERIFIED** and a standard order is released automatically: status **Sent To Supplier**, **RELEASED** shows "system (auto-released)", and the timeline records **Auto Released** and **Email Sent**.
+**Expected result:** It takes effect immediately, with no confirmation dialog. A standard order is released at once: the status becomes **Sent To Supplier**, **RELEASED** shows "system (auto-released)", and the **Raw event log** on the right records **Auto Released** and **Email Sent**.
 
-![Order released to supplier](screenshots/26-verify-address.png)
+![Order released to the supplier](screenshots/26-verify-address.png)
 
-The full order page after release shows the verified address and the complete timeline:
+Further down, the address card now shows **Verified**:
 
-![Order page after release](screenshots/27-order-sent-to-supplier.png)
+![Address Verification after verification](screenshots/27-order-sent-to-supplier.png)
 
 **Possible results instead:**
 - A flagged order goes to **Requires Review**. Check it and select **Confirm & Release**.
@@ -237,6 +341,30 @@ The full order page after release shows the verified address and the complete ti
 2. Fix the cause: edit the address, assign a supplier or cake in **Fulfilment Assignment**, or correct the source data in BambooHR (it is picked up by the next scan).
 3. Then verify the address (E3) or use **Send to Supplier** as appropriate.
 
+```mermaid
+---
+title: Requires Attention
+---
+flowchart TD
+  A["Order: Requires Attention"]:::auto --> B["Read the EXCEPTION field"]:::admin
+  B --> C{"What is wrong?"}
+  C -->|"Address"| D["Edit address on the order"]:::admin
+  C -->|"No supplier or no default cake"| E["Set it in Fulfilment Assignment"]:::admin
+  C -->|"Email or other BambooHR data"| F["Correct it in BambooHR; the next scan picks it up"]:::admin
+  D --> G["Verify Address, or Send to Supplier"]:::admin
+  E --> G
+  F --> G
+  G --> H["Sent To Supplier"]:::auto
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+The order cannot go to a supplier until the cause is fixed. Fixing data in BambooHR takes effect at the next daily scan.
+
+
 ### E5. Decide on an order that is on hold
 
 ![Order on hold for short lead time](screenshots/28-order-on-hold.png)
@@ -248,6 +376,28 @@ An order placed on hold by the system shows a banner such as **On hold — lead 
 - **Cancel order**.
 
 The timeline explains why, for example "Birthday falls on a supplier non-working day; default delivery date set to …".
+
+```mermaid
+---
+title: On Hold decision
+---
+flowchart TD
+  A["Order: On Hold, lead time is too short"]:::auto --> B["Check with the supplier"]:::admin
+  B --> C{"Can the supplier still deliver?"}
+  C -->|"Yes, on the original date"| D["Expedite anyway"]:::admin
+  C -->|"Only on a later date"| E["Change delivery date"]:::admin
+  C -->|"No"| F["Cancel order"]:::stop
+  D --> G["Order continues towards the supplier"]:::auto
+  E --> G
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Always speak to the supplier before choosing **Expedite anyway**. A manually held order (E6) is resumed with **Release** instead.
+
 
 ### E6. Hold, release or cancel an order manually
 
@@ -264,13 +414,18 @@ The timeline explains why, for example "Birthday falls on a supplier non-working
 
 ### E7. Communicate with the supplier about an order
 
-On the order's **Timeline** you can write a message and select **Send**. Tick **Also email the supplier a copy** to email it as well. Every email and portal message appears on the timeline on both sides. The **Raw event log** lists every system event.
+1. Scroll to the order's **Timeline**, type your message and select **Send**.
+2. Tick **Also email the supplier a copy** if the supplier should also receive it by email.
+
+Every email and portal message appears on the timeline, for you and for the supplier. The **Raw event log** on the right gives a one-line summary of every system event and is the quickest way to see an order's history.
+
+> **Note:** In this release, an email recorded on the timeline is displayed as its formatting code rather than as a formatted message. The content is correct; use the Raw event log for a quick overview. This is recorded as product finding PF-05.
 
 ### E8. Follow an order to completion
 
-After release, watch the status change as the supplier works: **Sent To Supplier → Confirmed → Preparing → Out for Delivery → Delivered → Completed**.
+After release, watch the status change as the supplier works: **Sent To Supplier → Confirmed → Preparing → Out for Delivery → Delivered → Completed**. Each supplier step appears in the **Raw event log** with the time and the supplier user who made it.
 
-![Order completed (internal view)](screenshots/69-order-completed-internal.png)
+![Completed order with every supplier step in the Raw event log](screenshots/69-order-completed-internal.png)
 
 The dashboard cards **Awaiting supplier acceptance**, **Acceptance overdue**, **Deliveries today at risk** and **Overdue deliveries** tell you when to chase the supplier.
 
@@ -324,6 +479,34 @@ When a supplier replies by email and DIJI Birthday cannot safely tell which orde
 | **Roles** | Birthday Supplier |
 | **Start at** | Supplier Portal |
 
+```mermaid
+---
+title: Supplier fulfilment
+---
+flowchart TD
+  A["New order: Awaiting Your Acceptance"]:::ext --> B["Accept"]:::ext
+  B --> C["Accepted"]:::ext
+  C --> D["Start Preparing"]:::ext
+  D --> E["Preparing"]:::ext
+  E --> F["Out for Delivery"]:::ext
+  F --> G["Mark Delivered"]:::ext
+  G --> H["Completed automatically"]:::auto
+  A -.-> P["Report a Problem"]:::ext
+  C -.-> P
+  E -.-> P
+  P --> Q{"Problem type"}
+  Q -->|"Cannot fulfil this order"| R["Status Unable to Fulfil; Dijital Team reassigns or cancels"]:::admin
+  Q -->|"Request a change, Delivery problem or Other"| S["Recorded as an open issue; status unchanged; Dijital Team decides"]:::admin
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+The supplier always has one next-step button. Only **Cannot fulfil this order** changes the order's status; every other problem is recorded on the order for Dijital Team to resolve.
+
+
 1. **Dashboard**: "Start with Needs your attention." Tiles: **New — accept these**, **Due today**, **Overdue**, **Open problems**; in progress: **Due tomorrow**, **Preparing**, **Out for delivery**; done: **Completed today**.
 
    ![Supplier dashboard](screenshots/61-supplier-dashboard.png)
@@ -332,22 +515,19 @@ When a supplier replies by email and DIJI Birthday cannot safely tell which orde
 
    ![Supplier orders](screenshots/62-supplier-orders.png)
 
-3. Open an order to see **Fulfilment Details** (delivery date, product, quantity, delivery address) and **Order activity & messages**.
+3. Open an order to see **Fulfilment Details** (delivery date, product, quantity, delivery address). **Order activity & messages**, further down, lists the emails and messages about the order.
 
    ![Supplier order detail](screenshots/63-supplier-order-detail.png)
 
-4. Progress the order with the single next-step button:
-   **Accept** → **Start Preparing** → **Out for Delivery** → **Mark Delivered**.
+4. Progress the order with the single next-step button at the top right. It changes after each step: **Accept** → **Start Preparing** → **Out for Delivery** → **Mark Delivered**. For example, after **Accept** the order shows **Accepted** and the button becomes **Start Preparing**:
 
    ![After Accept](screenshots/65-supplier-after-accept.png)
-   ![After Start Preparing](screenshots/66-supplier-after-start-preparing.png)
-   ![After Out for Delivery](screenshots/67-supplier-after-out-for-delivery.png)
 
 5. After **Mark Delivered**, the order becomes **Completed** automatically: "This order is completed — no further action is needed."
 
    ![Completed in the portal](screenshots/68-supplier-after-mark-delivered.png)
 
-6. If something is wrong, select **Report a Problem**, choose **Request a change**, **Cannot fulfil this order**, **Delivery problem** or **Other**, enter **Detail** and **Submit**. Dijital Team is alerted.
+6. If something is wrong, select **Report a Problem**, choose **Request a change**, **Cannot fulfil this order**, **Delivery problem** or **Other**, enter **Detail** and **Submit**. Dijital Team is alerted. **Cannot fulfil this order** changes the status to **Unable to Fulfil**; the other types are recorded as an open issue and the status does not change.
 
    ![Report a Problem](screenshots/64-supplier-report-problem.png)
 
@@ -357,25 +537,96 @@ When a supplier replies by email and DIJI Birthday cannot safely tell which orde
 
 ## F. Role-specific operating guides
 
+Each guide below is a complete routine for one role. Follow it top to bottom; the workflow references (E1, E3 …) are there only if you want more detail or screenshots.
+
+```mermaid
+---
+title: Who does what
+---
+flowchart TD
+  subgraph SYS["Automatic"]
+    S1["Detect birthdays and create orders"]:::auto
+    S2["Release and email the supplier"]:::auto
+    S3["Complete the order after delivery"]:::auto
+  end
+  subgraph PC["P&C: Birthday Admin"]
+    P1["Verify the address"]:::admin
+    P2["Resolve exceptions and holds"]:::admin
+    P3["Chase late suppliers"]:::admin
+  end
+  subgraph SUP["Supplier"]
+    U1["Accept the order"]:::ext
+    U2["Prepare and deliver"]:::ext
+    U3["Mark Delivered"]:::ext
+  end
+  S1 --> P1
+  P1 --> S2
+  S2 --> U1
+  U1 --> U2
+  U2 --> U3
+  U3 --> S3
+  P2 -.-> P1
+  P3 -.-> U1
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+The handoffs are: system to P&C (a new order to verify), P&C to supplier (release), and supplier back to the system (delivered). The HR/Birthday User role only views orders.
+
+
 ### HR/Birthday Admin (P&C)
 
-Every working day:
-1. **Dashboard**: check **Detection health** and every non-zero card (E1).
-2. **Address verification required** / **Verification overdue**: confirm addresses with team members and **Verify Address** (E3). Respect each order's **VERIFY BY** date.
-3. **Exceptions** and **On hold**: resolve (E4, E5).
-4. **Awaiting supplier acceptance** / **Acceptance overdue**: chase the supplier (E7).
-5. **Deliveries today at risk** / **Overdue deliveries**: contact the supplier.
-6. **Unmatched Email**: link or dismiss (E11).
+**Your job:** make sure every eligible team member's cake reaches the right address on time. The system does most of the work; you verify addresses and handle exceptions.
 
-Periodically: keep suppliers, locations, cakes and supplier users current (E10).
+**Every working day (about 10 minutes)**
+
+| # | Where | What to do | If you find something |
+|---|---|---|---|
+| 1 | **Dashboard** → **Detection health** | Confirm it does not say **Attention**. | **Attention** means no successful scan in 26 hours. Existing orders are safe; tell your DijiOne support contact if it persists. (E1) |
+| 2 | **Address verification required** and **Verification overdue** cards | Open each order. Confirm the address directly with the team member (DIJI Birthday does not contact them). Correct it with **Edit address** if needed, then select **Verify Address**. Work in **VERIFY BY** date order. | A standard order is released to the supplier immediately and the supplier is emailed. A flagged order moves to **Requires Review**: check it and select **Confirm & Release**. (E3) |
+| 3 | **Exceptions** card | Read the **EXCEPTION** field and fix the cause: address, supplier or cake in **Fulfilment Assignment**, or the data in BambooHR. | Then verify the address or select **Send to Supplier**. (E4) |
+| 4 | **On hold — needs a decision** card | Check with the supplier, then choose **Expedite anyway**, **Change delivery date** or **Cancel order**. | (E5) |
+| 5 | **Awaiting supplier acceptance** and **Acceptance overdue** cards | Message the supplier on the order's **Timeline** (tick **Also email the supplier a copy**), or call them. Use **Resend** if they did not receive the order. | (E7) |
+| 6 | **Deliveries today at risk** and **Overdue deliveries** cards | Contact the supplier the same day. | If they cannot deliver, reassign the supplier or cancel. (G) |
+| 7 | **Unmatched Email** | Link each email to its order, or dismiss it. | (E11) |
+
+**Every week**
+- Open **Upcoming Birthdays** with **Next 14 days** and the **Needs Attention** group to catch missing data early (E2).
+- Check **Open issues** on the dashboard for supplier problems that are still open.
+
+**When something changes**
+- *New supplier, office or cake:* **Suppliers** → set up locations, catalogue and supplier users, and clear every item under **Setup readiness** (E10).
+- *Supplier contact leaves:* deactivate their supplier user straight away; this removes their portal access.
+- *An order was cancelled by mistake:* an admin can reopen it.
+
+> **Remember:** **Verify Address** acts immediately, with no confirmation, and emails the supplier. **Send Invite** emails the supplier contact. Only verify when you have confirmed the address with the team member.
 
 ### HR/Birthday User
 
-Use the Dashboard, Upcoming Birthdays and Cake Orders to see status. You cannot change orders; ask a Birthday Admin.
+**Your job:** keep informed. You can see everything but cannot change anything.
+
+- **Dashboard**: what needs attention today and the status of current orders.
+- **Upcoming Birthdays**: who has a birthday coming up and the state of their cake order.
+- **Cake Orders**: open any order to see its details and history (no action buttons are shown).
+- **Suppliers**: supplier contact details.
+
+If an order needs action, tell a Birthday Admin and give them the order reference (for example `BDAY-EMP101-2026-00001`).
 
 ### Supplier
 
-Check **New — accept these** every day; accept promptly; move each order through **Start Preparing**, **Out for Delivery** and **Mark Delivered** on the day; use **Report a Problem** as soon as you foresee an issue.
+**Your job:** accept and deliver each order on time, and tell Dijital Team early about any problem.
+
+**Every working day**
+1. Sign in to the Supplier Portal with **Sign in with Microsoft**.
+2. On the **Dashboard**, open **New — accept these** and select **Accept** on each new order as soon as you can.
+3. Check **Due today** and **Overdue**. For each order, use the next-step button as you work: **Start Preparing**, **Out for Delivery**, and **Mark Delivered** when it has been handed over.
+4. If you cannot meet a date, need a change or have a delivery problem, open the order and select **Report a Problem** straight away. Dijital Team is alerted.
+5. To ask a question about an order, use the message box on the order and select **Send**.
+
+The delivery address appears only after Dijital Team has verified it. You see only your own business's orders. (E12)
 
 ---
 
@@ -462,7 +713,7 @@ Check **New — accept these** every day; accept promptly; move each order throu
 |---|---|
 | Document title | DIJI Birthday: User Manual |
 | Application | DIJI Birthday (internal `birthday-web`, shown as "DijiBirthday"; Supplier Portal `birthday-supplier-web`) |
-| Document version | 1.1 |
+| Document version | 1.2 |
 | Publication date | 15 November 2026 |
 | Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | birthday-web v1.2.0; Supplier Portal v1.1.0 (release line commit `b5ce3d4`) |

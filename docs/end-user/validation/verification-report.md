@@ -1,6 +1,6 @@
 # Verification report
 
-How the DijiOne end-user documentation (**version 1.1**, 15 November 2026) was produced and checked, and how far its evidence goes. Version 1.0 was the first complete draft. Version 1.1 is the publication-readiness pass: review, gap closing, PDF quality fixes and separated findings.
+How the DijiOne end-user documentation (**version 1.2**, 15 November 2026) was produced and checked, and how far its evidence goes. Version 1.0 was the first complete draft. Version 1.1 was the publication-readiness pass: review, gap closing, PDF quality fixes and separated findings. Version 1.2 is the editorial and publication-quality pass, and adds workflow diagrams (section 6a).
 
 ## 1. Source and environment
 
@@ -69,37 +69,53 @@ The [coverage matrix](coverage-matrix.md) traces **96 screens and features**: 78
 | Findings | Product issues moved into a separate [product-findings.md](product-findings.md) (12 items). The UAT checklist is in [known-limitations.md](known-limitations.md) |
 | PDF quality | Tall full-page screenshots are now split into page-width slices instead of being shrunk; phone captures are shown at phone size; sans-serif header and footer; cover metadata read from each manual's section K |
 
+## 6a. Version 1.2 editorial pass and workflow diagrams
+
+| Area | Action |
+|---|---|
+| Screenshots | Nine tall or noisy captures cropped to the relevant part of the screen, including every DIJI Birthday capture that showed the raw-HTML email timeline (PF-05). Three near-duplicate captures removed from the manuals (kept as evidence). No screenshot was retouched or recaptured. 154 screenshots are now shown |
+| Instructions and screenshots together | In the PDFs every screenshot is a numbered, captioned figure kept on the same page as the instruction above it; small screenshots on adjacent lines are placed side by side |
+| Role-specific guides (section F) | Rewritten in all five manuals as complete routines (daily, weekly, when something changes) with the key steps and cautions inline, so a reader can work from section F alone |
+| Accuracy | DIJI Birthday: the **Change Requested** status description and the Supplier Portal problem types corrected to match the implementation (new finding PF-13). Platform: the "Coming Soon" Guide note merged into the Guide description |
+| Workflow diagrams | **36 Mermaid diagrams** added (Platform 6, DijiTalentFlow 10, DIJI Birthday 7, Diji On-site 6, DijiAtWork 7): one overview per application, status lifecycles, role handoffs and exception decisions. Each has a title, a short explanation below it and an entry in the manual's **Workflow diagrams** index. Full list: [diagram-inventory.md](diagram-inventory.md) |
+| Diagram sources | Statuses and transitions were checked against the implementation before drawing: DIJI Birthday order transitions, supplier problem handling and reopen; DijiTalentFlow posting mapping (verify, change, unmap, reopen), access-link states and review statuses. Diagrams use the exact on-screen status names |
+| Typography and layout | New PDF stylesheet: consistent type scale, key/value tables for workflow summaries, repeated table headers, sub-headings and lead-in lines kept with their content, notes kept with the text above them; only sections A (after the index) and F start a new page |
+
 ## 7. Automated checks
 
 `node docs/end-user/tools/check-docs.mjs` checks relative links, image references, in-page anchors, the presence of sections A–K, placeholder text, screenshots not in the manifest, and sensitive patterns (tokens, secrets, client identifier slugs, company email addresses, raw access-link secrets, retired shorthand names for DijiOne).
 
 | Run | Result |
 |---|---|
-| Final | **PASSED: no errors.** 13 Markdown files, 309 links, 157 image references, 157 screenshots; 0 broken links, 0 missing images, 0 missing anchors |
+| v1.1 final | **PASSED: no errors.** 13 Markdown files, 309 links, 157 image references, 157 screenshots |
+| v1.2 final | **PASSED: no errors.** 13 Markdown files, 352 links, 154 image references, 157 screenshots; 0 broken links, 0 missing images, 0 missing anchors. 3 warnings: the screenshots kept as evidence but not shown (manifest notes) |
 
 ## 8. PDF generation and visual QA
 
-`node docs/end-user/tools/build-pdf.mjs` regenerated all five PDFs from a clean `pdf/` folder (run twice to confirm it is repeatable). They are not stored in Git.
+`node docs/end-user/tools/build-pdf.mjs` regenerated all five PDFs from a clean `pdf/` folder. They are not stored in Git. The build renders the Mermaid diagrams with the Mermaid library already in the workspace and stops if any diagram fails to parse; all 36 parsed and rendered.
 
-| PDF | Pages | Internal links | Size |
-|---|---:|---:|---:|
-| 00-dijione-platform-user-manual.pdf | 41 | 29 | 4.9 MB |
-| 01-dijitalentflow-user-manual.pdf | 42 | 26 | 5.0 MB |
-| 02-diji-birthday-user-manual.pdf | 41 | 25 | 5.8 MB |
-| 03-diji-on-site-user-manual.pdf | 31 | 23 | 3.7 MB |
-| 04-diji-at-work-user-manual.pdf | 36 | 25 | 3.6 MB |
+| PDF | v1.1 pages | v1.2 pages | Diagrams | Size |
+|---|---:|---:|---:|---:|
+| 00-dijione-platform-user-manual.pdf | 41 | 34 | 6 | 3.7 MB |
+| 01-dijitalentflow-user-manual.pdf | 42 | 41 | 10 | 5.4 MB |
+| 02-diji-birthday-user-manual.pdf | 41 | 33 | 7 | 4.0 MB |
+| 03-diji-on-site-user-manual.pdf | 31 | 30 | 6 | 3.9 MB |
+| 04-diji-at-work-user-manual.pdf | 36 | 32 | 7 | 3.8 MB |
+| **Total** | **191** | **170** | **36** | |
 
-Visual QA: every page of every PDF was rendered to contact sheets with macOS PDFKit and inspected.
+Before the diagrams were added, the editorial changes alone had reduced the total to 141 pages; the diagrams account for most of the difference.
+
+Visual QA: every page of every PDF was rendered with macOS PDFKit to contact sheets and inspected; pages with diagrams or layout questions were also checked at full size. Problems found and fixed during QA: overlapping arrow labels in three status diagrams (redrawn as flowcharts or split), very wide or very thin diagrams (direction changed), split notes and key/value tables, orphaned sub-headings and lead-in lines.
 
 | Check | Result |
 |---|---|
-| Cover | Title, version, publication date, application versions and release reference present |
-| Navigation | Clickable **Find your section** and **Contents**; PDF outline (bookmarks) present |
-| Header and footer | Manual title on each page; "Page N of M" |
-| Images | Readable; tall captures continue across pages in slices; phone captures shown at phone size |
-| Tables | Bordered and readable; rows do not split across pages |
-| Page breaks | Each main section starts on a new page. Some pages end early before a new section; this is intentional |
-| Known cosmetic point | The two longest Birthday order screenshots (`27`, `69`) span about 2–3 pages each, because the order timeline shows raw email HTML (product finding PF-05) |
+| Cover | Title, version 1.2, publication date, application versions and release reference |
+| Navigation | Clickable **Find your section**, **Contents** and **Workflow diagrams** index; PDF outline (bookmarks) |
+| Header and footer | Manual title; "Version 1.2"; "Page N of M" |
+| Screenshots | One consistent scale (phone captures at phone size), numbered captions, kept with their instruction; no screenshot split across pages |
+| Diagrams | All 36 rendered, legible, captioned and followed by their explanation; no overlapping labels in the final build |
+| Tables | Bordered, header rows repeat, rows and summary tables do not split |
+| Page breaks | Remaining white space at some page ends comes from keeping a screenshot or diagram with its instruction; this is intentional |
 
 ## 9. Sensitive-data review
 

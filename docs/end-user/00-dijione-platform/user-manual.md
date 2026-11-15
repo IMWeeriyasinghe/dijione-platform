@@ -8,14 +8,15 @@
 
 | I am… | Start with | Most-used workflows |
 |---|---|---|
-| Any DijiOne user | [Guide for every user](#for-every-user-platform-user) | [Sign in and open an application](#e1-sign-in-and-open-an-application) · [Notifications](#e2-read-notifications) · [Sign out](#e3-sign-out) |
-| Platform Admin | [Guide for Platform Admins](#for-platform-admins) | [Give a new colleague access](#e5-administrators-give-a-new-colleague-access) · [Limit staff to clients](#e7-administrators-limit-dijitalentflow-staff-to-certain-clients) · [Groups](#e8-administrators-manage-access-with-groups) · [Why can't someone see something?](#e9-administrators-check-why-someone-can-or-cannot-see-something) |
-| Super Admin | [Guide for Super Admins](#for-super-admins) | All of the above, plus managing administrators |
+| Any DijiOne user | [Guide for every user](#every-user-platform-user) | [Sign in and open an application](#e1-sign-in-and-open-an-application) · [Notifications](#e2-read-notifications) · [Sign out](#e3-sign-out) |
+| Platform Admin | [Guide for Platform Admins](#platform-admin) | [Give a new colleague access](#e5-administrators-give-a-new-colleague-access) · [Limit staff to clients](#e7-administrators-limit-dijitalentflow-staff-to-certain-clients) · [Groups](#e8-administrators-manage-access-with-groups) · [Why can't someone see something?](#e9-administrators-check-why-someone-can-or-cannot-see-something) |
+| Super Admin | [Guide for Super Admins](#super-admin) | All of the above, plus managing administrators |
 
 ## Contents
 
 - [Find your section](#find-your-section)
 
+- [Workflow diagrams](#workflow-diagrams)
 - [A. Introduction](#a-introduction)
 - [B. Getting started](#b-getting-started)
 - [C. Understanding the interface](#c-understanding-the-interface)
@@ -27,6 +28,19 @@
 - [I. Glossary](#i-glossary)
 - [J. Quick reference](#j-quick-reference)
 - [K. Document information](#k-document-information)
+
+## Workflow diagrams
+
+This manual includes 6 workflow diagrams. How to read the flowcharts: **cream** boxes are steps you take, **orange** boxes are steps taken by an administrator or manager, **grey dashed** boxes happen automatically, **green** boxes are done by people outside Dijital Team (clients or suppliers), **red-outlined** boxes are end points where nothing more happens, and diamonds are decisions. Status diagrams show each status as a box; the label on each arrow is what causes the change.
+
+| # | Diagram | Shows | Where | Type |
+|---|---|---|---|---|
+| 1 | Sign-in and first-time access | What happens when you sign in, including the first time | [Signing in for the first time](#signing-in-for-the-first-time) | `flowchart` |
+| 2 | Account activation | How a new colleague becomes an active DijiOne user | [E5. (Administrators) Give a new colleague access](#e5-administrators-give-a-new-colleague-access) | `flowchart` |
+| 3 | Application access assignment | The three ways to give someone an application role | [E6. (Administrators) Assign access from the application's side](#e6-administrators-assign-access-from-the-applications-side) | `flowchart` |
+| 4 | DijiTalentFlow client scope | How to restrict a staff member to selected clients | [E7. (Administrators) Limit DijiTalentFlow staff to certain clients](#e7-administrators-limit-dijitalentflow-staff-to-certain-clients) | `flowchart` |
+| 5 | Group-based access | Setting up a team group and how members inherit access | [E8. (Administrators) Manage access with groups](#e8-administrators-manage-access-with-groups) | `flowchart` |
+| 6 | Access and notification troubleshooting | What to do for the most common access problems | [H. Troubleshooting and FAQs](#h-troubleshooting-and-faqs) | `flowchart` |
 
 ---
 
@@ -92,6 +106,29 @@ Use the Production address unless you have been asked to test something.
    - If this is your first sign-in, DijiOne creates your account as **inactive** and tells you that your account is not yet active and that you should ask a platform administrator to activate it and assign access. Contact your administrator (see [Troubleshooting](#h-troubleshooting-and-faqs)).
 
 > **Note:** The text under the sign-in card, "New accounts are created inactive — a platform administrator activates them and assigns access", describes this first-sign-in rule.
+
+```mermaid
+---
+title: Sign-in and first-time access
+---
+flowchart TD
+  A["Open the DijiOne address"]:::user --> B["Select Sign in with Microsoft"]:::user
+  B --> C["Microsoft confirms who you are"]:::auto
+  C --> D{"First sign-in?"}
+  D -->|"Yes"| E["DijiOne creates your account as inactive"]:::auto
+  E --> F["Message: your account is not yet active"]:::auto
+  F --> G["Ask a platform administrator to activate it"]:::user
+  D -->|"No"| H{"Account active?"}
+  H -->|"No"| F
+  H -->|"Yes"| I["DijiOne Home shows the applications you have a role in"]:::auto
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Your first sign-in only creates your account; an administrator must activate it and give you application roles before you can use anything. After that, every sign-in goes straight to DijiOne Home.
 
 ### First look at DijiOne Home
 
@@ -276,6 +313,25 @@ People without an admin role who open the Admin Center see **Administration acce
 | **Prerequisites** | The colleague has signed in once (so their inactive account exists). |
 | **Start at** | Admin Center → **Users** |
 
+```mermaid
+---
+title: Account activation
+---
+flowchart TD
+  A["Colleague signs in once"]:::user --> B["Account exists, inactive"]:::auto
+  B --> C["Admin: Users, Manage, Activate"]:::admin
+  C --> D["Account active"]:::auto
+  D --> E["Admin assigns application roles"]:::admin
+  E --> F["Colleague signs in again"]:::user
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Activation and application roles are separate steps. An active account with no roles sees an empty **MY APPS** list.
+
 1. Select **Users**. The table lists **USER**, **PLATFORM ROLE**, **APPLICATIONS**, **STATUS** and **LAST LOGIN**. Use the search box and the filters (**All Applications**, **All Platform Roles**, **Active & Inactive / Active only / Inactive only**) to find the person.
 
    ![Users list](screenshots/11-admin-users.png)
@@ -315,6 +371,32 @@ Use this when you think "who can use application X?" rather than "what can perso
 
 4. To give a whole team access, use **Assign Group** instead (see E8).
 
+```mermaid
+---
+title: Application access assignment
+---
+flowchart TD
+  S{"How do you want to assign access?"}
+  S -->|"For one person"| A["Users, Manage, Applications tab"]:::admin
+  S -->|"For one application"| B["Applications, choose it, Assign User"]:::admin
+  S -->|"For a team"| C["Groups: Application Access, then add members"]:::admin
+  A --> D["Tick Enabled, choose Role, save"]:::admin
+  B --> D2["Choose User and Role, select Assign"]:::admin
+  C --> D3["Members inherit the group's access"]:::auto
+  D --> E["Effective Access combines everything the person has"]:::auto
+  D2 --> E
+  D3 --> E
+  E --> F["Person signs out and in again"]:::user
+  F --> G["New card on DijiOne Home"]:::auto
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+All three routes lead to the same result. Use whichever matches how you think about the change; check the outcome on the person's **Effective Access** tab (E9).
+
 ### E7. (Administrators) Limit DijiTalentFlow staff to certain clients
 
 | | |
@@ -322,6 +404,27 @@ Use this when you think "who can use application X?" rather than "what can perso
 | **Purpose** | A recruiter should only see some client organisations. |
 | **Roles** | Platform Admin, Super Admin |
 | **Start at** | Admin Center → **Client Access** |
+
+```mermaid
+---
+title: DijiTalentFlow client scope
+---
+flowchart TD
+  A["Admin opens Client Access"]:::admin --> B{"Should this person see every client?"}
+  B -->|"Yes"| C["Keep All Clients ticked"]:::admin
+  B -->|"No"| D["Clear All Clients and tick only their clients"]:::admin
+  C --> E["Select Save on their row"]:::admin
+  D --> E
+  E --> F["Person signs in again"]:::user
+  F --> G["Every DijiTalentFlow screen shows only the allowed clients"]:::auto
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Client scope applies only to DijiTalentFlow staff roles. The restriction is enforced by the system on every screen, not just hidden in the menu.
 
 1. Select **Client Access**. Each DijiTalentFlow staff assignment (Talent Acquisition Member, Customer Success, TA Manager) is listed with an **All Clients** tick box.
 
@@ -336,6 +439,26 @@ Use this when you think "who can use application X?" rather than "what can perso
 ### E8. (Administrators) Manage access with groups
 
 1. Select **Groups**. If none exist you see "No access groups yet".
+
+```mermaid
+---
+title: Group-based access
+---
+flowchart TD
+  A["Create Group: Key, Display Name, Group Type"]:::admin --> B["Application Access: tick Enabled, choose Role, save"]:::admin
+  B --> C["Members: Add member"]:::admin
+  C --> D["Members inherit the group's access"]:::auto
+  D --> E["Members sign in again and see the applications"]:::user
+  C -.->|"later"| F["Remove a member"]:::admin
+  F --> G["Inherited access removed; direct assignments unchanged"]:::auto
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Group access is added to anything a person was given directly. Removing someone from a group takes away only what the group gave them.
 
    ![Groups page](screenshots/14-admin-groups.png)
 
@@ -381,50 +504,76 @@ Use groups when several people need the same access; they stay correct as people
 
   ![Roles](screenshots/15-admin-roles.png)
 
-- **Permissions** is the full catalogue of individual permissions grouped by application.
+- **Permissions** is the full catalogue of individual permissions, grouped by application and area. Scroll to see every group; the top of the page is shown here.
 
-  ![Permissions](screenshots/16-admin-permissions.png)
+  ![Permissions (top of the catalogue)](screenshots/16-admin-permissions.png)
 
-- **Guide & Access Model** explains the access model with diagrams and has a **Download Guide** button.
+- **Guide & Access Model** explains the access model with a diagram, followed by sections on users, groups, roles, client scope and troubleshooting. **Download Guide** saves a copy. Note that the Guide page's application list still describes DijiBirthday as "Coming Soon"; that text is out of date, and DIJI Birthday is live.
 
-  ![Guide & Access Model](screenshots/18-admin-guide.png)
+  ![Guide & Access Model (access diagram)](screenshots/18-admin-guide.png)
 
 - **Audit** shows recent administrative events across DijiOne (when, who, what, which record).
 
   ![Audit](screenshots/19-admin-audit.png)
 
-> The Guide page's application list still describes DijiBirthday as "Coming Soon". That text is out of date; DIJI Birthday is live.
-
 ---
 
 ## F. Role-specific operating guides
 
-### For every user (Platform User)
+Each guide below is a complete routine for one role. The workflow references (E1, E5 …) point to more detail and screenshots if you need them.
 
-- Sign in with **Sign in with Microsoft**.
-- Open applications from **MY APPS**.
-- Return to Home with the **DijiOne Home** button.
-- Check the bell for notifications.
-- Sign out with **Switch persona**.
-- If an application is missing, ask your manager to request access from a Platform Admin.
+### Every user (Platform User)
 
-### For Platform Admins
+**Your job:** reach the applications you need, and know what to do when something is missing.
 
-Daily or as needed:
-1. Activate new starters (E5).
-2. Assign or change application roles (E5, E6).
-3. Keep DijiTalentFlow client scope correct (E7).
-4. Prefer groups for teams (E8).
-5. Deactivate leavers promptly (E10).
-6. Use **Effective Access** and **Audit History** to answer "why can't X see Y?" (E9).
+| When | What to do |
+|---|---|
+| Start of the day | Open DijiOne, select **Sign in with Microsoft**, then select **Open** on an application card under **MY APPS** (E1). |
+| Moving between applications | Use the **DijiOne Home** button in the top bar, then open the next card. You do not sign in again. |
+| During the day | Select the bell to see notifications from all your applications (E2). |
+| End of the day, or on a shared computer | Select your initials → **Switch persona** to sign out of DijiOne. On a shared computer also sign out of Microsoft or close every browser window (E3). |
+| An application is missing or says "No … access" | Ask your manager to request the role from a Platform Admin. Note the application name. |
+| Something looks wrong | Note the application **version** at the bottom of its sidebar and report it to your DijiOne support contact. |
 
-You cannot change anyone's administrator status; ask a Super Admin.
+### Platform Admin
 
-### For Super Admins
+**Your job:** keep everyone's access correct, current and as small as it needs to be.
 
-Everything a Platform Admin does, plus:
-- Grant or remove **Platform Admin** and **Super Admin** via the **PLATFORM ROLE** selector on a user's Overview tab.
-- Keep the number of administrators small, and review the **Audit** page periodically.
+**When someone joins**
+1. Ask them to sign in once so their account appears.
+2. Admin Center → **Users** → **Manage** on their row → **Activate** (E5).
+3. **Applications** tab: tick **Enabled** and choose the **Role** for each application, then select that application's save button. Prefer adding them to a team **group** instead, if one exists (E8).
+4. For DijiTalentFlow staff, set the client scope under **Client Access**: **All Clients**, or only the clients they work on (E7).
+5. Ask them to sign out and sign in again.
+
+**When someone changes role or team**
+- Change their group membership or their application role. Check the result on the **Effective Access** tab (E9).
+
+**When someone leaves**
+- Open their user page and select **Deactivate** on the day they leave. Remove them from groups (E10).
+
+**When someone says "I can't see X"**
+1. Open their **Effective Access** tab (E9). This combines direct and group access.
+2. Check the **Groups** and **Client Access** tabs.
+3. Check **Audit History** to see what changed and who changed it.
+4. Remember that changes appear after the person signs in again.
+
+**Every month**
+- Review **Users** with the **Active only** filter and deactivate anyone who has left.
+- Review **Groups** and their members.
+- Scan the **Audit** page for unexpected changes (E11).
+
+You cannot grant or remove administrator roles; ask a Super Admin.
+
+### Super Admin
+
+**Your job:** everything a Platform Admin does, plus control who the administrators are.
+
+- To grant or remove **Platform Admin** or **Super Admin**, open the person's **Overview** tab and change the **PLATFORM ROLE** selector.
+- Keep the number of administrators small. Review the **Super Admins** and **Platform Admins** counts on the Admin Center dashboard every month.
+- Review the **Audit** page regularly for administrator changes.
+
+> **Remember:** A platform role does not give access to business applications. An administrator still needs an application role to use DijiTalentFlow, DIJI Birthday, Diji On-site or DijiAtWork.
 
 ---
 
@@ -457,6 +606,27 @@ The account is active but has no application roles. A Platform Admin assigns the
 | New access does not appear | Your sign-in session predates the change. | Sign out (**Switch persona**) and sign in again. |
 | I cannot grant Platform Admin | Only Super Admins can manage administrators. | Ask a Super Admin. |
 | I selected **Switch persona** and was signed straight back in | Your Microsoft account is still signed in. | Expected behaviour. Sign out of Microsoft as well on shared computers. |
+
+```mermaid
+---
+title: Access and notification troubleshooting
+---
+flowchart LR
+  A{"What do you see?"}
+  A -->|"Your account is not yet active"| B["Ask a Platform Admin to activate your account"]:::user
+  A -->|"Application card missing, or No access"| C["Ask your manager to request the role from a Platform Admin"]:::user
+  A -->|"Card shows a warning instead of Healthy"| D["Wait a minute and reload; report it if it continues"]:::user
+  A -->|"Access was just granted but is not showing"| E["Sign out with Switch persona and sign in again"]:::user
+  A -->|"Expected notification is missing"| F["Open the bell; DijiOne notifications are in-app only, not email"]:::user
+  C --> G["Admin checks Effective Access, Groups, Client Access and Audit History"]:::admin
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+```
+
+Most access problems are either a missing role or a sign-in session that started before the change. The table below covers each case in more detail.
 
 **FAQ**
 
@@ -511,7 +681,7 @@ The [shared glossary](../shared/glossary.md) covers terms from all applications.
 |---|---|
 | Document title | DijiOne Platform: User Manual |
 | Application | DijiOne Platform Shell (DijiOne Home `shell-web`, Admin Center `admin-web`) |
-| Document version | 1.1 |
+| Document version | 1.2 |
 | Publication date | 15 November 2026 |
 | Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | DijiOne Home v1.0.3; Admin Center v1.0.1 (release line commit `b5ce3d4`) |
