@@ -1,5 +1,64 @@
 # DijiTalentFlow: User Manual
 
+## Document control
+
+**Document**
+
+| | |
+|---|---|
+| Document title | DijiTalentFlow: User Manual |
+| Purpose | Explains how Dijital Team staff run talent requests from Lever postings and control what clients see, and how client contacts use the Client Talent Review Workspace. |
+| Document version | 1.4 |
+| Publication date | 15 November 2026 |
+| Document status | Final draft: **pending review and approval**. Hosted UAT verification is outstanding (Known limitations, section 2). |
+| Last reviewed date | Pending review. No formal review has been recorded. |
+
+**Application and release**
+
+| | |
+|---|---|
+| Application name and version | DijiTalentFlow: Talent Acquisition Workspace v1.1.0 (`talent-web`), Client Talent Review Workspace v1.0.2 (`talentflow-portal-web`) |
+| Platform name | DijiOne by Dijital Team |
+| Release branch and commit | `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit on 15 November 2026) |
+| Repository reference | `dijione-platform` repository (GitHub `IMWeeriyasinghe/dijione-platform`), documentation branch `docs/end-user-manuals` (not yet merged); this manual: `docs/end-user/01-dijitalentflow/user-manual.md` |
+| Environments verified | Local run of the release code with demonstration data, 15 November 2026. Hosted DEV, UAT and PROD: **not independently verified** (Microsoft sign-in was not available; the authenticated UAT checklist is outstanding, see Known limitations, section 2). UAT public pages were checked without signing in. |
+
+**Ownership and approval**
+
+| | |
+|---|---|
+| Business owner / project sponsor | To be confirmed. The application supports talent acquisition and customer success work; no business owner or sponsor is named in the project records. |
+| Technical owner | DijiOne platform development: Madushanka Weeriyasinghe (repository code owner) |
+| Development engineer | Madushanka Weeriyasinghe |
+| Solution / application architect | To be confirmed. No architect is named in the project records. |
+| Document prepared by | Madushanka Weeriyasinghe, DijiOne platform development (drafted with the Claude Code AI assistant) |
+| Document owner | To be confirmed |
+| Reviewed by | Pending review |
+| Approved by | Pending approval. No sign-off has been given. |
+
+Fields marked *To be confirmed* or *Pending* have no authoritative record yet and must be completed by the document owner before approval.
+
+**Audience and distribution**
+
+| | |
+|---|---|
+| Intended audience | Dijital Team Talent Acquisition staff, Customer Success and TA Managers; client contacts (section E11 and the Client contact guide) |
+| Information classification | **Internal.** This complete manual contains internal operational information (client mapping, access-link management, internal notes) alongside client-facing instructions. It is not approved for external circulation. |
+| Distribution | Dijital Team staff only. Before giving instructions to a client, prepare a separate **client-only copy** (section E11, the Client contact guide and the stage explanations) and have it approved. |
+| Related and companion documents | The other DijiOne user manuals (DijiOne Platform, DIJI Birthday, Diji On-site, DijiAtWork); in the DijiOne documentation library: Role and access matrix, Glossary, Screenshot manifest, Workflow diagram inventory, Verification report, Known limitations and Product findings. |
+
+## Revision history
+
+Dates are the dates of the documentation commits in the repository; all revisions to date were prepared on the same day. Every revision was drafted with the Claude Code AI assistant.
+
+| Version | Date | Summary of changes | Prepared by | Review or approval status |
+|---|---|---|---|---|
+| 1.0 | 15 November 2026 | First complete manual: sections A–K, screenshots of the running release code, role matrix, glossary and validation documents. (documentation commit `9974b01`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
+| 1.1 | 15 November 2026 | Publication-readiness pass: Find your section table, release reference, gap-closing screenshots, accuracy corrections, PDF quality fixes; product findings moved to a separate document. (documentation commit `74c284b`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
+| 1.2 | 15 November 2026 | Editorial pass: focused screenshot crops, rewritten role guides, Workflow diagrams index and first set of Mermaid workflow diagrams, new PDF layout. (documentation commit `346d63c`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
+| 1.3 | 15 November 2026 | Final quality pass: redesigned and split diagrams, annotated close-ups, PDF contents with page numbers, role screens, supplier and client explanations, implementation-checked corrections. (documentation commit `7171c00`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
+| 1.4 | 15 November 2026 | Document control and revision history added; information classification and distribution stated; footer shows version and classification. (this revision) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
+
 **DijiTalentFlow by Dijital Team**: talent operations and client recruitment visibility.
 
 > Covers the staff **Talent Acquisition Workspace** inside DijiOne and the external **Client Talent Review Workspace** that clients open through a secure link. For sign-in, Home and administration, see the [DijiOne Platform manual](../00-dijione-platform/user-manual.md).
@@ -15,6 +74,8 @@
 
 ## Contents
 
+- [Document control](#document-control)
+- [Revision history](#revision-history)
 - [Find your section](#find-your-section)
 
 - [Workflow diagrams](#workflow-diagrams)
@@ -908,14 +969,9 @@ Open the second request → **Add Candidate** → choose the existing candidate.
 
 ## K. Document information
 
+Title, version, ownership, classification and release details are in **[Document control](#document-control)** at the start of this manual, and earlier versions are listed in **[Revision history](#revision-history)**. The details below record how this manual was verified.
+
 | | |
 |---|---|
-| Document title | DijiTalentFlow: User Manual |
-| Application | DijiTalentFlow (Talent Acquisition Workspace `talent-web`; Client Talent Review Workspace `talentflow-portal-web`) |
-| Document version | 1.3 |
-| Publication date | 15 November 2026 |
-| Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
-| Application version | talent-web v1.1.0; Client Talent Review Workspace v1.0.2 (release line commit `b5ce3d4`) |
 | Verified environment | Local run of the release code with fictional demonstration data (demo clients, candidates and postings), in demo sign-in mode. Hosted environments not accessed. |
-| Intended audience | Dijital Team TA staff, Customer Success, TA Managers; client contacts (section E11) |
-| Documentation status | Ready for publication (pending UAT confirmation, see `validation/known-limitations.md` section 2). Staff and client workflows verified in running UI, except Review Request (implementation only). |
+| Verification notes | Staff and client workflows verified in running UI, except Review Request (implementation only). |

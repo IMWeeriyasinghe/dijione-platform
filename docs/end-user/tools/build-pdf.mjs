@@ -79,7 +79,16 @@ li .keep, li figure.shot { margin-left: 0; }
 .cover h1 { font-size: 34pt; color: #8f2417; margin: 6pt 0 2pt; font-weight: 600; }
 .cover .sub { font-size: 16pt; color: #aa2f1d; }
 .cover .meta { color: #76584c; margin-top: 22pt; font-size: 9.5pt; line-height: 1.6; }
-.intro { font-size: 10.5pt; }
+.intro { font-size: 10.5pt; break-before: page; }
+table.control { border-top: 2pt solid #f26a1b; margin: 2pt 0 6pt; font-size: 8.8pt; break-inside: avoid; }
+table.control td { padding: 3.5pt 6pt; }
+table.control td:first-child { width: 31%; background: #fbeee2; color: #5a2a1c; font-weight: 600; }
+table.control + p.subhead, #document-control + p.subhead { margin-top: 8pt; }
+table.revisions { font-size: 8.5pt; }
+table.revisions th:nth-child(1), table.revisions td:nth-child(1) { width: 11mm; }
+table.revisions th:nth-child(2), table.revisions td:nth-child(2) { width: 24mm; }
+table.revisions th:nth-child(4), table.revisions td:nth-child(4) { width: 34mm; }
+table.revisions th:nth-child(5), table.revisions td:nth-child(5) { width: 28mm; }
 .toc { margin: 4pt 0 10pt; }
 .toc a { display: flex; align-items: baseline; color: #24140f; text-decoration: none; padding: 1.2pt 0; break-inside: avoid; }
 .toc .dots { flex: 1; border-bottom: 0.7pt dotted #c9b2a6; margin: 0 5pt; position: relative; top: -2.5pt; }
@@ -111,14 +120,16 @@ function render(dir, title) {
     return fs.existsSync(f) ? `<img data-src="${src}" src="data:image/png;base64,${fs.readFileSync(f).toString("base64")}"` : m;
   });
   // Cover metadata comes from the manual's own "K. Document information" table.
-  const field = (name) => (md.match(new RegExp(`\\| ${name} \\| (.*) \\|`)) || [, ""])[1].replace(/`/g, "");
+  // Cover and footer metadata come from the manual's own "Document control" tables.
+  const field = (name) => (md.match(new RegExp(`\\| ${name} \\| (.*) \\|`)) || [, ""])[1].replace(/`/g, "").replace(/\*\*/g, "");
+  const classification = (field("Information classification").match(/^([A-Za-z -]+?)\./) || [, "Internal"])[1];
   const cover = `<section class="cover"><div class="brand">DijiOne · by Dijital Team</div><h1>${title}</h1>
     <div class="sub">User Manual</div>
-    <div class="meta">Version ${field("Document version")} · ${field("Publication date")}<br>${field("Application version")}<br>${field("Release reference")}</div></section>`;
+    <div class="meta">Version ${field("Document version")} · ${field("Publication date")} · ${classification}<br>${field("Application name and version")}<br>Release ${field("Release branch and commit")}</div></section>`;
   const base = pathToFileURL(path.join(root, dir) + "/").href;
   return {
     html: `<!doctype html><html><head><meta charset="utf-8"><base href="${base}"><title>${title} — User Manual</title><style>${CSS}</style><script src="${MERMAID_JS}"></script></head><body>${cover}${body}</body></html>`,
-    version: field("Document version"),
+    version: field("Document version"), classification,
   };
 }
 
@@ -128,6 +139,19 @@ function render(dir, title) {
 // diagram index whose last column is the page number. Numbers start as "00"
 // placeholders of the same width and are filled in after the first print pass.
 function buildNavigation() {
+  // Document control: labelled key/value tables; revision history: fixed column widths.
+  const dc = document.getElementById("document-control");
+  for (let el = dc && dc.nextElementSibling; el && el.tagName !== "H2"; el = el.nextElementSibling)
+    if (el.tagName === "TABLE") el.classList.add("control");
+  // Keep each group (sub-heading + table) on one page.
+  for (const t of [...document.querySelectorAll("table.control")]) {
+    const k = document.createElement("div"); k.className = "keep";
+    const head = t.previousElementSibling && t.previousElementSibling.matches("p.subhead") ? t.previousElementSibling : null;
+    (head || t).before(k); if (head) k.append(head); k.append(t);
+  }
+  const rh = document.getElementById("revision-history");
+  for (let el = rh && rh.nextElementSibling; el && el.tagName !== "H2"; el = el.nextElementSibling)
+    if (el.tagName === "TABLE") el.classList.add("revisions");
   const contentsH = document.getElementById("contents");
   if (contentsH) {
     const list = contentsH.nextElementSibling;
@@ -254,7 +278,7 @@ fs.mkdirSync(out, { recursive: true });
 const browser = await puppeteer.launch({ headless: true, args: ["--no-sandbox", "--allow-file-access-from-files"] });
 let failures = 0;
 for (const [dir, title] of MANUALS) {
-  const { html, version } = render(dir, title);
+  const { html, version, classification } = render(dir, title);
   const tmp = path.join(root, dir, ".print.html");
   fs.writeFileSync(tmp, html);
   const page = await browser.newPage();
@@ -271,7 +295,7 @@ for (const [dir, title] of MANUALS) {
     for (const h of document.querySelectorAll("h3")) if (/^e\d+-/.test(h.id)) h.classList.add("wf");
     for (const h of document.querySelectorAll("h2")) if (newPageSections.includes(h.id)) h.classList.add("newpage");
     // The first paragraph after the title is the manual's one-line introduction.
-    const firstP = document.querySelector("body > p"); if (firstP) firstP.classList.add("intro");
+    const firstP = [...document.querySelectorAll("body > p")].find((p) => /by Dijital Team:/.test(p.textContent)); if (firstP) firstP.classList.add("intro");
     // Key/value tables with an empty header row (| | |) are "meta" tables.
     for (const t of document.querySelectorAll("table")) {
       const ths = [...t.querySelectorAll("thead th")];
@@ -446,7 +470,7 @@ for (const [dir, title] of MANUALS) {
   const pdfOptions = {
     format: "A4", printBackground: true, outline: true, tagged: true, displayHeaderFooter: true,
     headerTemplate: `<div style="font-family:Helvetica,Arial,sans-serif;font-size:7pt;color:#76584c;width:100%;padding:0 18mm;display:flex;justify-content:space-between;"><span>${title} — User Manual</span><span>DijiOne</span></div>`,
-    footerTemplate: `<div style="font-family:Helvetica,Arial,sans-serif;font-size:7pt;color:#76584c;width:100%;padding:0 18mm;display:flex;justify-content:space-between;"><span>Version ${version} · by Dijital Team</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+    footerTemplate: `<div style="font-family:Helvetica,Arial,sans-serif;font-size:7pt;color:#76584c;width:100%;padding:0 18mm;display:flex;justify-content:space-between;"><span>Version ${version} · ${classification} · by Dijital Team</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
     margin: { top: "20mm", bottom: "20mm", left: "18mm", right: "18mm" },
   };
   // Pass 1: print, then read the page of every contents entry and diagram.

@@ -1,6 +1,6 @@
 # Workflow diagram inventory
 
-Maintainers' list of every workflow diagram in the user manuals (version 1.3). Each is a Mermaid diagram in the manual's Markdown source. The PDF builder renders it with a numbered caption, prints it at one consistent scale, and stops with an error if a diagram does not parse or prints text smaller than 7 pt (warning). Readers see a simpler index (Diagram, Purpose, Page) at the front of each manual.
+Maintainers' list of every workflow diagram in the user manuals (version 1.4; diagrams unchanged since 1.3). Each is a Mermaid diagram in the manual's Markdown source. The PDF builder renders it with a numbered caption, prints it at one consistent scale, and stops with an error if a diagram does not parse or prints text smaller than 7 pt (warning). Readers see a simpler index (Diagram, Purpose, Page) at the front of each manual.
 
 | Manual | # | Diagram | Purpose | Kind | Mermaid type | Section |
 |---|---|---|---|---|---|---|

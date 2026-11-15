@@ -1,6 +1,6 @@
 # Verification report
 
-How the DijiOne end-user documentation (**version 1.3**, 15 November 2026) was produced and checked, and how far its evidence goes. Version 1.0 was the first complete draft. Version 1.1 was the publication-readiness pass: review, gap closing, PDF quality fixes and separated findings. Version 1.2 was the editorial and publication-quality pass that added workflow diagrams (section 6a). Version 1.3 is the final quality pass: diagram readability, annotated screenshots, PDF layout and navigation (section 6b).
+How the DijiOne end-user documentation (**version 1.4**, 15 November 2026) was produced and checked, and how far its evidence goes. Version 1.0 was the first complete draft. Version 1.1 was the publication-readiness pass: review, gap closing, PDF quality fixes and separated findings. Version 1.2 was the editorial and publication-quality pass that added workflow diagrams (section 6a). Version 1.3 was the final quality pass (section 6b). Version 1.4 adds formal document control (section 6c).
 
 ## 1. Source and environment
 
@@ -93,6 +93,17 @@ The [coverage matrix](coverage-matrix.md) traces **96 screens and features**: 78
 | Navigation | The PDF contents page lists every section, workflow and role guide with page numbers; the Workflow diagrams index shows Diagram, Purpose and Page. Page numbers are read from the PDF itself in a first pass and checked unchanged in the second. Reader-facing text no longer shows repository paths. The Markdown diagram index no longer shows Mermaid types (kept in the maintainers' inventory) |
 | Role guides | Every role guide now states the screens the role can use. The Supplier guide adds a plain-language table of the statuses a supplier sees and how to talk to Dijital Team; the client guide adds what each recruitment stage means |
 | Editorial | Version 1.3 in every manual; abbreviations and button names made consistent |
+
+## 6c. Version 1.4 document control
+
+| Area | Action |
+|---|---|
+| Document control | Every manual starts, after the cover, with a Document control section in four groups (Document; Application and release; Ownership and approval; Audience and distribution) covering title, purpose, version, publication date, status, last review, application and version, platform, release branch and commit, repository reference, environments verified, business owner / sponsor, technical owner, development engineer, architect, prepared by, document owner, reviewed by, approved by, audience, classification, distribution and companion documents |
+| Sources | Technical owner and development engineer: repository code owner and sole commit author. Versions, release branch and commit: release line `release/onsite-v1` @ `b5ce3d4`. Environments: this report. Business owners, sponsors, architect, document owner, reviewer and approver: no record exists, so *To be confirmed* / *Pending* (Known limitations L10). No approval or review is claimed |
+| Revision history | Versions 1.0–1.4 with the dates and references of the documentation commits (`9974b01`, `74c284b`, `346d63c`, `7171c00`); all dated 15 November 2026 in the repository; none formally reviewed or approved |
+| Classification | All five manuals **Internal** by default. DijiTalentFlow and DIJI Birthday state that they are not approved for external circulation and that client-only and supplier-only copies are needed (Known limitations L11) |
+| PDF | Document control and Revision history appear after the cover, in the contents with page numbers and in the PDF bookmarks; the cover and footer show version 1.4 and the classification. Section K now points to Document control and keeps only the verification notes |
+| PDF pages (v1.4) | DijiOne Platform 31, DijiTalentFlow 38, DIJI Birthday 35, Diji On-site 27, DijiAtWork 29: total 160 (150 in v1.3; the difference is the Document control and Revision history pages). All new pages visually inspected at full resolution; contact sheets of every page re-checked for regressions; checker passed |
 
 ## 7. Automated checks
 

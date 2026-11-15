@@ -39,7 +39,9 @@ Each manual stands on its own and follows the same structure: a **Find your sect
 
 | | |
 |---|---|
-| Version | 1.3, 15 November 2026 (final quality pass: diagram readability, annotated screenshots, PDF layout and navigation) |
+| Version | 1.4, 15 November 2026 (document control and revision history added to every manual) |
+| Classification | **Internal.** No approved classification exists. The DijiTalentFlow and DIJI Birthday manuals contain internal operational information alongside client-facing and supplier-facing instructions; they are not approved for external circulation, and separate client-only and supplier-only copies are needed before external use. |
+| Document control | Each manual starts with a Document control table and a Revision history. Business owners, document owners, reviewers and approvers are not yet named in the project records and are marked *To be confirmed* or *Pending*. |
 | Based on | DijiOne release line `release/onsite-v1` at commit `b5ce3d4` |
 | Screenshots | 157 genuine captures of the running applications with fictional demonstration data; 154 are shown in the manuals, 10 of them as annotated close-ups (originals kept unchanged) |
 | Workflow diagrams | 40 Mermaid diagrams written in the Markdown; they render on GitHub and in the PDFs |

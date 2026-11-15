@@ -1,5 +1,64 @@
 # DIJI Birthday: User Manual
 
+## Document control
+
+**Document**
+
+| | |
+|---|---|
+| Document title | DIJI Birthday: User Manual |
+| Purpose | Explains how People & Culture run birthday cake orders from detection to delivery, and how suppliers use the Supplier Portal. |
+| Document version | 1.4 |
+| Publication date | 15 November 2026 |
+| Document status | Final draft: **pending review and approval**. Hosted UAT verification is outstanding (Known limitations, section 2). |
+| Last reviewed date | Pending review. No formal review has been recorded. |
+
+**Application and release**
+
+| | |
+|---|---|
+| Application name and version | DIJI Birthday: internal application v1.2.0 (`birthday-web`, shown as "DijiBirthday"), Supplier Portal v1.1.0 (`birthday-supplier-web`) |
+| Platform name | DijiOne by Dijital Team |
+| Release branch and commit | `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit on 15 November 2026) |
+| Repository reference | `dijione-platform` repository (GitHub `IMWeeriyasinghe/dijione-platform`), documentation branch `docs/end-user-manuals` (not yet merged); this manual: `docs/end-user/02-diji-birthday/user-manual.md` |
+| Environments verified | Local run of the release code with demonstration data, 15 November 2026. Hosted DEV, UAT and PROD: **not independently verified** (Microsoft sign-in was not available; the authenticated UAT checklist is outstanding, see Known limitations, section 2). UAT public pages were checked without signing in. |
+
+**Ownership and approval**
+
+| | |
+|---|---|
+| Business owner / project sponsor | To be confirmed. The application supports People & Culture (HR); no business owner or sponsor is named in the project records. |
+| Technical owner | DijiOne platform development: Madushanka Weeriyasinghe (repository code owner) |
+| Development engineer | Madushanka Weeriyasinghe |
+| Solution / application architect | To be confirmed. No architect is named in the project records. |
+| Document prepared by | Madushanka Weeriyasinghe, DijiOne platform development (drafted with the Claude Code AI assistant) |
+| Document owner | To be confirmed |
+| Reviewed by | Pending review |
+| Approved by | Pending approval. No sign-off has been given. |
+
+Fields marked *To be confirmed* or *Pending* have no authoritative record yet and must be completed by the document owner before approval.
+
+**Audience and distribution**
+
+| | |
+|---|---|
+| Intended audience | People & Culture / HR staff (HR/Birthday Admin and HR/Birthday User); supplier contacts (section E12 and the Supplier guide) |
+| Information classification | **Internal.** This complete manual contains internal People & Culture workflows alongside supplier-facing instructions. It is not approved for external circulation. |
+| Distribution | Dijital Team staff only. Before giving instructions to a supplier, prepare a separate **supplier-only copy** (section E12, the Supplier guide and the status table) and have it approved. |
+| Related and companion documents | The other DijiOne user manuals (DijiOne Platform, DijiTalentFlow, Diji On-site, DijiAtWork); in the DijiOne documentation library: Role and access matrix, Glossary, Screenshot manifest, Workflow diagram inventory, Verification report, Known limitations and Product findings. |
+
+## Revision history
+
+Dates are the dates of the documentation commits in the repository; all revisions to date were prepared on the same day. Every revision was drafted with the Claude Code AI assistant.
+
+| Version | Date | Summary of changes | Prepared by | Review or approval status |
+|---|---|---|---|---|
+| 1.0 | 15 November 2026 | First complete manual: sections A–K, screenshots of the running release code, role matrix, glossary and validation documents. (documentation commit `9974b01`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
+| 1.1 | 15 November 2026 | Publication-readiness pass: Find your section table, release reference, gap-closing screenshots, accuracy corrections, PDF quality fixes; product findings moved to a separate document. (documentation commit `74c284b`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
+| 1.2 | 15 November 2026 | Editorial pass: focused screenshot crops, rewritten role guides, Workflow diagrams index and first set of Mermaid workflow diagrams, new PDF layout. (documentation commit `346d63c`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
+| 1.3 | 15 November 2026 | Final quality pass: redesigned and split diagrams, annotated close-ups, PDF contents with page numbers, role screens, supplier and client explanations, implementation-checked corrections. (documentation commit `7171c00`) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
+| 1.4 | 15 November 2026 | Document control and revision history added; information classification and distribution stated; footer shows version and classification. (this revision) | Madushanka Weeriyasinghe | Not formally reviewed or approved |
+
 **DIJI Birthday by Dijital Team**: birthday cake ordering, from detection to delivery.
 
 > The application's screens show the name **DijiBirthday**; supplier emails show **DIJI Birthday**. Both refer to the same application. This manual covers the internal application inside DijiOne and the external **Supplier Portal** used by cake suppliers. For sign-in and access, see the [DijiOne Platform manual](../00-dijione-platform/user-manual.md).
@@ -14,6 +73,8 @@
 
 ## Contents
 
+- [Document control](#document-control)
+- [Revision history](#revision-history)
 - [Find your section](#find-your-section)
 
 - [Workflow diagrams](#workflow-diagrams)
@@ -787,14 +848,9 @@ The delivery address appears only after Dijital Team has verified it. You see on
 
 ## K. Document information
 
+Title, version, ownership, classification and release details are in **[Document control](#document-control)** at the start of this manual, and earlier versions are listed in **[Revision history](#revision-history)**. The details below record how this manual was verified.
+
 | | |
 |---|---|
-| Document title | DIJI Birthday: User Manual |
-| Application | DIJI Birthday (internal `birthday-web`, shown as "DijiBirthday"; Supplier Portal `birthday-supplier-web`) |
-| Document version | 1.3 |
-| Publication date | 15 November 2026 |
-| Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
-| Application version | birthday-web v1.2.0; Supplier Portal v1.1.0 (release line commit `b5ce3d4`) |
 | Verified environment | Local run of the release code with fictional team members and a demo supplier. Email was in simulated mode (nothing was sent). Supplier sign-in shown in local persona mode; the Microsoft sign-in screen was rendered from the same code. Hosted environments not accessed. |
-| Intended audience | P&C / HR staff; supplier contacts (section E12) |
-| Documentation status | Ready for publication (pending UAT confirmation, see `validation/known-limitations.md` section 2). Core order lifecycle verified in running UI; Unmatched Email linking, Reopen and supplier invitation emails verified through implementation only. |
+| Verification notes | Core order lifecycle verified in running UI; Unmatched Email linking, Reopen and supplier invitation emails verified through implementation only. |
