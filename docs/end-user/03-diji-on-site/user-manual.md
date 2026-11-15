@@ -1,0 +1,387 @@
+# Diji On-site: User Manual
+
+**Diji On-site by Dijital Team**: on-site attendance activity from fingerprint terminals.
+
+> This manual covers the Diji On-site application inside DijiOne. It does not cover installing or running the **Diji On-site Agent** (the Windows service at each office) or the fingerprint system. For sign-in and access, see the [DijiOne Platform manual](../00-dijione-platform/user-manual.md).
+
+## Contents
+
+- [A. Introduction](#a-introduction)
+- [B. Getting started](#b-getting-started)
+- [C. Understanding the interface](#c-understanding-the-interface)
+- [D. User roles and permissions](#d-user-roles-and-permissions)
+- [E. Step-by-step workflows](#e-step-by-step-workflows)
+- [F. Role-specific operating guides](#f-role-specific-operating-guides)
+- [G. Common scenarios](#g-common-scenarios)
+- [H. Troubleshooting and FAQs](#h-troubleshooting-and-faqs)
+- [I. Glossary](#i-glossary)
+- [J. Quick reference](#j-quick-reference)
+- [K. Document information](#k-document-information)
+
+---
+
+## A. Introduction
+
+### Purpose
+
+Each office (a **site**) has fingerprint terminals (ZKBioTime). Every time someone taps a terminal, a **punch** is recorded. The Diji On-site Agent at the office sends punches to Dijital Team's central attendance store, and Diji On-site shows them in DijiOne:
+
+- who recorded activity on a day, and their first and latest activity;
+- every recorded event;
+- per-person summaries over a period;
+- days that may need a closer look;
+- whether the feed from each office is current.
+
+### What Diji On-site is not
+
+- It is **not an absence or payroll system**. "No activity" only means no punch was received; it does not mean someone was absent.
+- It **does not interpret** punches as check-in or check-out. The raw terminal state is shown as recorded.
+- It **never changes** the terminal data. Flags are prompts for review, not confirmed breaches, and nothing is changed automatically.
+
+### Who is who: identity mapping
+
+A fingerprint terminal knows a person only by a **ZKBioTime ID** (for example `102`). Diji On-site links each ZKBioTime ID to a BambooHR team member only through an administrator-verified **mapping** with a start date and evidence. Attendance is attributed to a person **only inside a verified mapping period**, never by matching numbers or names. Punches from IDs without a verified mapping are stored safely but excluded from attendance views and exports until verified.
+
+### Intended users
+
+| User | Typical people |
+|---|---|
+| **On-site Viewer** | Office managers, HR and operations staff who look at attendance |
+| **On-site Admin** | The people who run Diji On-site: enable sites, watch feed health, verify identity mappings |
+
+---
+
+## B. Getting started
+
+1. You need an active DijiOne account with **On-site Viewer** or **On-site Admin**.
+2. Sign in to DijiOne and select **Open** on the **Diji On-site** card.
+3. You land on **Attendance overview**.
+
+If no site has been enabled yet, every page shows **No enabled sites**. An On-site Admin must enable a site first (E8).
+
+![No enabled sites](screenshots/01-no-enabled-sites.png)
+
+### Times and dates
+
+All times are **site-local time**, the time zone of the office (for example Asia/Colombo for Colombo, Australia/Sydney for Sydney). Each page states the time zone. "Today" means today at that site.
+
+---
+
+## C. Understanding the interface
+
+### Menu
+
+| Menu | Who | Purpose |
+|---|---|---|
+| **Overview** | All | Summary for the selected site and period |
+| **Today** | All | One day: first and latest activity per team member |
+| **Activity** | All | Every recorded event |
+| **Team Members** | All | Per-person summary over a period |
+| **Exceptions** | All | Days flagged for review |
+| *Admin:* **Site Health** | Admin | Feed, Agent heartbeat, sync runs, reconciliation |
+| **Identity Management** | Admin | ZKBioTime ID ↔ team member mappings |
+| **Sites** | Admin | Enable or disable sites |
+
+### The filter bar
+
+Most pages share:
+- **Site** selector (for example DEV Site (Colombo), Sydney Office).
+- Period: **Today**, **Yesterday**, **Last 7 days**, **Last 30 days**, **Custom** (**From** / **To**). Ranges are limited to 92 days.
+- Search by name, BHR ID or EMP Number; filters for **ZKBioTime ID**, **Department**, **Terminal**, **Mapping status**, **Hour of day**, **Review flag**; sorting; and **Export to Excel**.
+
+Filters are kept in the page address, so you can bookmark or share a filtered view.
+
+### The freshness bar
+
+Every attendance page shows how current the data is:
+
+| Item | Meaning |
+|---|---|
+| **Feed live** / **Feed stale** | Whether new punches are arriving from the site |
+| **Updated …** | When this page last refreshed (select **Refresh** to update) |
+| **Last synced …** | When DijiOne last copied new events from the central store (normally every minute) |
+| **Latest event received …** | Time of the most recent punch |
+| **Agent heartbeat …** | When the office's Diji On-site Agent last reported in |
+| **Data may be delayed** | Shown when the feed is stale |
+
+When the Agent has not reported recently, a banner warns: "New punches may not be reaching Diji On-site Attendance. Treat 'no activity' with care until the feed is current."
+
+![Overview with a stale feed](screenshots/03-overview-today-stale.png)
+
+### Review flags
+
+| Flag | Meaning |
+|---|---|
+| **Single activity** | Only one punch on a completed day |
+| **Possible duplicate tap** | Two punches within 60 seconds |
+| **Inactive team member activity** | Activity for someone inactive or past their termination date |
+| **Before-hire activity** | Activity before the person's hire date |
+| **Time zone inconsistent** | The terminal's recorded offset does not match the site's zone |
+| **High activity count** | Unusually many punches in a day |
+
+### Mapping status
+
+**Verified · active**, **Verified · inactive**, **Verified · before hire date**. Only verified punches appear in attendance views.
+
+---
+
+## D. User roles and permissions
+
+| Role | Summary |
+|---|---|
+| **On-site Viewer** | View Overview, Today, Activity, Team Members and Exceptions, and export them. |
+| **On-site Admin** | Viewer, plus Site Health, Identity Management (view and change mappings), **Sync now**, and enabling or disabling sites. |
+
+| Capability | Viewer | Admin |
+|---|:-:|:-:|
+| Overview, Today, Activity, Team Members, Exceptions | Yes | Yes |
+| Export to Excel / Export activity | Yes | Yes |
+| **Sync now** | No | Yes |
+| Site Health | No | Yes |
+| Identity Management: view | No | Yes |
+| Identity Management: map, close, correct, reassign, reject, import | No | Yes |
+| Sites: enable or disable | No | Yes |
+
+Differences you will see as a Viewer: no **Admin** section in the menu, no **Sync now**, and an **IDENTIFIED TEAM MEMBERS** card on the Overview where admins see **UNMAPPED IDS**. Opening an admin page directly shows **Administrator access required**.
+
+![Overview as On-site Viewer](screenshots/60-viewer-overview.png)
+![Administrator access required](screenshots/61-viewer-admin-blocked.png)
+
+Diji On-site is not limited by client or team: a role covers all enabled sites. Disabled sites are invisible everywhere.
+
+---
+
+## E. Step-by-step workflows
+
+### E1. See the attendance overview
+
+| | |
+|---|---|
+| **Roles** | Viewer, Admin |
+| **Start at** | **Overview** |
+
+1. Choose the **Site** and the period.
+2. Read the freshness bar first (section C).
+3. Cards: **TEAM MEMBERS WITH ACTIVITY**, **ACTIVITY EVENTS**, **NEEDING REVIEW**, **SINGLE ACTIVITY**, **UNMAPPED IDS** (admin) / **IDENTIFIED TEAM MEMBERS** (viewer) and **FEED**. Each shows a comparison with the previous period and a link (**Open Team Members**, **Open Activity**, **Open Exceptions**, …).
+4. **Activity by hour of day** and **Daily activity trend** charts: select a bar to drill into that hour or day.
+5. **Needs review** counts each flag; **Recent activity** lists the latest events, with quick filters **Today's activity**, **Unmapped IDs** and **Review queue (7 days)**.
+
+![Attendance overview for a month](screenshots/02-overview-range.png)
+
+**Expected result:** A summary of recorded activity for the site and period. If today has no activity yet, the page says so and offers a link to the latest day with activity, reminding you that this is not an absence record.
+
+### E2. Check one day
+
+1. Open **Today**. Choose a **Date** (or follow "Go to latest activity day").
+2. The table lists each team member with **FIRST** and **LATEST** activity, **EVENTS**, **ACTIVITY SPAN**, **TERMINALS** and **REVIEW** flags (with an explanation).
+3. Use **All / Needs review / No flags**, the filters and **Sort by** (first activity, latest activity, events, span, name, flags).
+4. **Export to Excel** downloads the view.
+
+![One day of activity](screenshots/10-today-day-view.png)
+
+Activity normally appears within about two minutes of a punch when the feed is live.
+
+Use the arrows beside the date to move a day back or forward, or **Today** to return to today. On a phone, the filters fold behind a **Filters** button, each team member is shown as a card, and a bar at the bottom gives quick access to **Overview**, **Today**, **Activity**, **Team Members** and **Review**:
+
+![Today on a phone](screenshots/62-mobile-today.png)
+
+### E3. Look at every event
+
+1. Open **Activity** and choose a period.
+2. Each row shows **SITE-LOCAL TIME**, **TEAM MEMBER** (ZK ID, BHR ID, department), **TERMINAL**, **MAPPING STATUS**, **REVIEW** and **RAW STATE** (the terminal's own code, not interpreted).
+3. Filter by terminal, hour, mapping status or day review flag; order **Newest first** / **Oldest first**.
+
+![Activity](screenshots/20-activity.png)
+
+### E4. Summarise by team member
+
+1. Open **Team Members** and choose a period.
+2. Cards show **Team members in view**, **With recorded activity**, **Active · Inactive**, **Needing review** and **Verified mappings**.
+3. Filter by **Employment status**, **Mapping status** and **Activity in period** (**Activity recorded**, **No recorded activity**, **Everyone**).
+
+![Team Members](screenshots/30-team-members.png)
+
+A person with several ZKBioTime IDs appears as one row.
+
+### E5. Review flagged days
+
+1. Open **Exceptions** and choose a period.
+2. Work through flagged team-member days. Flags are prompts only; follow up with the person or their manager if needed.
+
+![Exceptions](screenshots/35-exceptions.png)
+
+### E6. (Admin) Check feed health and request a sync
+
+1. Open **Site Health**. It shows **LAST MIRROR SYNC**, **LATEST RUN**, **LATEST EVENT RECEIVED**, **AGENT HEARTBEAT**, per-site feed state, **Reconciliation (source vs mirror)** event counts and **Recent syncs** (scheduled every minute; manual requests show as AD_HOC). The page refreshes every 30 seconds.
+
+   ![Site Health](screenshots/41-site-health.png)
+
+   Before the first sync, Site Health is empty:
+
+   ![Site Health before the first sync](screenshots/40-site-health-before-sync.png)
+
+2. Select **Sync now** to copy new events immediately.
+
+**If the feed is stale:** the Agent at that office may be stopped, or the office PC or network may be down. Diji On-site cannot fix this itself. Contact the person responsible for the office's Agent.
+
+### E7. (Admin) Verify identity mappings
+
+| | |
+|---|---|
+| **Purpose** | Make punches count for the right person. |
+| **Roles** | On-site Admin |
+| **Prerequisites** | Evidence of who owns the ZKBioTime ID and from when (for example an IT enrolment sheet confirmed by HR). |
+| **Start at** | **Identity Management** |
+
+1. Choose the site and period. **Readiness** shows **ZKBIOTIME IDS OBSERVED**, **VERIFIED IDS**, **UNMAPPED IDS**, **UNMAPPED PUNCHES**, **VERIFIED COVERAGE** and **UNRESOLVED CONFLICTS**.
+
+   ![Identity readiness before mapping](screenshots/50-identity-readiness-before.png)
+
+2. Open **Unmapped IDs**. It lists each ID with punches, days, period, review status, and an "Unverified" hint of who it might be. The hint is never used automatically.
+
+   ![Unmapped IDs](screenshots/53-identity-unmapped.png)
+
+3. Select **Map…** on a row (or **Map ZKBioTime ID** at the top).
+4. Search the BambooHR Workforce Directory and select the team member; enter or confirm the **ZKBioTime ID**; enter **Owned from (site-local date)** from your evidence (never assumed from the first punch); optionally **Owned until**; enter **Verification evidence** (at least 10 characters).
+
+   ![Map ZKBioTime ID dialog](screenshots/51-map-id-dialog.png)
+
+5. Select **Confirm mapping**. If DijiOne raises a warning (for example the person is inactive, or punches fall before their hire date), read it and confirm again only if your evidence supports it.
+
+**Expected result:** The ID moves to **Mappings** as **Verified** and its punches inside the ownership period appear in the attendance views.
+
+![Mappings](screenshots/54-identity-mappings.png)
+![Readiness after mapping](screenshots/52-identity-readiness.png)
+
+Other actions under **More** on a mapping or ID: **close** a mapping (last owned day and reason), **correct** it (reason and replacement period), **reassign** an ID to a new owner from a date, and **reject** an association. **History** shows every change.
+
+- **Conflicts & history**: unresolved conflicts and the change history.
+
+  ![Conflicts & history](screenshots/55-identity-history.png)
+
+- **Import**: bulk-import verified mappings.
+
+  ![Import](screenshots/56-identity-import.png)
+
+> **Caution:** Mapping changes decide whose attendance a punch counts as. Act only on documented evidence.
+> If the page reports "Identity Management changes are temporarily disabled", mapping changes have been frozen by the system administrators. View-only functions still work.
+
+### E8. (Admin) Enable a site
+
+1. Open **Sites**. Sites are discovered from the attendance source and stay **Disabled** until enabled. If none are listed, run **Sync now** on **Site Health** first.
+
+   ![Sites discovered](screenshots/42-sites-discovered.png)
+
+2. Select **Enable** on the site. It changes to **Enabled** straight away, and the button becomes **Disable**.
+
+   ![One site enabled](screenshots/43-site-enable.png)
+   ![Both sites enabled](screenshots/44-sites-enabled.png)
+
+**Expected result:** The site appears in every page's **Site** selector. **Disable** hides it everywhere again; no data is deleted.
+
+---
+
+## F. Role-specific operating guides
+
+### On-site Viewer
+
+1. **Overview**: choose your site and period; check the freshness bar.
+2. **Today**: who has recorded activity today; use **Needs review**.
+3. **Exceptions**: review flagged days for your area.
+4. **Export to Excel** when you need a copy.
+5. If the feed is stale, tell an On-site Admin before drawing conclusions.
+
+### On-site Admin
+
+Daily:
+1. **Site Health**: every enabled site live, Agent heartbeat recent, no failed syncs.
+2. **Identity Management → Readiness**: keep **UNMAPPED IDS** and **UNRESOLVED CONFLICTS** at zero; map new IDs with evidence (E7).
+3. Close or reassign mappings when people leave or terminals are re-enrolled.
+
+When a new office comes online: wait for it to appear under **Sites**, **Enable** it (E8), then map its IDs.
+
+---
+
+## G. Common scenarios
+
+**"Was this person in the office on Tuesday?"** Open **Today** with that date, search for the name, and read first and latest activity. No row means no verified punch was received, not necessarily an absence. Check the freshness bar and whether their ID is mapped.
+
+**A new employee is enrolled on the terminal.** Their ZKBioTime ID appears in **Unmapped IDs**. An On-site Admin maps it with the enrolment evidence and the correct **Owned from** date.
+
+**An ID is re-used for a new person.** Admin uses **reassign** with the new owner's start date, so earlier punches stay with the earlier owner.
+
+**The office feed stops.** The banner and **Feed stale** appear. Admin checks **Site Health**, then contacts whoever looks after the office Agent. When the feed resumes, punches the Agent sends are synced and appear on the days they were recorded; check the affected days again afterwards.
+
+---
+
+## H. Troubleshooting and FAQs
+
+| Problem | Cause | What to do |
+|---|---|---|
+| "No enabled sites" | No site enabled yet | An On-site Admin enables one (E8). |
+| "No activity recorded yet today" | No punches yet today, or feed stale | Check the freshness bar; follow "View *latest day*". |
+| **Feed stale** / **Data may be delayed** | Agent not reporting or no new punches | Admin checks Site Health; contact the office Agent owner. |
+| A person is missing from Today | ID not mapped, mapping period doesn't cover the date, or no punch | Admin checks **Unmapped IDs** and **Mappings**. |
+| Counts differ from the terminal's own report | Unmapped punches are excluded | Map the IDs; check **UNMAPPED PUNCHES**. |
+| "Administrator access required" | You are a Viewer | Expected; ask an Admin. |
+| "Identity Management changes are temporarily disabled" | Changes frozen by system administrators | Try later or contact DijiOne support. |
+| A range cannot be selected | Over 92 days | Use a shorter range. |
+| Times look an hour off at a Sydney site | Daylight saving; times are site-local | Expected; the **Time zone inconsistent** flag highlights terminal clock mismatches. |
+
+**FAQ**
+
+- *Is "no activity" the same as absent?* No.
+- *Does Diji On-site record check-in and check-out?* No. It records punches. For self-recorded working sessions, see DijiAtWork.
+- *Can I edit a punch?* No. Punch data is read-only.
+
+---
+
+## I. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Site** | An office with fingerprint terminals. |
+| **Terminal** | A fingerprint device (for example "Main Door"). |
+| **Punch / activity event** | One recorded tap on a terminal. |
+| **ZKBioTime ID** | The ID a terminal uses for a person. Not a person by itself. |
+| **BHR ID / EMP Number** | The person's BambooHR identifiers. |
+| **Mapping** | An administrator-verified link between a ZKBioTime ID and a team member for a period. |
+| **Unmapped ID / punch** | Not covered by a verified mapping; excluded from views. |
+| **Site-local time** | Time in the office's own time zone. |
+| **Feed** | The flow of punches from a site to DijiOne. |
+| **Diji On-site Agent** | The service at each office that sends punches. |
+| **Heartbeat** | The Agent's regular "I'm running" signal. |
+| **Mirror sync** | DijiOne copying new events from the central store (every minute). |
+| **Review flag** | A prompt that a day may need a look. |
+
+---
+
+## J. Quick reference
+
+| Task | Where |
+|---|---|
+| Today's activity | **Today** |
+| A past day | **Today** → **Date** |
+| All events in a period | **Activity** → period |
+| Per-person summary | **Team Members** |
+| Flagged days | **Exceptions** |
+| Is data current? | Freshness bar / *(Admin)* **Site Health** |
+| *(Admin)* Pull new events now | **Sync now** |
+| *(Admin)* Map an ID | **Identity Management** → **Unmapped IDs** → **Map…** |
+| *(Admin)* Turn a site on | **Sites** → **Enable** |
+| Export | **Export to Excel** / **Export activity** |
+
+---
+
+## K. Document information
+
+| | |
+|---|---|
+| Document title | Diji On-site: User Manual |
+| Application | Diji On-site (`onsite-web`) |
+| Document version | 1.0 |
+| Publication date | 15 November 2026 |
+| Application version | onsite-web v0.4.0 (release line commit `b5ce3d4`, including Identity Management) |
+| Verified environment | Local run of the release code with the built-in simulated attendance source (two demo sites, synthetic punches dated October 2026) and a synthetic workforce directory. Hosted environments not accessed. |
+| Intended audience | On-site Viewers and On-site Admins |
+| Documentation status | Released for review. Views, site enablement and mapping creation verified in running UI; close, correct, reassign, reject and import actions verified through implementation only. Whether hosted environments already run this exact version was not verified. |

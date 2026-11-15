@@ -1,0 +1,46 @@
+# DijiOne end-user documentation
+
+The user manuals for the DijiOne platform and its four applications. Written for people who use DijiOne at work. No technical background is needed.
+
+## Manuals
+
+| # | Manual | For | PDF |
+|---|---|---|---|
+| 0 | [DijiOne Platform](00-dijione-platform/user-manual.md): sign-in, DijiOne Home, notifications, Admin Center | Everyone; administrators | [PDF](pdf/00-dijione-platform-user-manual.pdf) |
+| 1 | [DijiTalentFlow](01-dijitalentflow/user-manual.md): recruitment operations and the client review workspace | TA, Customer Success, TA Managers; client contacts | [PDF](pdf/01-dijitalentflow-user-manual.pdf) |
+| 2 | [DIJI Birthday](02-diji-birthday/user-manual.md): birthday cake orders and the Supplier Portal | P&C / HR; suppliers | [PDF](pdf/02-diji-birthday-user-manual.pdf) |
+| 3 | [Diji On-site](03-diji-on-site/user-manual.md): on-site attendance from fingerprint terminals | Attendance viewers and administrators | [PDF](pdf/03-diji-on-site-user-manual.pdf) |
+| 4 | [DijiAtWork](04-diji-at-work/user-manual.md): check-in, check-out and attendance corrections | All employees; managers | [PDF](pdf/04-diji-at-work-user-manual.pdf) |
+
+Each manual stands on its own and follows the same structure: Introduction, Getting started, Interface, Roles and permissions, Step-by-step workflows, Role-specific guides, Common scenarios, Troubleshooting and FAQs, Glossary, Quick reference, Document information.
+
+## Where to start
+
+- **New to DijiOne?** Read the [DijiOne Platform manual](00-dijione-platform/user-manual.md) sections A–C, then the manual for your application.
+- **Looking for one task?** Use the **Quick reference** (section J) of the relevant manual.
+- **Something not working?** See section H, Troubleshooting and FAQs.
+- **Administrator?** Platform manual sections D–F, and the [role and access matrix](shared/role-access-matrix.md).
+
+## Shared references
+
+- [Role and access matrix](shared/role-access-matrix.md): every role in every application
+- [Glossary](shared/glossary.md): terms used across DijiOne
+- [Screenshot manifest](shared/screenshot-manifest.md): what each screenshot shows and how it was captured
+
+## Validation
+
+- [Coverage matrix](validation/coverage-matrix.md): every screen and workflow, its evidence and status
+- [Verification report](validation/verification-report.md): how the documentation was produced and checked
+- [Known limitations](validation/known-limitations.md): what could not be verified, and issues observed
+
+## About this documentation
+
+| | |
+|---|---|
+| Version | 1.0, 15 November 2026 |
+| Based on | DijiOne release line `release/onsite-v1` at commit `b5ce3d4` |
+| Screenshots | Genuine captures of the running applications with fictional demonstration data |
+| Source of truth | These Markdown files. The PDFs are generated from them and are not stored in Git. To create them, run `npm ci` once, then `node docs/end-user/tools/build-pdf.mjs` from the repository root. They appear in `docs/end-user/pdf/`. |
+| Checks | `node docs/end-user/tools/check-docs.mjs` validates links, images, anchors, required sections and sensitive text. |
+
+Application names used throughout: **DijiOne**, **DijiTalentFlow**, **DIJI Birthday** (shown on screen as "DijiBirthday"), **Diji On-site**, **DijiAtWork**.
