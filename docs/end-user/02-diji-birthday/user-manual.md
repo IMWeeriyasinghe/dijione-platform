@@ -4,7 +4,17 @@
 
 > The application's screens show the name **DijiBirthday**; supplier emails show **DIJI Birthday**. Both refer to the same application. This manual covers the internal application inside DijiOne and the external **Supplier Portal** used by cake suppliers. For sign-in and access, see the [DijiOne Platform manual](../00-dijione-platform/user-manual.md).
 
+## Find your section
+
+| I am… | Start with | Most-used workflows |
+|---|---|---|
+| HR/Birthday Admin (P&C) | [Admin guide](#hrbirthday-admin-pc) | [Daily check](#e1-daily-check-start-here) · [Verify and release](#e3-verify-an-address-and-release-an-order-the-routine-step) · [Attention](#e4-resolve-an-order-that-needs-attention) · [On hold](#e5-decide-on-an-order-that-is-on-hold) · [Suppliers](#e10-set-up-a-supplier) |
+| HR/Birthday User (view only) | [User guide](#hrbirthday-user) | [Daily check](#e1-daily-check-start-here) · [Order register](#e9-use-the-order-register) |
+| Supplier (external) | [Supplier guide](#supplier) | [Supplier Portal](#e12-supplier-portal-what-the-supplier-does) |
+
 ## Contents
+
+- [Find your section](#find-your-section)
 
 - [A. Introduction](#a-introduction)
 - [B. Getting started](#b-getting-started)
@@ -452,9 +462,10 @@ Check **New — accept these** every day; accept promptly; move each order throu
 |---|---|
 | Document title | DIJI Birthday: User Manual |
 | Application | DIJI Birthday (internal `birthday-web`, shown as "DijiBirthday"; Supplier Portal `birthday-supplier-web`) |
-| Document version | 1.0 |
+| Document version | 1.1 |
 | Publication date | 15 November 2026 |
+| Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | birthday-web v1.2.0; Supplier Portal v1.1.0 (release line commit `b5ce3d4`) |
 | Verified environment | Local run of the release code with fictional team members and a demo supplier. Email was in simulated mode (nothing was sent). Supplier sign-in shown in local persona mode; the Microsoft sign-in screen was rendered from the same code. Hosted environments not accessed. |
 | Intended audience | P&C / HR staff; supplier contacts (section E12) |
-| Documentation status | Released for review. Core order lifecycle verified in running UI; Unmatched Email linking, Reopen and supplier invitation emails verified through implementation only. |
+| Documentation status | Ready for publication (pending UAT confirmation, see `validation/known-limitations.md` section 2). Core order lifecycle verified in running UI; Unmatched Email linking, Reopen and supplier invitation emails verified through implementation only. |

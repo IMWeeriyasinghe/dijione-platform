@@ -1,35 +1,42 @@
-# Known limitations
+# Known limitations and remaining UAT verification
 
-Limitations of the evidence behind this documentation, and user-facing issues observed in the application while documenting it. Application issues are **reported, not fixed**: this was a documentation-only assignment.
+What the documentation's evidence does and does not cover. Product issues found while documenting are listed separately in [product-findings.md](product-findings.md).
 
 ## 1. Evidence limitations
 
 | # | Limitation | Effect on the manuals |
 |---|---|---|
-| L1 | **Hosted environments (DEV, UAT, PROD) were not accessed.** They use Microsoft Entra sign-in, which needs a real user's interactive sign-in. All screenshots and walkthroughs come from the release-line code run locally. | Behaviour matches the release code, but whether each hosted environment runs exactly this version was not checked. Hosted-only data (real clients, candidates, employees, attendance) is never shown. |
-| L2 | **Microsoft sign-in itself was not performed.** The sign-in screens were rendered from the real components, with the sign-in mode answer set in the browser. | First-sign-in (inactive account), automatic DijiAtWork access, and supplier Entra B2B sign-in are verified through implementation and existing documentation only. |
-| L3 | **Demonstration data.** DijiTalentFlow data was produced by running the application's real reconcile logic against a stub source of fictional, DTC-tagged postings, because the built-in mock Lever data has no client tags. Birthday, On-site and DijiAtWork used their built-in mock sources plus actions taken in the UI. | Screen layouts and workflows are genuine; quantities, names and dates are illustrative. |
-| L4 | **Local data adjustments for safety and realism:** seed client names were replaced with fictional names (the seed contains real client names); seed persona names and emails were replaced with obviously fictional ones; DijiAtWork was set ACTIVE locally to match its UAT/PROD activation; one DijiAtWork open session was backdated 14 hours to show a missed check-out. | Recorded in the [screenshot manifest](../shared/screenshot-manifest.md) notes. |
-| L5 | **Not exercised end to end:** Access Group creation; Customer Success **Review Request** (no pending request exists in the V1 flow); DIJI Birthday **Confirm & Release**, **Reopen**, **Delete**, **Send Invite** and Unmatched Email linking; Diji On-site close/correct/reassign/reject/import of mappings; file downloads (exports); access link Regenerate/Revoke. | Documented from code and on-screen text; marked in the [coverage matrix](coverage-matrix.md). |
-| L6 | **Diji On-site team-member profile panel** was not captured. | Described only briefly. |
-| L7 | **PDF versions** are generated from the Markdown with a headless browser. They are a convenience copy; the Markdown is the source of truth. | — |
+| L1 | **Hosted UIs (DEV, UAT, PROD) were not walked through.** They use Microsoft Entra sign-in, which needs a real user's interactive sign-in; no authorised browser session was available, and authentication was not bypassed. All screenshots and walkthroughs come from the release-line code run locally. | Behaviour matches the release code. Which version each hosted environment runs was not confirmed (footers render only after sign-in). |
+| L2 | **Public, unauthenticated checks only on UAT** (15 Nov 2026): the DijiOne, DijiTalentFlow, DIJI Birthday, Diji On-site, DijiAtWork and Admin Center pages respond; the Diji On-site metadata reports **ACTIVE**; the DijiAtWork service reports **healthy**. No Production request was made. | Confirms the applications are deployed and reachable in UAT; says nothing about their screens. |
+| L3 | **Microsoft sign-in itself was not performed.** Sign-in screens were rendered from the real components with the sign-in mode answer set in the browser. | First-sign-in (inactive account), automatic DijiAtWork access and supplier Entra B2B sign-in are verified through implementation and documentation only. |
+| L4 | **Demonstration data.** DijiTalentFlow data came from the application's own reconcile logic fed by a stub source of fictional DTC-tagged postings (the built-in mock Lever data has no client tags). Birthday, On-site and DijiAtWork used their built-in mock sources plus UI actions. | Layouts and workflows are genuine; names, numbers and dates are illustrative. |
+| L5 | **Local data adjustments:** seed client names (real organisations) and seed persona names/addresses replaced with fictional ones; DijiAtWork set ACTIVE locally to match its UAT/PROD activation; one DijiAtWork open session backdated 14 hours to show a missed check-out. | Recorded in the [screenshot manifest](../shared/screenshot-manifest.md). |
+| L6 | **Not exercised in the running UI** (documented from code and on-screen text): Customer Success **Review Request** (no pending request exists in the V1 flow); user **Activate/Deactivate** and admin-role changes; adding a member to an Access Group; DIJI Birthday **Confirm & Release**, **Reopen**, **Delete**, **Send Invite** and Unmatched Email linking; Diji On-site close/correct/reassign/reject/import of mappings. | Marked in the [coverage matrix](coverage-matrix.md). |
+| L7 | **Roles not signed in as a separate person:** Platform Admin (Super Admin used; differs only in admin-role management) and Customer Success (TA Manager used; same screens plus Review Request). | Verified against the permission catalogue. |
+| L8 | **PDFs** are generated from the Markdown with a headless browser and are not stored in Git. Tall screenshots are split into page-width slices in the PDF only. | Markdown remains the source of truth. |
 
-## 2. User-facing issues observed (for the product team)
+## 2. Remaining UAT verification checklist
 
-| # | Application | Observation | Where documented for users |
+To be run by someone with UAT access (an administrator plus, ideally, one ordinary user), signed in with Microsoft at `https://dijione-uat.dijitalteam.com`. Each item lists the manual section to correct if UAT differs.
+
+| # | Check in UAT | Expected (as documented) | Manual section |
 |---|---|---|---|
-| U1 | All | The user menu's only action, the sign-out, is labelled **Switch persona** in every environment. It clears the DijiOne session only; the Microsoft session stays signed in. | Platform manual C, E3, H |
-| U2 | Admin Center, DijiTalentFlow, DIJI Birthday | "No access" and "Administration access required" messages say "switch to a persona … from the user menu": demo-mode wording shown in all environments. | Platform manual E4 |
-| U3 | Admin Center | **Guide & Access Model** still lists DijiBirthday as "Coming Soon" and does not mention Diji On-site or DijiAtWork. | Platform manual E11 |
-| U4 | DijiTalentFlow | Interview times were displayed shifted by the UTC offset in the local run (booked 10:00 Asia/Colombo, shown 04:30), on both staff and client screens. Observed on the local SQLite database; **not verified on the hosted PostgreSQL environments**, which may behave differently. Needs checking in UAT. | DijiTalentFlow manual H |
-| U5 | DIJI Birthday Supplier Portal | The order timeline shows the supplier email as raw HTML source in the local run (email in simulated mode). Not verified with real email in hosted environments. | — |
-| U6 | DIJI Birthday | The application is named "DijiBirthday" on screen but "DIJI Birthday" in supplier emails. | Birthday manual header |
-| U7 | Admin Center | When a client scope is saved through the API with numeric ids, the local run listed client names as numbers and the Client Access page did not show them ticked. Local seed-data quirk likely; not verified hosted. | — |
-| U8 | Diji On-site | The overview shows "Agent heartbeat 31 days ago" for the simulated source; expected locally. | — |
+| U1 | Version footers in each application | DijiOne Home 1.0.3, Admin Center 1.0.1, talent-web 1.1.0, Client Workspace 1.0.2, birthday-web 1.2.0, Supplier Portal 1.1.0, onsite-web 0.4.0, atwork-web 0.1.0 | Section K of each manual |
+| U2 | First sign-in of a new account | Account created inactive; "not yet active" message | Platform B |
+| U3 | DijiAtWork card for an ordinary employee | DijiAtWork User assigned automatically | Platform D; DijiAtWork B |
+| U4 | User menu | Single action **Switch persona** that returns to the sign-in screen | Platform C, E3 (PF-01) |
+| U5 | DijiTalentFlow interview time | Booked time shown unchanged (local run showed a UTC shift) | TalentFlow E7 (PF-04) |
+| U6 | DijiTalentFlow with real Lever data | Dashboard, postings mapping states, request cards as documented | TalentFlow C, E1–E3 |
+| U7 | Client Talent Review Workspace via a UAT access link | Overview, Requests, Interviews as documented | TalentFlow E11 |
+| U8 | Supplier Portal sign-in with a B2B guest account | **Sign in with Microsoft**, own orders only | Birthday B, E12 |
+| U9 | Supplier order timeline | Email shown readably (local run showed raw HTML) | Birthday E12 (PF-05) |
+| U10 | Diji On-site with the live feed | Feed live, mappings and Identity Management as documented | On-site C, E6, E7 |
+| U11 | DijiAtWork Management with a manager account | Overview, Corrections, Reports as documented | DijiAtWork E9–E12 |
+| U12 | Admin Center Client Access for a scoped user | Selected clients shown ticked | Platform E7 (PF-10) |
 
 ## 3. Out of scope
 
 - The **Diji On-site Agent** (Windows service) and the ZKBioTime system.
 - **DijiSpark** (registered as Coming Soon; no functionality).
 - Developer, deployment and API documentation (see `docs/platform`, `docs/onsite`, `docs/atwork`, `docs/birthday`, `docs/talent-flow`).
-- Birthday **Email Safety** page (non-production administration only).
+- DIJI Birthday **Email Safety** page (non-production administration only).

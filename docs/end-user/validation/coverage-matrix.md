@@ -27,7 +27,7 @@ Screenshot paths are relative to `docs/end-user/`. "P/" = `00-dijione-platform/s
 | Admin | Save application access | Give access | E5 | P/12b | Running UI (form) + API used for role setup | Verified in running UI | — |
 | Admin | Applications, application detail, Assign User | Assign from application | E6 | P/13–13c | Running UI | Verified in running UI | Dialog opened, not submitted |
 | Admin | Client Access | Limit staff to clients | E7 | P/17 | Running UI + effect seen in T/13–14 | Verified in running UI | Local tick-state quirk |
-| Admin | Groups | Manage groups | E8 | P/14 | Running UI (empty) + Guide text | Verified through existing documentation | Group creation not exercised |
+| Admin | Groups: create group, group page | Manage groups | E8 | P/14, 14b, 14c | Running UI | Verified in running UI | Adding a member not exercised |
 | Admin | Roles, Permissions, Guide, Audit | Review | E11 | P/15, 16, 18, 19 | Running UI | Verified in running UI | Guide text outdated |
 | Super Admin | Grant admin roles | — | D, F | P/12 | Code + on-screen note | Verified through implementation | Not exercised |
 | Any | DijiAtWork default access | — | D | — | Code + docs/atwork | Verified through implementation | Needs Entra |
@@ -57,7 +57,7 @@ Screenshot paths are relative to `docs/end-user/`. "P/" = `00-dijione-platform/s
 | TA staff | Candidate Pool, candidate detail | Look up candidate | E9 | T/40, 41 | Running UI | Verified in running UI | — |
 | TA staff | Applications, Offer filter | Share; offers | E5, E9 | T/42, 43 | Running UI | Verified in running UI | — |
 | TA staff | Client Access Links: generate, copy | Give client access | E10 | T/60, 61 | Running UI | Verified in running UI | Secret redacted |
-| TA staff | Extend / Regenerate / Revoke | Manage link | E10 | T/62, 63 | Running UI (Extend) + code | Verified in running UI (Extend); Verified through implementation (Regenerate, Revoke) | — |
+| TA staff | Extend / Regenerate / Revoke | Manage link | E10 | T/62–64, 66 | Running UI | Verified in running UI | — |
 | Talent Client | Portal Overview, Requests, request, candidate, Interviews | Client review | E11 | T/72–76 | Running UI | Verified in running UI | — |
 | Talent Client | Invalid link / no session | Client errors | E11 | T/70, 71 | Running UI | Verified in running UI | — |
 | Talent Client | Portal Sign out | — | E11 | — | Running UI (menu item seen) | Verified in running UI | Not clicked |
@@ -99,9 +99,9 @@ Screenshot paths are relative to `docs/end-user/`. "P/" = `00-dijione-platform/s
 | Viewer/Admin | Overview, KPIs, charts, freshness | Overview | C, E1 | O/02, 03, 60 | Running UI | Verified in running UI | Simulated source |
 | Viewer/Admin | Today | One day | E2 | O/10, 62 | Running UI | Verified in running UI | — |
 | Viewer/Admin | Activity | Events | E3 | O/20 | Running UI | Verified in running UI | — |
-| Viewer/Admin | Team Members | Summary | E4 | O/30 | Running UI | Verified in running UI | Profile panel not captured |
+| Viewer/Admin | Team Members and profile panel | Summary | E4 | O/30, 31 | Running UI | Verified in running UI | — |
 | Viewer/Admin | Exceptions | Review | E5 | O/35 | Running UI | Verified in running UI | — |
-| Viewer/Admin | Export to Excel | Export | C | — | Running UI (buttons seen) | Not verified | Download not exercised |
+| Viewer/Admin | Export to Excel | Export | C, E2 | — | Running UI (file downloaded) | Verified in running UI | — |
 | Viewer | Admin pages blocked | — | D | O/61 | Running UI | Verified in running UI | — |
 | Admin | Site Health, Sync now | Feed health | E6 | O/40, 41 | Running UI | Verified in running UI | — |
 | Admin | Sites enable | Enable site | E8 | O/42–44 | Running UI | Verified in running UI | — |
@@ -120,11 +120,11 @@ Screenshot paths are relative to `docs/end-user/`. "P/" = `00-dijione-platform/s
 | User | My Attendance, session detail | History | E4 | A/10–12 | Running UI | Verified in running UI | — |
 | User | Request correction | Correction | E5 | A/21 | Running UI | Verified in running UI | — |
 | User | Request missing session | Missing session | E6 | A/20 | Running UI | Verified in running UI | — |
-| User | My Requests, Withdraw | Follow requests | E7 | A/22, 23 | Running UI | Verified in running UI | Withdraw not clicked |
+| User | My Requests, Withdraw | Follow requests | E7 | A/22–24 | Running UI | Verified in running UI | — |
 | User | Management blocked | — | D | A/39 | Running UI | Verified in running UI | — |
 | Manager | Overview, Employees, employee & session detail | Who is working | E9 | A/30–32b | Running UI | Verified in running UI | — |
 | Manager | Corrections approve/reject | Decide | E10 | A/33–35 | Running UI | Verified in running UI | — |
-| Manager | Reports, exports | Report | E11 | A/36 | Running UI | Verified in running UI | Download not exercised |
+| Manager | Reports, exports | Report | E11 | A/36 | Running UI (CSV and Excel downloaded) | Verified in running UI | — |
 | Manager | Audit History, Settings | Audit, policy | E12 | A/37, 38 | Running UI | Verified in running UI | Settings not saved |
 | Manager | 24-hour reminder digest | Notifications | C | — | Code + docs | Verified through implementation | — |
 | Any | Automatic default User access | Access | B, D | — | Code + docs | Verified through implementation | Needs Entra |
@@ -133,11 +133,11 @@ Screenshot paths are relative to `docs/end-user/`. "P/" = `00-dijione-platform/s
 
 | Application | Rows | Verified in running UI | Through implementation | Through existing docs | Not verified | Not applicable |
 |---|---:|---:|---:|---:|---:|---:|
-| DijiOne Platform Shell | 19 | 13 | 4 | 1 | 1 | 0 |
+| DijiOne Platform Shell | 19 | 14 | 4 | 0 | 1 | 0 |
 | DijiTalentFlow | 26 | 22 | 3 | 0 | 0 | 1 |
 | DIJI Birthday | 23 | 17 | 4 | 1 | 0 | 1 |
-| Diji On-site | 13 | 11 | 1 | 0 | 1 | 0 |
+| Diji On-site | 13 | 12 | 1 | 0 | 0 | 0 |
 | DijiAtWork | 15 | 13 | 2 | 0 | 0 | 0 |
-| **Total** | **96** | **76** | **14** | **2** | **2** | **2** |
+| **Total** | **96** | **78** | **14** | **1** | **1** | **2** |
 
-The Client Access Links row counts as running UI (Extend); its Regenerate and Revoke part is implementation-only. No item is counted as verified in a hosted environment.
+No item is counted as verified in a hosted environment.

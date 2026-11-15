@@ -4,7 +4,16 @@
 
 > Employees use DijiAtWork to record their own working sessions; managers use its **Management** area to review attendance and decide correction requests. For sign-in and access, see the [DijiOne Platform manual](../00-dijione-platform/user-manual.md).
 
+## Find your section
+
+| I am… | Start with | Most-used workflows |
+|---|---|---|
+| Employee | [Employee guide](#employee-dijiatwork-user) | [Check in](#e1-check-in) · [Break](#e2-take-a-break) · [Check out](#e3-check-out) · [Correction](#e5-ask-for-a-correction-to-a-session) · [Missing session](#e6-ask-for-a-missing-session) · [Forgot to check out](#e8-if-you-forgot-to-check-out-missed-check-out) |
+| Manager | [Manager guide](#manager-dijiatwork-manager) | [Who is working](#e9-manager-see-who-is-working) · [Decide corrections](#e10-manager-decide-correction-requests) · [Reports](#e11-manager-reports-and-exports) |
+
 ## Contents
+
+- [Find your section](#find-your-section)
 
 - [A. Introduction](#a-introduction)
 - [B. Getting started](#b-getting-started)
@@ -225,7 +234,10 @@ Use this for time that was not recorded at all, for example you forgot to check 
 
    ![My Requests pending](screenshots/22-my-requests.png)
 
-2. A pending request has **Withdraw** if you no longer need it.
+2. A pending request has **Withdraw** if you no longer need it. Withdrawing happens immediately, with no confirmation step: the page shows "Your request was withdrawn." and the request is marked **Withdrawn**. To ask again, submit a new request.
+
+   ![Request withdrawn](screenshots/24-request-withdrawn.png)
+
 3. After a decision, the request shows **Approved** or **Rejected** and the manager's note.
 
    ![Decided requests](screenshots/23-my-requests-decided.png)
@@ -298,7 +310,7 @@ What to do:
 
 ![Reports](screenshots/36-reports.png)
 
-Files are named like `DijiAtWork_<Report>_Report_YYYY-MM-DD_HHmmss` in the business time zone. Excel files include an Export Information sheet.
+The file downloads straight away. Files are named like `DijiAtWork_Employee_Summary_Report_2026-11-15_101428.xlsx` (report name, then date and time in the business time zone). Excel files include an Export Information sheet. The export covers the period and work mode you selected.
 
 ### E12. (Manager) Audit history and settings
 
@@ -412,9 +424,10 @@ Periodically: **Reports** and exports; **Audit History** when questions arise; *
 |---|---|
 | Document title | DijiAtWork: User Manual |
 | Application | DijiAtWork (`atwork-web`) |
-| Document version | 1.0 |
+| Document version | 1.1 |
 | Publication date | 15 November 2026 |
+| Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | atwork-web v0.1.0 (release line commit `b5ce3d4`) |
 | Verified environment | Local run of the release code with demo users. The missed check-out case was produced by moving one open session's start time back 14 hours in the local database; all other records were created through the application. Hosted environments not accessed. |
 | Intended audience | All employees; DijiAtWork Managers (sections E9–E12) |
-| Documentation status | Released for review. Employee and Management workflows verified in running UI; automatic default access and the 24-hour reminder digest verified through implementation and documentation only. |
+| Documentation status | Ready for publication (pending UAT confirmation, see `validation/known-limitations.md` section 2). Employee and Management workflows verified in running UI; automatic default access and the 24-hour reminder digest verified through implementation and documentation only. |

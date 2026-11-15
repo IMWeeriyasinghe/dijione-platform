@@ -39,6 +39,10 @@ tr { page-break-inside: avoid; }
 code { background: #fff8ef; padding: 0 3px; border-radius: 3px; font-size: 9pt; }
 blockquote { border-left: 4px solid #f59e0b; background: #fff8ef; margin: 8pt 0; padding: 6pt 10pt; }
 img { display: block; max-width: 100%; max-height: 225mm; object-fit: contain; margin: 8pt auto; border: 1px solid #eadbd3; border-radius: 4px; page-break-inside: avoid; }
+img.phone { max-width: 85mm; max-height: 185mm; }
+.slices { margin: 8pt 0; }
+.slices canvas { display: block; width: 100%; height: auto; border: 1px solid #eadbd3; border-top-style: dashed; page-break-inside: avoid; margin: 0 0 4pt; }
+.slices canvas:first-child { border-top-style: solid; }
 .cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; page-break-after: always; }
 .cover .brand { color: #c9431d; letter-spacing: .12em; text-transform: uppercase; font-size: 10pt; }
 .cover h1 { font-size: 32pt; }
@@ -54,10 +58,11 @@ function render(dir, title) {
   md = md.replace(/\[([^\]]+)\]\(\.\.\/README\.md\)/g, (_, t) => `${t} (docs/end-user/README.md)`);
   marked.setOptions({ headerIds: true, headerPrefix: "", mangle: false, gfm: true });
   const body = marked.parse(md);
-  const docInfo = md.match(/\| Application version \| (.*) \|/);
+  // Cover metadata comes from the manual's own "K. Document information" table.
+  const field = (name) => (md.match(new RegExp(`\\| ${name} \\| (.*) \\|`)) || [, ""])[1].replace(/`/g, "");
   const cover = `<section class="cover"><div class="brand">Dijital Team · DijiOne</div><h1>${title}</h1>
     <div style="font-size:16pt;color:#aa2f1d">User Manual</div>
-    <div class="meta">Version 1.0 · 15 November 2026<br>${docInfo ? docInfo[1].replace(/`/g, "") : ""}</div></section>`;
+    <div class="meta">Version ${field("Document version")} · ${field("Publication date")}<br>${field("Application version")}<br>${field("Release reference")}</div></section>`;
   const base = pathToFileURL(path.join(root, dir) + "/").href;
   return `<!doctype html><html><head><meta charset="utf-8"><base href="${base}"><title>${title} — User Manual</title><style>${CSS}</style></head><body>${cover}${body}</body></html>`;
 }
@@ -71,11 +76,37 @@ for (const [dir, title] of MANUALS) {
   fs.writeFileSync(tmp, html);
   const page = await browser.newPage();
   await page.goto(pathToFileURL(tmp).href, { waitUntil: "networkidle0" });
+  // Readability: narrow (phone) captures are shown at phone size; very tall
+  // full-page captures are split into page-width slices instead of being
+  // shrunk to fit one page. The source PNGs are not modified.
+  await page.evaluate(async () => {
+    await Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; }))));
+    for (const img of [...document.images]) {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) continue;
+      if (w < 600) { img.classList.add("phone"); continue; }
+      const ratio = h / w;
+      if (ratio <= 1.3) continue;
+      const sliceH = Math.round(w * 1.05);
+      const wrap = document.createElement("div");
+      wrap.className = "slices";
+      for (let y = 0; y < h; y += sliceH) {
+        const hh = Math.min(sliceH, h - y);
+        if (hh < 40) break;
+        const c = document.createElement("canvas");
+        c.width = w; c.height = hh;
+        c.getContext("2d").drawImage(img, 0, y, w, hh, 0, 0, w, hh);
+        c.setAttribute("aria-label", `${img.alt} (part ${Math.floor(y / sliceH) + 1})`);
+        wrap.appendChild(c);
+      }
+      img.replaceWith(wrap);
+    }
+  });
   await page.pdf({
     path: path.join(out, pdfName(dir)), format: "A4", printBackground: true, outline: true, tagged: true,
     displayHeaderFooter: true,
-    headerTemplate: `<div style="font-size:7pt;color:#76584c;width:100%;padding:0 16mm;">${title} — User Manual</div>`,
-    footerTemplate: `<div style="font-size:7pt;color:#76584c;width:100%;padding:0 16mm;display:flex;justify-content:space-between;"><span>DijiOne · by Dijital Team</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+    headerTemplate: `<div style="font-family:Helvetica,Arial,sans-serif;font-size:7pt;color:#76584c;width:100%;padding:0 16mm;">${title} — User Manual</div>`,
+    footerTemplate: `<div style="font-family:Helvetica,Arial,sans-serif;font-size:7pt;color:#76584c;width:100%;padding:0 16mm;display:flex;justify-content:space-between;"><span>DijiOne · by Dijital Team</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
     margin: { top: "18mm", bottom: "20mm", left: "16mm", right: "16mm" },
   });
   await page.close();

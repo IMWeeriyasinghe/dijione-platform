@@ -4,7 +4,18 @@
 
 > Covers the staff **Talent Acquisition Workspace** inside DijiOne and the external **Client Talent Review Workspace** that clients open through a secure link. For sign-in, Home and administration, see the [DijiOne Platform manual](../00-dijione-platform/user-manual.md).
 
+## Find your section
+
+| I am… | Start with | Most-used workflows |
+|---|---|---|
+| Talent Acquisition Member | [TA Member guide](#talent-acquisition-member) | [Check data](#e1-check-that-the-data-is-current-and-refresh-it) · [Map postings](#e2-map-a-lever-posting-to-a-client) · [Update stage](#e4-update-a-requests-stage-and-the-message-the-client-sees) · [Share candidates](#e5-share-candidates-with-the-client) · [Interviews](#e7-schedule-an-interview-and-track-it) · [Client access](#e10-give-a-client-access) |
+| Customer Success | [Customer Success guide](#customer-success) | As TA Member, plus [Review a pending request](#e12-review-a-pending-request-customer-success-ta-manager) |
+| TA Manager | [TA Manager guide](#ta-manager) | As Customer Success, plus mapping conflicts and Reopen |
+| Client contact (external) | [Client guide](#client-contact-talent-client) | [What the client does](#e11-what-the-client-does-client-talent-review-workspace) |
+
 ## Contents
+
+- [Find your section](#find-your-section)
 
 - [A. Introduction](#a-introduction)
 - [B. Getting started](#b-getting-started)
@@ -409,8 +420,13 @@ To see offers, open **Applications** with the Offer filter (the dashboard's **Of
 
      ![Extend a link](screenshots/63-access-link-extend.png)
 
-   - **Regenerate**: issue a new secret (the old link stops working); copy and send the new one.
-   - **Revoke**: stop the link immediately.
+   - **Regenerate**: issues a new link for the same contact and shows it once at the top of the page (select **Copy link** and send it). The old link is revoked straight away.
+
+     ![Regenerated link (link blurred)](screenshots/64-access-link-regenerated.png)
+
+   - **Revoke**: stops the link **immediately, with no confirmation step**. The row's **STATUS** changes to **Revoked** and **ACTIONS** shows the revocation date. A revoked link cannot be reactivated; generate a new one if needed.
+
+     ![Revoked links](screenshots/66-access-links-revoked.png)
 
 > **Caution:** The link *is* the client's credential. Send it only to the intended contact. One link per contact. Revoke it when an engagement ends.
 
@@ -570,9 +586,10 @@ Open the second request → **Add Candidate** → choose the existing candidate.
 |---|---|
 | Document title | DijiTalentFlow: User Manual |
 | Application | DijiTalentFlow (Talent Acquisition Workspace `talent-web`; Client Talent Review Workspace `talentflow-portal-web`) |
-| Document version | 1.0 |
+| Document version | 1.1 |
 | Publication date | 15 November 2026 |
+| Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | talent-web v1.1.0; Client Talent Review Workspace v1.0.2 (release line commit `b5ce3d4`) |
 | Verified environment | Local run of the release code with fictional demonstration data (demo clients, candidates and postings), in demo sign-in mode. Hosted environments not accessed. |
 | Intended audience | Dijital Team TA staff, Customer Success, TA Managers; client contacts (section E11) |
-| Documentation status | Released for review. Staff and client workflows verified in running UI, except Review Request (implementation only). |
+| Documentation status | Ready for publication (pending UAT confirmation, see `validation/known-limitations.md` section 2). Staff and client workflows verified in running UI, except Review Request (implementation only). |

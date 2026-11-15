@@ -4,7 +4,16 @@
 
 > This manual covers the Diji On-site application inside DijiOne. It does not cover installing or running the **Diji On-site Agent** (the Windows service at each office) or the fingerprint system. For sign-in and access, see the [DijiOne Platform manual](../00-dijione-platform/user-manual.md).
 
+## Find your section
+
+| I am… | Start with | Most-used workflows |
+|---|---|---|
+| On-site Viewer | [Viewer guide](#on-site-viewer) | [Overview](#e1-see-the-attendance-overview) · [One day](#e2-check-one-day) · [Events](#e3-look-at-every-event) · [Team members](#e4-summarise-by-team-member) · [Exceptions](#e5-review-flagged-days) |
+| On-site Admin | [Admin guide](#on-site-admin) | All of the above, plus [Feed health](#e6-admin-check-feed-health-and-request-a-sync) · [Identity mappings](#e7-admin-verify-identity-mappings) · [Enable a site](#e8-admin-enable-a-site) |
+
 ## Contents
+
+- [Find your section](#find-your-section)
 
 - [A. Introduction](#a-introduction)
 - [B. Getting started](#b-getting-started)
@@ -175,7 +184,7 @@ Diji On-site is not limited by client or team: a role covers all enabled sites. 
 1. Open **Today**. Choose a **Date** (or follow "Go to latest activity day").
 2. The table lists each team member with **FIRST** and **LATEST** activity, **EVENTS**, **ACTIVITY SPAN**, **TERMINALS** and **REVIEW** flags (with an explanation).
 3. Use **All / Needs review / No flags**, the filters and **Sort by** (first activity, latest activity, events, span, name, flags).
-4. **Export to Excel** downloads the view.
+4. **Export to Excel** downloads the day as a spreadsheet straight away, for example `Diji-Onsite_Attendance_2026-10-13.xlsx`.
 
 ![One day of activity](screenshots/10-today-day-view.png)
 
@@ -202,6 +211,10 @@ Use the arrows beside the date to move a day back or forward, or **Today** to re
 ![Team Members](screenshots/30-team-members.png)
 
 A person with several ZKBioTime IDs appears as one row.
+
+4. Select a team member's name to open their **profile panel**: name, BHR Employee ID, EMP Number, department and job title, their ZKBioTime ID(s) with the mapping period, and status badges (for example **Verified**, **Active**). Tabs **Overview**, **Daily activity** and **Review flags** show the person's activity for **7 days**, **30 days** or **90 days**: activity days, total events, first and latest recorded activity, an events-per-day chart (select a day to inspect it) and each day's punches. **Open in Activity** jumps to the full event list. Close the panel with **×**.
+
+   ![Team member profile panel](screenshots/31-team-member-profile.png)
 
 ### E5. Review flagged days
 
@@ -379,9 +392,10 @@ When a new office comes online: wait for it to appear under **Sites**, **Enable*
 |---|---|
 | Document title | Diji On-site: User Manual |
 | Application | Diji On-site (`onsite-web`) |
-| Document version | 1.0 |
+| Document version | 1.1 |
 | Publication date | 15 November 2026 |
+| Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | onsite-web v0.4.0 (release line commit `b5ce3d4`, including Identity Management) |
 | Verified environment | Local run of the release code with the built-in simulated attendance source (two demo sites, synthetic punches dated October 2026) and a synthetic workforce directory. Hosted environments not accessed. |
 | Intended audience | On-site Viewers and On-site Admins |
-| Documentation status | Released for review. Views, site enablement and mapping creation verified in running UI; close, correct, reassign, reject and import actions verified through implementation only. Whether hosted environments already run this exact version was not verified. |
+| Documentation status | Ready for publication (pending UAT confirmation, see `validation/known-limitations.md` section 2). Views, site enablement and mapping creation verified in running UI; close, correct, reassign, reject and import actions verified through implementation only. Whether hosted environments already run this exact version was not verified. |

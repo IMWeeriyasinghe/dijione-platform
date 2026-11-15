@@ -31,16 +31,17 @@ Each manual stands on its own and follows the same structure: Introduction, Gett
 
 - [Coverage matrix](validation/coverage-matrix.md): every screen and workflow, its evidence and status
 - [Verification report](validation/verification-report.md): how the documentation was produced and checked
-- [Known limitations](validation/known-limitations.md): what could not be verified, and issues observed
+- [Known limitations](validation/known-limitations.md): what could not be verified, and the remaining UAT checklist
+- [Product findings](validation/product-findings.md): issues for future development, kept separate from the manuals
 
 ## About this documentation
 
 | | |
 |---|---|
-| Version | 1.0, 15 November 2026 |
+| Version | 1.1, 15 November 2026 (publication-readiness pass) |
 | Based on | DijiOne release line `release/onsite-v1` at commit `b5ce3d4` |
-| Screenshots | Genuine captures of the running applications with fictional demonstration data |
-| Source of truth | These Markdown files. The PDFs are generated from them and are not stored in Git. To create them, run `npm ci` once, then `node docs/end-user/tools/build-pdf.mjs` from the repository root. They appear in `docs/end-user/pdf/`. |
+| Screenshots | 157 genuine captures of the running applications with fictional demonstration data |
+| Source of truth | These Markdown files. The PDFs are generated from them and are not stored in Git. To create them, run `npm ci` once, then `node docs/end-user/tools/build-pdf.mjs` from the repository root. They appear in `docs/end-user/pdf/` and form the PDF package together. |
 | Checks | `node docs/end-user/tools/check-docs.mjs` validates links, images, anchors, required sections and sensitive text. |
 
 Application names used throughout: **DijiOne**, **DijiTalentFlow**, **DIJI Birthday** (shown on screen as "DijiBirthday"), **Diji On-site**, **DijiAtWork**.

@@ -4,7 +4,17 @@
 
 > This manual covers the shared DijiOne experience used by every application: sign-in, DijiOne Home, notifications, signing out, and the **Admin Center** for administrators. Each application (DijiTalentFlow, DIJI Birthday, Diji On-site, DijiAtWork) has its own manual. See the [documentation index](../README.md).
 
+## Find your section
+
+| I am… | Start with | Most-used workflows |
+|---|---|---|
+| Any DijiOne user | [Guide for every user](#for-every-user-platform-user) | [Sign in and open an application](#e1-sign-in-and-open-an-application) · [Notifications](#e2-read-notifications) · [Sign out](#e3-sign-out) |
+| Platform Admin | [Guide for Platform Admins](#for-platform-admins) | [Give a new colleague access](#e5-administrators-give-a-new-colleague-access) · [Limit staff to clients](#e7-administrators-limit-dijitalentflow-staff-to-certain-clients) · [Groups](#e8-administrators-manage-access-with-groups) · [Why can't someone see something?](#e9-administrators-check-why-someone-can-or-cannot-see-something) |
+| Super Admin | [Guide for Super Admins](#for-super-admins) | All of the above, plus managing administrators |
+
 ## Contents
+
+- [Find your section](#find-your-section)
 
 - [A. Introduction](#a-introduction)
 - [B. Getting started](#b-getting-started)
@@ -329,11 +339,19 @@ Use this when you think "who can use application X?" rather than "what can perso
 
    ![Groups page](screenshots/14-admin-groups.png)
 
-2. Select **Create Group**, name it (for example "TA Team"), and save.
-3. In the group, add the application role (and client scope for DijiTalentFlow) and add members.
-4. Members inherit the group's access in addition to any direct assignments. Removing someone from the group removes the inherited access.
+2. Select **Create Group**. Enter a **Key** (a short unique identifier such as `ta-team`), a **Display Name** (such as "TA Team"), an optional **Description** and the **Group Type**, then select **Create Group**.
 
-Use groups when several people need the same access; they stay correct as people join and leave. *(Group creation was not exercised end to end in this documentation run; the steps follow the on-screen guidance and the **Guide & Access Model** page.)*
+   ![Create Group dialog](screenshots/14b-create-group-dialog.png)
+
+3. The group's page opens. It shows **DETAILS** (with **Edit**), **MEMBERS** and **APPLICATION ACCESS**, plus **Deactivate** for the whole group.
+
+   ![Group page](screenshots/14c-group-detail.png)
+
+4. Under **APPLICATION ACCESS**, for each application the team needs, tick **Enabled**, choose the **Role** (and **Client Scope** for DijiTalentFlow), and select that application's save button (for example **Save DijiAtWork Access**).
+5. Under **MEMBERS**, type a person in **Add member** and select **Add**. Repeat for each member.
+6. Members inherit the group's access in addition to any direct assignments. Removing someone from the group removes the inherited access. Members see the change after signing in again.
+
+Use groups when several people need the same access; they stay correct as people join and leave.
 
 ### E9. (Administrators) Check why someone can or cannot see something
 
@@ -493,9 +511,10 @@ The [shared glossary](../shared/glossary.md) covers terms from all applications.
 |---|---|
 | Document title | DijiOne Platform: User Manual |
 | Application | DijiOne Platform Shell (DijiOne Home `shell-web`, Admin Center `admin-web`) |
-| Document version | 1.0 |
+| Document version | 1.1 |
 | Publication date | 15 November 2026 |
+| Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | DijiOne Home v1.0.3; Admin Center v1.0.1 (release line commit `b5ce3d4`) |
 | Verified environment | Local run of the release code with demonstration data and the demo sign-in mode; Microsoft sign-in screen rendered from the same code. Hosted DEV/UAT/PROD were **not** accessed (see [verification report](../validation/verification-report.md)). |
 | Intended audience | All DijiOne users; Admin Center sections for Platform Admins and Super Admins |
-| Documentation status | Released for review. Screens verified in running UI; Microsoft-only behaviour verified through implementation. |
+| Documentation status | Ready for publication (pending UAT confirmation, see `validation/known-limitations.md` section 2). Screens verified in running UI; Microsoft-only behaviour verified through implementation. |
