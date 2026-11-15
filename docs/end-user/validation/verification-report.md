@@ -1,6 +1,6 @@
 # Verification report
 
-How the DijiOne end-user documentation (**version 1.2**, 15 November 2026) was produced and checked, and how far its evidence goes. Version 1.0 was the first complete draft. Version 1.1 was the publication-readiness pass: review, gap closing, PDF quality fixes and separated findings. Version 1.2 is the editorial and publication-quality pass, and adds workflow diagrams (section 6a).
+How the DijiOne end-user documentation (**version 1.3**, 15 November 2026) was produced and checked, and how far its evidence goes. Version 1.0 was the first complete draft. Version 1.1 was the publication-readiness pass: review, gap closing, PDF quality fixes and separated findings. Version 1.2 was the editorial and publication-quality pass that added workflow diagrams (section 6a). Version 1.3 is the final quality pass: diagram readability, annotated screenshots, PDF layout and navigation (section 6b).
 
 ## 1. Source and environment
 
@@ -81,6 +81,19 @@ The [coverage matrix](coverage-matrix.md) traces **96 screens and features**: 78
 | Diagram sources | Statuses and transitions were checked against the implementation before drawing: DIJI Birthday order transitions, supplier problem handling and reopen; DijiTalentFlow posting mapping (verify, change, unmap, reopen), access-link states and review statuses. Diagrams use the exact on-screen status names |
 | Typography and layout | New PDF stylesheet: consistent type scale, key/value tables for workflow summaries, repeated table headers, sub-headings and lead-in lines kept with their content, notes kept with the text above them; only sections A (after the index) and F start a new page |
 
+## 6b. Version 1.3 final quality pass
+
+| Area | Action |
+|---|---|
+| Diagram readability | All diagrams print at one scale (Mermaid text at about 9 pt) and are reduced only when wider or taller than the page; the build reports the printed text size of every diagram and warns below 7 pt. In the final build every diagram prints at 7 pt or larger. Dense diagrams were redrawn: shorter node labels, compact six-sided decision boxes, tighter spacing, and top-to-bottom or left-to-right orientation chosen per diagram. |
+| Status diagrams | One convention everywhere: rounded status boxes (white normal, amber exception, grey final), solid arrows for people's actions, dashed arrows for automatic changes. The DIJI Birthday lifecycle is now three diagrams (before the supplier, with the supplier, holding/cancelling/reopening) and supplier fulfilment is split into the normal flow and problem reports. A DijiAtWork "Who does what in a correction" handoff diagram was added. 40 diagrams in total |
+| Accuracy checks against the implementation | DIJI Birthday: **Release** and **Expedite anyway** return an On Hold order to **Pending Verification** (text corrected; it previously said Expedite sends the order); reopened orders go to **Requires Review** if they had been sent to a supplier, otherwise to **Pending Verification** or **Requires Attention**. DijiTalentFlow: the Schedule Interview button is **Schedule** (text corrected) |
+| Screenshots | 10 annotated close-ups (numbered orange markers on the control to use) for the key steps in each manual; originals unchanged. The PDF builder trims empty bands from screenshots (60 trimmed) and prints annotated close-ups larger than full-window captures |
+| Layout | A layout fitter simulates A4 pagination and reduces a screenshot or diagram block (never below 75 %) when it would otherwise leave more than a quarter of a page empty; workflow headings stay with their summary tables, notes with their text, diagram explanations with their diagrams |
+| Navigation | The PDF contents page lists every section, workflow and role guide with page numbers; the Workflow diagrams index shows Diagram, Purpose and Page. Page numbers are read from the PDF itself in a first pass and checked unchanged in the second. Reader-facing text no longer shows repository paths. The Markdown diagram index no longer shows Mermaid types (kept in the maintainers' inventory) |
+| Role guides | Every role guide now states the screens the role can use. The Supplier guide adds a plain-language table of the statuses a supplier sees and how to talk to Dijital Team; the client guide adds what each recruitment stage means |
+| Editorial | Version 1.3 in every manual; abbreviations and button names made consistent |
+
 ## 7. Automated checks
 
 `node docs/end-user/tools/check-docs.mjs` checks relative links, image references, in-page anchors, the presence of sections A–K, placeholder text, screenshots not in the manifest, and sensitive patterns (tokens, secrets, client identifier slugs, company email addresses, raw access-link secrets, retired shorthand names for DijiOne).
@@ -88,34 +101,35 @@ The [coverage matrix](coverage-matrix.md) traces **96 screens and features**: 78
 | Run | Result |
 |---|---|
 | v1.1 final | **PASSED: no errors.** 13 Markdown files, 309 links, 157 image references, 157 screenshots |
+| v1.3 final | **PASSED: no errors.** 14 Markdown files, 419 links, 154 image references, 167 screenshot files (157 originals and 10 annotated copies); 0 broken links, 0 missing images, 0 missing anchors. 3 warnings: screenshots kept as evidence only. The PDF build also fails on any Mermaid parse error or page-number mismatch: none |
 | v1.2 final | **PASSED: no errors.** 13 Markdown files, 352 links, 154 image references, 157 screenshots; 0 broken links, 0 missing images, 0 missing anchors. 3 warnings: the screenshots kept as evidence but not shown (manifest notes) |
 
 ## 8. PDF generation and visual QA
 
-`node docs/end-user/tools/build-pdf.mjs` regenerated all five PDFs from a clean `pdf/` folder. They are not stored in Git. The build renders the Mermaid diagrams with the Mermaid library already in the workspace and stops if any diagram fails to parse; all 36 parsed and rendered.
+`node docs/end-user/tools/build-pdf.mjs` regenerates all five PDFs (A4) in two passes. They are not stored in Git.
 
-| PDF | v1.1 pages | v1.2 pages | Diagrams | Size |
-|---|---:|---:|---:|---:|
-| 00-dijione-platform-user-manual.pdf | 41 | 34 | 6 | 3.7 MB |
-| 01-dijitalentflow-user-manual.pdf | 42 | 41 | 10 | 5.4 MB |
-| 02-diji-birthday-user-manual.pdf | 41 | 33 | 7 | 4.0 MB |
-| 03-diji-on-site-user-manual.pdf | 31 | 30 | 6 | 3.9 MB |
-| 04-diji-at-work-user-manual.pdf | 36 | 32 | 7 | 3.8 MB |
-| **Total** | **191** | **170** | **36** | |
+| Manual | v1.2 pages | v1.3 pages | Diagrams | Screenshots shown | Size | QA status |
+|---|---:|---:|---:|---:|---:|---|
+| DijiOne Platform | 34 | 28 | 6 | 26 (2 annotated) | 3.2 MB | Passed |
+| DijiTalentFlow | 41 | 36 | 10 | 46 (3 annotated) | 5.0 MB | Passed |
+| DIJI Birthday | 33 | 34 | 10 | 28 (2 annotated) | 4.0 MB | Passed |
+| Diji On-site | 30 | 25 | 6 | 23 (1 annotated) | 3.5 MB | Passed |
+| DijiAtWork | 32 | 27 | 8 | 31 (2 annotated) | 3.5 MB | Passed |
+| **Total** | **170** | **150** | **40** | **154** | | |
 
-Before the diagrams were added, the editorial changes alone had reduced the total to 141 pages; the diagrams account for most of the difference.
+DIJI Birthday is one page longer than in v1.2 because its status lifecycle was split into three readable diagrams and the Supplier guide gained a status table.
 
-Visual QA: every page of every PDF was rendered with macOS PDFKit to contact sheets and inspected; pages with diagrams or layout questions were also checked at full size. Problems found and fixed during QA: overlapping arrow labels in three status diagrams (redrawn as flowcharts or split), very wide or very thin diagrams (direction changed), split notes and key/value tables, orphaned sub-headings and lead-in lines.
+Visual QA: every page of every PDF was rendered with macOS PDFKit to contact sheets and inspected, and every page that contains a diagram was also inspected at high resolution. Problems found and fixed during QA in this pass: overlapping labels in the access-link, posting-mapping and session diagrams; diagrams printing too small (redrawn or reoriented); markers covering neighbouring controls in annotated close-ups; annotated close-ups printing too small; empty space in portal and empty-state screenshots; an annotated screenshot placed side by side at half width.
 
 | Check | Result |
 |---|---|
-| Cover | Title, version 1.2, publication date, application versions and release reference |
-| Navigation | Clickable **Find your section**, **Contents** and **Workflow diagrams** index; PDF outline (bookmarks) |
-| Header and footer | Manual title; "Version 1.2"; "Page N of M" |
-| Screenshots | One consistent scale (phone captures at phone size), numbered captions, kept with their instruction; no screenshot split across pages |
-| Diagrams | All 36 rendered, legible, captioned and followed by their explanation; no overlapping labels in the final build |
-| Tables | Bordered, header rows repeat, rows and summary tables do not split |
-| Page breaks | Remaining white space at some page ends comes from keeping a screenshot or diagram with its instruction; this is intentional |
+| Cover | Title, version 1.3, publication date, application versions, release reference |
+| Navigation | Contents with page numbers (sections, workflows, role guides); Find your section; Workflow diagrams index with page numbers; PDF bookmarks |
+| Header and footer | Manual title; "Version 1.3"; "Page N of M" |
+| Diagrams | 40 rendered from Mermaid; no Mermaid source in the PDFs; all at 7 pt or larger; no overlapping labels in the final build; each captioned and followed by its explanation |
+| Screenshots | Consistent scale; annotated close-ups larger; empty bands trimmed; kept with their instruction; none split across pages; none missing |
+| Tables | Bordered; header rows repeat; workflow summary tables do not split |
+| Page breaks | Only section F (role guides) starts a new page. Some pages still end early where a large screenshot or diagram is kept with its instruction; this is intentional |
 
 ## 9. Sensitive-data review
 

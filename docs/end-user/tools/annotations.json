@@ -1,0 +1,251 @@
+{
+  "_about": "Annotated copies of genuine screenshots. Originals are never modified. Each entry: the original file, an optional crop [x, y, width, height] in original pixels, and numbered highlight boxes [x, y, width, height] in original pixels. Generate with: node docs/end-user/tools/annotate.mjs A box may end with \"top\" to place its number above the box instead of to its left.",
+  "items": [
+    {
+      "file": "00-dijione-platform/screenshots/12b-admin-user-applications.png",
+      "crop": [
+        256,
+        60,
+        1184,
+        410
+      ],
+      "boxes": [
+        [
+          1306,
+          283,
+          92,
+          26
+        ],
+        [
+          303,
+          343,
+          544,
+          50
+        ],
+        [
+          303,
+          397,
+          214,
+          44
+        ]
+      ]
+    },
+    {
+      "file": "00-dijione-platform/screenshots/17-admin-client-access.png",
+      "crop": [
+        256,
+        236,
+        1184,
+        590
+      ],
+      "boxes": [
+        [
+          303,
+          636,
+          100,
+          26
+        ],
+        [
+          309,
+          668,
+          1080,
+          146
+        ],
+        [
+          1325,
+          584,
+          68,
+          44
+        ]
+      ]
+    },
+    {
+      "file": "01-dijitalentflow/screenshots/52-posting-verify-manually.png",
+      "crop": [
+        256,
+        60,
+        1184,
+        470
+      ],
+      "boxes": [
+        [
+          1088,
+          446,
+          162,
+          48
+        ],
+        [
+          1247,
+          448,
+          70,
+          44,
+          "top"
+        ]
+      ]
+    },
+    {
+      "file": "01-dijitalentflow/screenshots/26-request-candidates-shared.png",
+      "crop": [
+        256,
+        60,
+        1184,
+        625
+      ],
+      "boxes": [
+        [
+          1152,
+          466,
+          112,
+          194
+        ]
+      ]
+    },
+    {
+      "file": "01-dijitalentflow/screenshots/29-schedule-interview-dialog.png",
+      "crop": [
+        428,
+        204,
+        550,
+        492
+      ],
+      "boxes": [
+        [
+          482,
+          589,
+          144,
+          28
+        ],
+        [
+          850,
+          627,
+          108,
+          50,
+          "top"
+        ]
+      ]
+    },
+    {
+      "file": "02-diji-birthday/screenshots/22-order-detail-top.png",
+      "crop": [
+        256,
+        60,
+        1184,
+        700
+      ],
+      "boxes": [
+        [
+          303,
+          207,
+          154,
+          46
+        ]
+      ]
+    },
+    {
+      "file": "02-diji-birthday/screenshots/63-supplier-order-detail.png",
+      "crop": [
+        220,
+        95,
+        1000,
+        470
+      ],
+      "boxes": [
+        [
+          908,
+          168,
+          108,
+          46
+        ],
+        [
+          1012,
+          168,
+          180,
+          46,
+          "top"
+        ]
+      ]
+    },
+    {
+      "file": "03-diji-on-site/screenshots/51-map-id-dialog.png",
+      "crop": [
+        428,
+        176,
+        550,
+        548
+      ],
+      "boxes": [
+        [
+          487,
+          376,
+          466,
+          90
+        ],
+        [
+          483,
+          489,
+          238,
+          48
+        ],
+        [
+          483,
+          599,
+          474,
+          50
+        ],
+        [
+          800,
+          657,
+          156,
+          48,
+          "top"
+        ]
+      ]
+    },
+    {
+      "file": "04-diji-at-work/screenshots/02-today-work-mode-selected.png",
+      "crop": [
+        256,
+        60,
+        1184,
+        312
+      ],
+      "boxes": [
+        [
+          666,
+          219,
+          364,
+          58
+        ],
+        [
+          306,
+          282,
+          160,
+          54
+        ]
+      ]
+    },
+    {
+      "file": "04-diji-at-work/screenshots/34-correction-detail.png",
+      "crop": [
+        256,
+        60,
+        1184,
+        446
+      ],
+      "boxes": [
+        [
+          976,
+          228,
+          416,
+          178
+        ],
+        [
+          303,
+          419,
+          182,
+          48
+        ]
+      ]
+    }
+  ]
+}

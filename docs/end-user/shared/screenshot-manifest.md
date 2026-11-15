@@ -163,3 +163,22 @@ Environment for all rows: **Local (release code, demo sign-in mode, mock integra
 | 155 | DijiAtWork | [`37-audit-history.png`](../04-diji-at-work/screenshots/37-audit-history.png) | `/atwork/management/audit` | DijiAtWork Manager | 2026-11-14 23:32 | Verified in running UI |  |
 | 156 | DijiAtWork | [`38-settings.png`](../04-diji-at-work/screenshots/38-settings.png) | `/atwork/management/settings` | DijiAtWork Manager | 2026-11-14 23:30 | Verified in running UI |  |
 | 157 | DijiAtWork | [`39-management-access-required.png`](../04-diji-at-work/screenshots/39-management-access-required.png) | `/atwork/management` | DijiAtWork User (Taylor TA-Member) | 2026-11-14 23:31 | Verified in running UI |  |
+
+## Annotated close-ups (version 1.3)
+
+Annotated copies of genuine screenshots, used in the manuals where a numbered marker helps the reader find the right control. Each copy is a crop of the original with orange numbered highlight boxes; nothing else is changed. The originals are kept unchanged in the same folder and remain the evidence. The copies are generated from `tools/annotations.json` with `tools/annotate.mjs`.
+
+| Annotated copy | Derived from | Markers |
+|---|---|---|
+| [`annotated/12b-admin-user-applications.png`](../00-dijione-platform/screenshots/annotated/12b-admin-user-applications.png) | [`12b-admin-user-applications.png`](../00-dijione-platform/screenshots/12b-admin-user-applications.png) | Applications tab: tick Enabled (1), choose the Role (2), then save that application's access (3) |
+| [`annotated/17-admin-client-access.png`](../00-dijione-platform/screenshots/annotated/17-admin-client-access.png) | [`17-admin-client-access.png`](../00-dijione-platform/screenshots/17-admin-client-access.png) | Client Access: clear All Clients (1), tick the clients the person may see (2), then Save on their row (3) |
+| [`annotated/52-posting-verify-manually.png`](../01-dijitalentflow/screenshots/annotated/52-posting-verify-manually.png) | [`52-posting-verify-manually.png`](../01-dijitalentflow/screenshots/52-posting-verify-manually.png) | Verify manually: choose the client (1), then Save (2) |
+| [`annotated/26-request-candidates-shared.png`](../01-dijitalentflow/screenshots/annotated/26-request-candidates-shared.png) | [`26-request-candidates-shared.png`](../01-dijitalentflow/screenshots/26-request-candidates-shared.png) | Client Visible column (1): ticked candidates show Visible and are shared with the client |
+| [`annotated/29-schedule-interview-dialog.png`](../01-dijitalentflow/screenshots/annotated/29-schedule-interview-dialog.png) | [`29-schedule-interview-dialog.png`](../01-dijitalentflow/screenshots/29-schedule-interview-dialog.png) | Schedule Interview: Visible to client (1) is ticked by default; Schedule (2) saves the interview |
+| [`annotated/22-order-detail-top.png`](../02-diji-birthday/screenshots/annotated/22-order-detail-top.png) | [`22-order-detail-top.png`](../02-diji-birthday/screenshots/22-order-detail-top.png) | Order header: Verify Address (1) is the routine action |
+| [`annotated/63-supplier-order-detail.png`](../02-diji-birthday/screenshots/annotated/63-supplier-order-detail.png) | [`63-supplier-order-detail.png`](../02-diji-birthday/screenshots/63-supplier-order-detail.png) | Supplier order: Accept (1) or Report a Problem (2) |
+| [`annotated/51-map-id-dialog.png`](../03-diji-on-site/screenshots/annotated/51-map-id-dialog.png) | [`51-map-id-dialog.png`](../03-diji-on-site/screenshots/51-map-id-dialog.png) | Map ZKBioTime ID: choose the team member (1), enter Owned from (2) and Verification evidence (3), then Confirm mapping (4) |
+| [`annotated/02-today-work-mode-selected.png`](../04-diji-at-work/screenshots/annotated/02-today-work-mode-selected.png) | [`02-today-work-mode-selected.png`](../04-diji-at-work/screenshots/02-today-work-mode-selected.png) | Choose where you are working (1), then Check In (2) |
+| [`annotated/34-correction-detail.png`](../04-diji-at-work/screenshots/annotated/34-correction-detail.png) | [`34-correction-detail.png`](../04-diji-at-work/screenshots/34-correction-detail.png) | Correction detail: compare the Proposed values (1), then Approve or Reject (2) |
+
+**PDF presentation trim (version 1.3).** When the PDFs are built, empty bands at the top or bottom of a screenshot (for example the unused part of a short page, an empty state, or a footer line under empty space) are trimmed in the PDF only. The PNG files are not changed, and GitHub shows them in full.

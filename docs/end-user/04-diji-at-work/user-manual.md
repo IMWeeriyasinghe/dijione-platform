@@ -30,17 +30,18 @@
 
 ## Workflow diagrams
 
-This manual includes 7 workflow diagrams. How to read the flowcharts: **cream** boxes are steps you take, **orange** boxes are steps taken by an administrator or manager, **grey dashed** boxes happen automatically, **green** boxes are done by people outside Dijital Team (clients or suppliers), **red-outlined** boxes are end points where nothing more happens, and diamonds are decisions. Status diagrams show each status as a box; the label on each arrow is what causes the change.
+This manual includes 8 workflow diagrams. How to read the diagrams. In process flowcharts, **cream** boxes are steps you take, **orange** boxes are steps taken by an administrator or manager, **grey dashed** boxes happen automatically, **green** boxes are done by people outside Dijital Team (clients or suppliers), **red-outlined** boxes are end points, and six-sided boxes are decisions. In status diagrams, each rounded box is a status: **white** for normal statuses, **amber** for exception statuses that need someone to act, and **grey** for final statuses. Solid arrows are actions taken by people; dashed arrows happen automatically.
 
-| # | Diagram | Shows | Where | Type |
-|---|---|---|---|---|
-| 1 | Daily attendance (overview) | Check in, breaks and check out in a normal working day | [Key rules](#key-rules) | `flowchart` |
-| 2 | Session lifecycle | How a work session's status changes | [Session and request statuses](#session-and-request-statuses) | `flowchart` |
-| 3 | Request lifecycle and the official record | What each request outcome does to your attendance record | [Session and request statuses](#session-and-request-statuses) | `stateDiagram-v2` |
-| 4 | Correction request | Asking for a recorded session to be corrected | [E5. Ask for a correction to a session](#e5-ask-for-a-correction-to-a-session) | `flowchart` |
-| 5 | Missing session request | Asking for time that was never recorded | [E6. Ask for a missing session](#e6-ask-for-a-missing-session) | `flowchart` |
-| 6 | Missed check-out | What happens when a session is left open, and how to fix it | [E8. If you forgot to check out (missed check-out)](#e8-if-you-forgot-to-check-out-missed-check-out) | `flowchart` |
-| 7 | Manager decision | How a manager decides a correction or missing-session request | [E10. (Manager) Decide correction requests](#e10-manager-decide-correction-requests) | `flowchart` |
+| # | Diagram | Purpose | Section |
+|---|---|---|---|
+| 1 | Daily attendance (overview) | Check in, breaks and check out in a normal working day | [Key rules](#key-rules) |
+| 2 | Session lifecycle | How a work session's status changes | [Session and request statuses](#session-and-request-statuses) |
+| 3 | Request lifecycle and the official record | What each request outcome does to your attendance record | [Session and request statuses](#session-and-request-statuses) |
+| 4 | Correction request | Asking for a recorded session to be corrected | [E5. Ask for a correction to a session](#e5-ask-for-a-correction-to-a-session) |
+| 5 | Missing session request | Asking for time that was never recorded | [E6. Ask for a missing session](#e6-ask-for-a-missing-session) |
+| 6 | Missed check-out | What happens when a session is left open, and how to fix it | [E8. If you forgot to check out (missed check-out)](#e8-if-you-forgot-to-check-out-missed-check-out) |
+| 7 | Manager decision | How a manager decides a correction or missing-session request | [E10. (Manager) Decide correction requests](#e10-manager-decide-correction-requests) |
+| 8 | Who does what in a correction | Employee, manager and system responsibilities for a correction | [F. Role-specific operating guides](#f-role-specific-operating-guides) |
 
 ---
 
@@ -80,6 +81,10 @@ flowchart TD
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
 You can have several sessions in a day; they add up. Time between sessions is not counted unless a manager approves a request for it.
@@ -147,40 +152,49 @@ Below the status: **Session details** for the day (**Gross time**, **Break time*
 title: Session lifecycle
 ---
 flowchart TD
-  I["Check In"]:::user --> AC(["Active (open)"]):::auto
-  AC -->|"Check Out"| CO(["Completed"]):::ext
-  AC -->|"open longer than the threshold, 12 hours by default"| UV(["Unverified: not counted"]):::stop
-  UV -->|"late Check Out: still unverified"| UV2(["Unverified, checked out"]):::stop
-  UV2 -->|"manager approves a correction with the real times"| CR(["Corrected"]):::ext
+  I["Check In"]:::user --> AC(["Active"]):::status
+  AC -->|"Check Out"| CO(["Completed"]):::status
+  AC -.->|"open longer than 12 hours"| UV(["Unverified: not counted"]):::exception
+  UV -->|"late Check Out"| UV2(["Unverified, checked out: still not counted"]):::exception
+  UV2 -->|"manager approves a correction with the real times"| CR(["Corrected"]):::final
   CO -->|"manager approves a correction"| CR
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-Rounded boxes are session statuses. An **Unverified** session is not counted in totals, reports or exports until a manager approves its real times. A correction that only changes the work mode does not confirm it.
+Nobody is checked out automatically, and no session is confirmed automatically. An **Unverified** session is not counted in totals, reports or exports until a manager approves its real times; a correction that only changes the work mode does not confirm it. The 12-hour threshold is the default and can be changed in **Settings**.
 
 ```mermaid
 ---
 title: Request lifecycle and the official record
 ---
-stateDiagram-v2
-  state "Pending" as P
-  state "Approved" as A
-  state "Rejected" as R
-  state "Withdrawn" as W
-  [*] --> P : Employee submits a request
-  P --> W : Employee withdraws
-  P --> A : Manager approves
-  P --> R : Manager rejects with a reason
-  A --> [*] : Record changes, session shows Corrected
-  R --> [*] : Record unchanged
-  W --> [*] : Record unchanged
+flowchart TD
+  S["Employee submits a request"]:::user --> P(["Pending"]):::status
+  P -->|"employee withdraws"| W(["Withdrawn"]):::final
+  P -->|"a manager approves"| A(["Approved"]):::final
+  P -->|"a manager rejects, with a reason"| R(["Rejected"]):::final
+  A -.-> C["Official record changes; the session shows Corrected"]:::auto
+  R -.-> N["Official record unchanged"]:::auto
+  W -.-> N
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-Only an **Approved** request changes the official record. The original values always stay in **Audit History**.
+Only an **Approved** request changes the official record, and nobody can approve their own request. The original values always stay in **Audit History**.
 
 ### Notifications
 
@@ -231,7 +245,7 @@ Managers see everyone's attendance; there is no team-based restriction in this r
 
 1. Under "Where are you working today?" choose **Office**, **Remote** or **Client Site**.
 
-   ![Work mode selected, ready to check in](screenshots/02-today-work-mode-selected.png)
+   ![Choose where you are working (1), then Check In (2)](screenshots/annotated/02-today-work-mode-selected.png)
 
 2. Select **Check In**.
 
@@ -301,6 +315,10 @@ flowchart TD
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
 Your record does not change while the request is pending.
@@ -331,19 +349,22 @@ Use this for time that was not recorded at all, for example you forgot to check 
 title: Missing session request
 ---
 flowchart TD
-  A{"Why is time missing?"}
+  A{{"Why is time missing?"}}
   A -->|"Forgot to check in"| B["Request missing session"]:::user
   A -->|"Gap after an accidental check-out"| B
-  B --> C["Enter Work mode, Check-in, Check-out, breaks and Reason"]:::user
-  C --> D["Submit request: Pending"]:::user
-  D --> E{"Manager decision"}
-  E -->|"Approve"| F["Session added to the official record"]:::auto
-  E -->|"Reject"| G["No change; the reason is shown to you"]:::auto
+  B --> C["Enter Work mode, Check-in, Check-out, breaks and Reason, then Submit request"]:::user
+  C --> P(["Pending"]):::status
+  P -->|"a manager approves"| F(["Approved: session added to the official record"]):::final
+  P -->|"a manager rejects"| G(["Rejected: no change; you see the reason"]):::final
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
 Use a missing-session request only for time with no session at all. To fix a session that exists, request a correction (E5).
@@ -383,18 +404,21 @@ What to do:
 title: Missed check-out
 ---
 flowchart TD
-  A["Session open longer than 12 hours"]:::auto --> B["Today shows it as unverified; you get a notification"]:::auto
+  A(["Session open longer than 12 hours"]):::exception -.-> B["Today shows it as unverified; you get a notification"]:::auto
   B --> C["Select Check Out"]:::user
   C --> D["Request correction with the real check-out time and a reason"]:::user
-  D --> E["Pending"]:::auto
-  E --> F{"Manager decision"}
-  F -->|"Approve"| G["Session time verified and counted"]:::auto
-  F -->|"Reject"| H["Session stays unverified; you see the reason"]:::auto
+  D --> P(["Pending"]):::status
+  P -->|"a manager approves"| G(["Approved: session time verified and counted"]):::final
+  P -->|"a manager rejects"| H(["Rejected: session stays unverified"]):::final
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
 Nobody is checked out automatically. Until the correction is approved, the session's time is shown separately and not counted.
@@ -423,26 +447,25 @@ Nobody is checked out automatically. Until the correction is approved, the sessi
 title: Manager decision
 ---
 flowchart TD
-  A["Corrections: a Pending request"]:::auto --> B["Open it: Original and Proposed values, and the reason"]:::admin
-  B --> C{"Your own request?"}
-  C -->|"Yes"| X["You cannot decide it; another manager must"]:::stop
-  C -->|"No"| D{"Marked stale?"}
-  D -->|"Yes"| R["Reject with a reason; ask for a new request"]:::admin
-  D -->|"No"| E{"Proposed values correct?"}
-  E -->|"Yes"| F["Approve, with an optional Note"]:::admin
-  E -->|"No"| R
-  F --> G["Approved: the official record changes now"]:::auto
-  R --> H["Rejected: the employee sees the reason"]:::auto
-  G --> I["Employee notified"]:::auto
-  H --> I
+  A["Open a Pending request: Original and Proposed values, and the reason"]:::admin --> B{{"Your own request?"}}
+  B -->|"Yes"| X["You cannot decide it; another manager must"]:::stop
+  B -->|"No"| C{{"Marked stale, or proposed values wrong?"}}
+  C -->|"Yes"| R["Reject, with a reason the employee will see"]:::admin
+  C -->|"No"| F["Approve, with an optional Note"]:::admin
+  F -.-> G(["Approved: the official record changes now"]):::final
+  R -.-> H(["Rejected: the record is unchanged"]):::final
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-A request is stale when the session changed after the request was made. Approving keeps the original values in **Audit History**.
+A request is stale when the session changed after the request was made. The employee is notified of either decision, and approving keeps the original values in **Audit History**.
 
 1. The queue shows **Pending** requests (filter **Approved**, **Rejected**, **Withdrawn**, **All history**).
 
@@ -450,7 +473,8 @@ A request is stale when the session changed after the request was made. Approvin
 
 2. Open a request. It shows the reason and a table of **Original** and **Proposed** values (changes highlighted).
 
-   ![Correction detail](screenshots/34-correction-detail.png)
+   ![Correction detail: compare the Proposed values (1), then Approve or Reject (2)](screenshots/annotated/34-correction-detail.png)
+
    ![Missing-session request detail](screenshots/34d-missing-session-detail.png)
 
 3. To approve: select **Approve**, add an optional **Note**, and select **Approve** in the dialog. "The official record changes now. The original values stay in the audit history."
@@ -497,9 +521,32 @@ The file downloads straight away. Files are named like `DijiAtWork_Employee_Summ
 
 Each guide below is a complete routine for one role. The workflow references (E1, E10 …) point to more detail and screenshots if you need them.
 
+```mermaid
+---
+title: Who does what in a correction
+---
+flowchart TD
+  E1["Employee: submits a correction or missing-session request"]:::user --> S1["System: notifies managers; a daily reminder covers requests older than 24 hours"]:::auto
+  S1 --> M1["Manager: approves or rejects; never their own request"]:::admin
+  M1 --> S2["System: updates the official record if approved, keeps the originals, notifies the employee"]:::auto
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
+```
+
+Cream boxes are the employee, orange boxes the manager (DijiAtWork Manager) and grey dashed boxes are automatic. Nothing changes the official record until a manager approves.
+
 ### Employee (DijiAtWork User)
 
 **Your job:** record when you start, pause and finish work, and correct mistakes promptly.
+
+**Your screens:** **Today**, **My Attendance** and **My Requests**. You see only your own attendance.
 
 | When | What to do |
 |---|---|
@@ -517,6 +564,8 @@ Corrections and missing sessions change your record only after a manager approve
 ### Manager (DijiAtWork Manager)
 
 **Your job:** keep your team's attendance records accurate and decide correction requests quickly.
+
+**Your screens:** your own pages plus **Management**: **Overview**, **Employees**, **Corrections**, **Reports**, **Audit History** and **Settings**, for all employees.
 
 **Every working day**
 
@@ -614,7 +663,7 @@ You cannot decide your own requests; another manager must. If a request is marke
 |---|---|
 | Document title | DijiAtWork: User Manual |
 | Application | DijiAtWork (`atwork-web`) |
-| Document version | 1.2 |
+| Document version | 1.3 |
 | Publication date | 15 November 2026 |
 | Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | atwork-web v0.1.0 (release line commit `b5ce3d4`) |

@@ -39,11 +39,12 @@ Each manual stands on its own and follows the same structure: a **Find your sect
 
 | | |
 |---|---|
-| Version | 1.2, 15 November 2026 (editorial and publication-quality pass, with workflow diagrams) |
+| Version | 1.3, 15 November 2026 (final quality pass: diagram readability, annotated screenshots, PDF layout and navigation) |
 | Based on | DijiOne release line `release/onsite-v1` at commit `b5ce3d4` |
-| Screenshots | 157 genuine captures of the running applications with fictional demonstration data (154 shown in the manuals) |
-| Workflow diagrams | 36 Mermaid diagrams written in the Markdown; they render on GitHub and in the PDFs |
+| Screenshots | 157 genuine captures of the running applications with fictional demonstration data; 154 are shown in the manuals, 10 of them as annotated close-ups (originals kept unchanged) |
+| Workflow diagrams | 40 Mermaid diagrams written in the Markdown; they render on GitHub and in the PDFs |
 | Source of truth | These Markdown files. The PDFs are generated from them and are not stored in Git. To create them, run `npm ci` once, then `node docs/end-user/tools/build-pdf.mjs` from the repository root. They appear in `docs/end-user/pdf/` and form the PDF package together. |
 | Checks | `node docs/end-user/tools/check-docs.mjs` validates links, images, anchors, required sections and sensitive text. |
+| Annotated screenshots | Defined in `tools/annotations.json`; regenerate with `node docs/end-user/tools/annotate.mjs`. |
 
 Application names used throughout: **DijiOne**, **DijiTalentFlow**, **DIJI Birthday** (shown on screen as "DijiBirthday"), **Diji On-site**, **DijiAtWork**.

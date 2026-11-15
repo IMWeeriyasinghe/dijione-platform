@@ -31,16 +31,16 @@
 
 ## Workflow diagrams
 
-This manual includes 6 workflow diagrams. How to read the flowcharts: **cream** boxes are steps you take, **orange** boxes are steps taken by an administrator or manager, **grey dashed** boxes happen automatically, **green** boxes are done by people outside Dijital Team (clients or suppliers), **red-outlined** boxes are end points where nothing more happens, and diamonds are decisions. Status diagrams show each status as a box; the label on each arrow is what causes the change.
+This manual includes 6 workflow diagrams. How to read the diagrams. In process flowcharts, **cream** boxes are steps you take, **orange** boxes are steps taken by an administrator or manager, **grey dashed** boxes happen automatically, **green** boxes are done by people outside Dijital Team (clients or suppliers), **red-outlined** boxes are end points, and six-sided boxes are decisions. In status diagrams, each rounded box is a status: **white** for normal statuses, **amber** for exception statuses that need someone to act, and **grey** for final statuses. Solid arrows are actions taken by people; dashed arrows happen automatically.
 
-| # | Diagram | Shows | Where | Type |
-|---|---|---|---|---|
-| 1 | Sign-in and first-time access | What happens when you sign in, including the first time | [Signing in for the first time](#signing-in-for-the-first-time) | `flowchart` |
-| 2 | Account activation | How a new colleague becomes an active DijiOne user | [E5. (Administrators) Give a new colleague access](#e5-administrators-give-a-new-colleague-access) | `flowchart` |
-| 3 | Application access assignment | The three ways to give someone an application role | [E6. (Administrators) Assign access from the application's side](#e6-administrators-assign-access-from-the-applications-side) | `flowchart` |
-| 4 | DijiTalentFlow client scope | How to restrict a staff member to selected clients | [E7. (Administrators) Limit DijiTalentFlow staff to certain clients](#e7-administrators-limit-dijitalentflow-staff-to-certain-clients) | `flowchart` |
-| 5 | Group-based access | Setting up a team group and how members inherit access | [E8. (Administrators) Manage access with groups](#e8-administrators-manage-access-with-groups) | `flowchart` |
-| 6 | Access and notification troubleshooting | What to do for the most common access problems | [H. Troubleshooting and FAQs](#h-troubleshooting-and-faqs) | `flowchart` |
+| # | Diagram | Purpose | Section |
+|---|---|---|---|
+| 1 | Sign-in and first-time access | What happens when you sign in, including the first time | [Signing in for the first time](#signing-in-for-the-first-time) |
+| 2 | Account activation | How a new colleague becomes an active DijiOne user | [E5. (Administrators) Give a new colleague access](#e5-administrators-give-a-new-colleague-access) |
+| 3 | Application access assignment | The three ways to give someone an application role | [E6. (Administrators) Assign access from the application's side](#e6-administrators-assign-access-from-the-applications-side) |
+| 4 | DijiTalentFlow client scope | How to restrict a staff member to selected clients | [E7. (Administrators) Limit DijiTalentFlow staff to certain clients](#e7-administrators-limit-dijitalentflow-staff-to-certain-clients) |
+| 5 | Group-based access | Setting up a team group and how members inherit access | [E8. (Administrators) Manage access with groups](#e8-administrators-manage-access-with-groups) |
+| 6 | Access and notification troubleshooting | What to do for the most common access problems | [H. Troubleshooting and FAQs](#h-troubleshooting-and-faqs) |
 
 ---
 
@@ -112,23 +112,24 @@ Use the Production address unless you have been asked to test something.
 title: Sign-in and first-time access
 ---
 flowchart TD
-  A["Open the DijiOne address"]:::user --> B["Select Sign in with Microsoft"]:::user
-  B --> C["Microsoft confirms who you are"]:::auto
-  C --> D{"First sign-in?"}
-  D -->|"Yes"| E["DijiOne creates your account as inactive"]:::auto
-  E --> F["Message: your account is not yet active"]:::auto
-  F --> G["Ask a platform administrator to activate it"]:::user
-  D -->|"No"| H{"Account active?"}
-  H -->|"No"| F
-  H -->|"Yes"| I["DijiOne Home shows the applications you have a role in"]:::auto
+  A["Open DijiOne, select Sign in with Microsoft"]:::user --> B{{"First sign-in?"}}
+  B -->|"Yes"| C["Account created as inactive: you see a 'not yet active' message"]:::auto
+  C --> D["Ask a platform administrator to activate it"]:::user
+  B -->|"No"| E{{"Account active?"}}
+  E -->|"No"| C
+  E -->|"Yes"| F["DijiOne Home shows your applications"]:::auto
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-Your first sign-in only creates your account; an administrator must activate it and give you application roles before you can use anything. After that, every sign-in goes straight to DijiOne Home.
+Microsoft confirms who you are; DijiOne decides what you can use. Your first sign-in only creates your account. An administrator must activate it and give you application roles before you can use anything.
 
 ### First look at DijiOne Home
 
@@ -317,17 +318,18 @@ People without an admin role who open the Admin Center see **Administration acce
 ---
 title: Account activation
 ---
-flowchart TD
-  A["Colleague signs in once"]:::user --> B["Account exists, inactive"]:::auto
-  B --> C["Admin: Users, Manage, Activate"]:::admin
-  C --> D["Account active"]:::auto
-  D --> E["Admin assigns application roles"]:::admin
-  E --> F["Colleague signs in again"]:::user
+flowchart LR
+  A["Colleague signs in once: the account is created inactive"]:::user --> B["Admin: Users, Manage, Activate, then assign application roles"]:::admin
+  B --> C["Colleague signs in again and sees their applications"]:::user
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
 Activation and application roles are separate steps. An active account with no roles sees an empty **MY APPS** list.
@@ -344,7 +346,7 @@ Activation and application roles are separate steps. An active account with no r
 4. Check the **PLATFORM ROLE**. Leave it as **Platform User** unless they are an administrator. Only a Super Admin can grant admin roles.
 5. Open the **Applications** tab. Each application has its own section with an **Enabled** tick box and a **Role** list.
 
-   ![User detail, Applications tab](screenshots/12b-admin-user-applications.png)
+   ![Applications tab: tick Enabled (1), choose the Role (2), then save that application's access (3)](screenshots/annotated/12b-admin-user-applications.png)
 
 6. For each application they need: tick **Enabled**, choose the **Role**, and select the section's save button (for example **Save Diji On-site Access** or **Save DijiAtWork Access**). For DijiTalentFlow also choose the client scope (step E7).
 7. Ask the colleague to sign out and sign in again.
@@ -376,26 +378,26 @@ Use this when you think "who can use application X?" rather than "what can perso
 title: Application access assignment
 ---
 flowchart TD
-  S{"How do you want to assign access?"}
-  S -->|"For one person"| A["Users, Manage, Applications tab"]:::admin
-  S -->|"For one application"| B["Applications, choose it, Assign User"]:::admin
-  S -->|"For a team"| C["Groups: Application Access, then add members"]:::admin
-  A --> D["Tick Enabled, choose Role, save"]:::admin
-  B --> D2["Choose User and Role, select Assign"]:::admin
-  C --> D3["Members inherit the group's access"]:::auto
-  D --> E["Effective Access combines everything the person has"]:::auto
-  D2 --> E
-  D3 --> E
-  E --> F["Person signs out and in again"]:::user
-  F --> G["New card on DijiOne Home"]:::auto
+  S{{"How do you want to give access?"}}
+  S -->|"One person"| A["Users: Manage, Applications tab: tick Enabled, choose Role, save"]:::admin
+  S -->|"One application"| B["Applications: choose it, Assign User: choose User and Role"]:::admin
+  S -->|"A team"| C["Groups: set Application Access, then add members"]:::admin
+  A --> E["Effective Access combines everything the person has"]:::auto
+  B --> E
+  C --> E
+  E --> F["Person signs in again and sees the new card"]:::user
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-All three routes lead to the same result. Use whichever matches how you think about the change; check the outcome on the person's **Effective Access** tab (E9).
+All three routes lead to the same result. Use whichever matches how you think about the change, and check the outcome on the person's **Effective Access** tab (E9).
 
 ### E7. (Administrators) Limit DijiTalentFlow staff to certain clients
 
@@ -410,25 +412,28 @@ All three routes lead to the same result. Use whichever matches how you think ab
 title: DijiTalentFlow client scope
 ---
 flowchart TD
-  A["Admin opens Client Access"]:::admin --> B{"Should this person see every client?"}
-  B -->|"Yes"| C["Keep All Clients ticked"]:::admin
-  B -->|"No"| D["Clear All Clients and tick only their clients"]:::admin
-  C --> E["Select Save on their row"]:::admin
-  D --> E
-  E --> F["Person signs in again"]:::user
-  F --> G["Every DijiTalentFlow screen shows only the allowed clients"]:::auto
+  A{{"In Client Access: should this person see every client?"}}
+  A -->|"Yes"| B["Keep All Clients ticked"]:::admin
+  A -->|"No"| C["Clear All Clients, tick only their clients"]:::admin
+  B --> D["Select Save on their row"]:::admin
+  C --> D
+  D --> E["After they sign in again, DijiTalentFlow shows only those clients"]:::auto
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
 Client scope applies only to DijiTalentFlow staff roles. The restriction is enforced by the system on every screen, not just hidden in the menu.
 
 1. Select **Client Access**. Each DijiTalentFlow staff assignment (Talent Acquisition Member, Customer Success, TA Manager) is listed with an **All Clients** tick box.
 
-   ![Client Access page](screenshots/17-admin-client-access.png)
+   ![Client Access: clear All Clients (1), tick the clients the person may see (2), then Save on their row (3)](screenshots/annotated/17-admin-client-access.png)
 
 2. To restrict someone, clear **All Clients**, tick only the client organisations they should see, and select **Save** on their row.
 
@@ -456,6 +461,10 @@ flowchart TD
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
 Group access is added to anything a person was given directly. Removing someone from a group takes away only what the group gave them.
@@ -526,6 +535,8 @@ Each guide below is a complete routine for one role. The workflow references (E1
 
 **Your job:** reach the applications you need, and know what to do when something is missing.
 
+**Your screens:** DijiOne Home, notifications and the applications you have a role in. The Admin Center is not available to you.
+
 | When | What to do |
 |---|---|
 | Start of the day | Open DijiOne, select **Sign in with Microsoft**, then select **Open** on an application card under **MY APPS** (E1). |
@@ -538,6 +549,8 @@ Each guide below is a complete routine for one role. The workflow references (E1
 ### Platform Admin
 
 **Your job:** keep everyone's access correct, current and as small as it needs to be.
+
+**Your screens:** everything a Platform User sees, plus the Admin Center: **Dashboard**, **Users**, **Applications**, **Groups**, **Roles**, **Permissions**, **Client Access**, **Guide & Access Model** and **Audit**.
 
 **When someone joins**
 1. Ask them to sign in once so their account appears.
@@ -568,6 +581,8 @@ You cannot grant or remove administrator roles; ask a Super Admin.
 ### Super Admin
 
 **Your job:** everything a Platform Admin does, plus control who the administrators are.
+
+**Your screens:** the same as a Platform Admin. Only you can change the **PLATFORM ROLE** of another person.
 
 - To grant or remove **Platform Admin** or **Super Admin**, open the person's **Overview** tab and change the **PLATFORM ROLE** selector.
 - Keep the number of administrators small. Review the **Super Admins** and **Platform Admins** counts on the Admin Center dashboard every month.
@@ -612,21 +627,24 @@ The account is active but has no application roles. A Platform Admin assigns the
 title: Access and notification troubleshooting
 ---
 flowchart LR
-  A{"What do you see?"}
-  A -->|"Your account is not yet active"| B["Ask a Platform Admin to activate your account"]:::user
-  A -->|"Application card missing, or No access"| C["Ask your manager to request the role from a Platform Admin"]:::user
-  A -->|"Card shows a warning instead of Healthy"| D["Wait a minute and reload; report it if it continues"]:::user
-  A -->|"Access was just granted but is not showing"| E["Sign out with Switch persona and sign in again"]:::user
-  A -->|"Expected notification is missing"| F["Open the bell; DijiOne notifications are in-app only, not email"]:::user
-  C --> G["Admin checks Effective Access, Groups, Client Access and Audit History"]:::admin
+  P1["Your account is not yet active"]:::situation --> A1["Ask a Platform Admin to activate it"]:::user
+  P2["An application card is missing, or you see No access"]:::situation --> A2["Ask your manager to request the role from a Platform Admin"]:::user
+  P3["A card shows a warning instead of Healthy"]:::situation --> A3["Wait a minute and reload; report it if it continues"]:::user
+  P4["Access was just granted but is not showing"]:::situation --> A4["Sign out with Switch persona and sign in again"]:::user
+  P5["An expected notification is missing"]:::situation --> A5["Open the bell: notifications are in-app only, not email"]:::user
+  A2 --> X["Admin checks Effective Access, Groups, Client Access and Audit History"]:::admin
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-Most access problems are either a missing role or a sign-in session that started before the change. The table below covers each case in more detail.
+Find what you see in the left column. Most access problems are either a missing role or a sign-in session that started before the change. The table below covers each case in more detail.
 
 **FAQ**
 
@@ -681,7 +699,7 @@ The [shared glossary](../shared/glossary.md) covers terms from all applications.
 |---|---|
 | Document title | DijiOne Platform: User Manual |
 | Application | DijiOne Platform Shell (DijiOne Home `shell-web`, Admin Center `admin-web`) |
-| Document version | 1.2 |
+| Document version | 1.3 |
 | Publication date | 15 November 2026 |
 | Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | DijiOne Home v1.0.3; Admin Center v1.0.1 (release line commit `b5ce3d4`) |

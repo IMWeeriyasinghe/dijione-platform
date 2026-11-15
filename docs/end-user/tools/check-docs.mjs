@@ -55,7 +55,9 @@ for (const f of mdFiles.filter((x) => x.endsWith("user-manual.md"))) {
   if (/\b(TODO|TBD|lorem ipsum)\b/i.test(t)) errors.push(`${path.relative(root, f)}: placeholder text`);
 }
 
-for (const p of pngs) if (!referenced.has(p)) {
+for (const p of pngs) if (p.includes(`${path.sep}annotated${path.sep}`) && !fs.existsSync(path.join(path.dirname(p), "..", path.basename(p))))
+  errors.push(`annotated screenshot without its original: ${path.relative(root, p)}`);
+for (const p of pngs) if (!referenced.has(p) && !referenced.has(path.join(path.dirname(p), "annotated", path.basename(p)))) {
   const manifest = fs.readFileSync(path.join(root, "shared/screenshot-manifest.md"), "utf8");
   if (!manifest.includes(path.basename(p))) errors.push(`screenshot not in manifest: ${path.relative(root, p)}`);
   else warnings.push(`screenshot not used in a manual (manifest only): ${path.relative(root, p)}`);

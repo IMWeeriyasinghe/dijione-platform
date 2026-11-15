@@ -31,17 +31,20 @@
 
 ## Workflow diagrams
 
-This manual includes 7 workflow diagrams. How to read the flowcharts: **cream** boxes are steps you take, **orange** boxes are steps taken by an administrator or manager, **grey dashed** boxes happen automatically, **green** boxes are done by people outside Dijital Team (clients or suppliers), **red-outlined** boxes are end points where nothing more happens, and diamonds are decisions. Status diagrams show each status as a box; the label on each arrow is what causes the change.
+This manual includes 10 workflow diagrams. How to read the diagrams. In process flowcharts, **cream** boxes are steps you take, **orange** boxes are steps taken by an administrator or manager, **grey dashed** boxes happen automatically, **green** boxes are done by people outside Dijital Team (clients or suppliers), **red-outlined** boxes are end points, and six-sided boxes are decisions. In status diagrams, each rounded box is a status: **white** for normal statuses, **amber** for exception statuses that need someone to act, and **grey** for final statuses. Solid arrows are actions taken by people; dashed arrows happen automatically.
 
-| # | Diagram | Shows | Where | Type |
-|---|---|---|---|---|
-| 1 | Birthday cake workflow (overview) | End-to-end: from detection to a completed delivery | [Purpose](#purpose) | `flowchart` |
-| 2 | Order status lifecycle | How a cake order moves between statuses, and what causes each move | [Order statuses](#order-statuses) | `stateDiagram-v2` |
-| 3 | Address verification and release | The routine P&C step and the two possible results | [E3. Verify an address and release an order (the routine step)](#e3-verify-an-address-and-release-an-order-the-routine-step) | `flowchart` |
-| 4 | Requires Attention | Fixing an order that has an exception | [E4. Resolve an order that needs attention](#e4-resolve-an-order-that-needs-attention) | `flowchart` |
-| 5 | On Hold decision | Choosing what to do with a short-notice order | [E5. Decide on an order that is on hold](#e5-decide-on-an-order-that-is-on-hold) | `flowchart` |
-| 6 | Supplier fulfilment | The supplier's steps in the Supplier Portal, and what happens when there is a problem | [E12. Supplier Portal: what the supplier does](#e12-supplier-portal-what-the-supplier-does) | `flowchart` |
-| 7 | Who does what | Responsibilities of the system, P&C and the supplier for each order | [F. Role-specific operating guides](#f-role-specific-operating-guides) | `flowchart` |
+| # | Diagram | Purpose | Section |
+|---|---|---|---|
+| 1 | Birthday cake workflow (overview) | End-to-end: from detection to a completed delivery | [Purpose](#purpose) |
+| 2 | Order statuses before the supplier | How a cake order moves from detection to the supplier, including exception statuses | [Order statuses](#order-statuses) |
+| 3 | Order statuses with the supplier | How an order moves while the supplier prepares and delivers it | [Order statuses](#order-statuses) |
+| 4 | Holding, cancelling and reopening | Where Hold, Cancel and Reopen take an order | [Order statuses](#order-statuses) |
+| 5 | Address verification and release | The routine P&C step and the two possible results | [E3. Verify an address and release an order (the routine step)](#e3-verify-an-address-and-release-an-order-the-routine-step) |
+| 6 | Requires Attention | Fixing an order that has an exception | [E4. Resolve an order that needs attention](#e4-resolve-an-order-that-needs-attention) |
+| 7 | On Hold decision | Choosing what to do with a short-notice order | [E5. Decide on an order that is on hold](#e5-decide-on-an-order-that-is-on-hold) |
+| 8 | Supplier fulfilment | The supplier's steps in the Supplier Portal, and what happens when there is a problem | [E12. Supplier Portal: what the supplier does](#e12-supplier-portal-what-the-supplier-does) |
+| 9 | Reporting a problem | What happens to each type of supplier problem report | [E12. Supplier Portal: what the supplier does](#e12-supplier-portal-what-the-supplier-does) |
+| 10 | Who does what | Responsibilities of the system, P&C and the supplier for each order | [F. Role-specific operating guides](#f-role-specific-operating-guides) |
 
 ---
 
@@ -64,23 +67,23 @@ People only need to act on **exceptions**: missing data, short notice, holds, su
 title: Birthday cake workflow (overview)
 ---
 flowchart TD
-  A["Daily scan reads team members from BambooHR"]:::auto --> B["Cake order created: Pending Verification"]:::auto
-  B --> C["P&C confirms the address with the team member and selects Verify Address"]:::admin
-  C --> D["Released and emailed to the supplier: Sent To Supplier"]:::auto
+  A["Daily scan creates the cake order"]:::auto -.-> B(["Pending Verification"]):::status
+  B --> C["P&C confirms the address and selects Verify Address"]:::admin
+  C -.-> D(["Sent To Supplier: supplier emailed"]):::status
   D --> E["Supplier accepts, prepares, delivers and selects Mark Delivered"]:::ext
-  E --> F["Completed automatically"]:::auto
-  A -.->|"data missing"| X["Requires Attention: P&C fixes it"]:::admin
-  A -.->|"too little notice"| Y["On Hold: P&C decides"]:::admin
-  X -.-> C
-  Y -.-> C
+  E -.-> F(["Completed"]):::final
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-In a normal birthday, verifying the address is the only step a person takes inside Dijital Team. Everything else is automatic or done by the supplier.
+In a normal birthday, verifying the address is the only step a person takes inside Dijital Team; everything else is automatic or done by the supplier. If data is missing or there is too little notice, the order stops at an exception status instead (see **Order statuses**).
 
 
 ### What happens automatically and what people do
@@ -170,41 +173,81 @@ Before the first detection run the dashboard is empty and Detection health shows
 
 ```mermaid
 ---
-title: Order status lifecycle
+title: Order statuses before the supplier
 ---
-stateDiagram-v2
-  state "Pending Verification" as PV
-  state "Requires Review" as RR
-  state "Requires Attention" as RA
-  state "On Hold" as OH
-  state "Sent To Supplier" as SS
-  state "Confirmed" as CF
-  state "Preparing" as PR
-  state "Out for Delivery" as OD
-  state "Delivered" as DL
-  state "Completed" as CO
-  state "Unable to Fulfil" as UF
-  [*] --> PV : Detection
-  [*] --> RA : Detection, data missing
-  [*] --> OH : Detection, lead time too short
-  PV --> SS : Verify Address, standard order
-  PV --> RR : Verify Address, flagged order
-  RR --> SS : Confirm and Release
-  RA --> PV : Cause fixed
-  RA --> SS : Send to Supplier
-  OH --> PV : Released or rescheduled
-  SS --> CF : Supplier accepts
-  CF --> PR : Start Preparing
-  PR --> OD : Out for Delivery
-  OD --> DL : Mark Delivered
-  DL --> CO : Automatic
-  SS --> UF : Supplier cannot fulfil
-  CF --> UF : Supplier cannot fulfil
-  PR --> UF : Supplier cannot fulfil
-  CO --> [*]
+flowchart TD
+  D["Daily detection"]:::auto -.-> PV(["Pending Verification"]):::status
+  D -.->|"data missing"| RA(["Requires Attention"]):::exception
+  D -.->|"lead time too short"| OH(["On Hold"]):::exception
+  PV -->|"Verify Address: standard order"| SS(["Sent To Supplier"]):::status
+  PV -->|"Verify Address: flagged order"| RR(["Requires Review"]):::exception
+  RR -->|"Confirm & Release"| SS
+  RA -->|"cause fixed"| PV
+  RA -->|"Send to Supplier"| SS
+  OH -->|"Release or Expedite anyway"| PV
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-Not shown, to keep the chart readable: **Hold** can pause an order at most steps before the supplier accepts; **Cancel** (with a reason) is possible at any step up to **Out for Delivery**, and a cancelled order can be reopened by an admin. An **Unable to Fulfil** order needs a P&C decision: reassign the supplier and send it again, or cancel.
+This is the part of the lifecycle that P&C controls. **Sent To Supplier** is the handoff to the supplier; the next diagram continues from there.
+
+```mermaid
+---
+title: Order statuses with the supplier
+---
+flowchart TD
+  SS(["Sent To Supplier"]):::status -->|"supplier accepts"| CF(["Confirmed"]):::status
+  CF -->|"Start Preparing"| PR(["Preparing"]):::status
+  PR -->|"Out for Delivery"| OD(["Out for Delivery"]):::status
+  OD -->|"Mark Delivered"| DL(["Delivered"]):::status
+  DL -.->|"automatic"| CO(["Completed"]):::final
+  SS -->|"cannot fulfil"| UF(["Unable to Fulfil"]):::exception
+  CF -->|"cannot fulfil"| UF
+  PR -->|"cannot fulfil"| UF
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
+```
+
+The supplier moves the order forward in the Supplier Portal. **Unable to Fulfil** comes from the supplier's **Report a Problem → Cannot fulfil this order**; P&C then reassigns the supplier and sends the order again, or cancels it.
+
+```mermaid
+---
+title: Holding, cancelling and reopening
+---
+flowchart TD
+  H(["Pending Verification, Requires Review, Requires Attention or Sent To Supplier"]):::status -->|"Hold, with a reason"| OH(["On Hold"]):::exception
+  OH -->|"Release or Expedite anyway"| PV(["Pending Verification"]):::status
+  C(["Any status up to Out for Delivery"]):::status -->|"Cancel, with a reason"| CA(["Cancelled"]):::final
+  CA -->|"Reopen: admin, with a reason"| Q{{"Was it already sent to a supplier?"}}
+  Q -->|"Yes"| RR(["Requires Review"]):::exception
+  Q -->|"No, details complete"| PV2(["Pending Verification"]):::status
+  Q -->|"No, details missing"| RA(["Requires Attention"]):::exception
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
+```
+
+A reopened order that had already gone to a supplier always needs **Confirm & Release** again, so the supplier is told the order is back on. Hold and Cancel were performed in the running application; Reopen follows the implementation.
 
 
 ### Lead time classes
@@ -289,30 +332,32 @@ The note under the filters explains that team-member data refreshes from BambooH
 title: Address verification and release
 ---
 flowchart TD
-  A["Order: Pending Verification"]:::auto --> B["P&C confirms the address directly with the team member"]:::admin
-  B --> C{"Address correct?"}
+  A(["Pending Verification"]):::status --> B["P&C confirms the address directly with the team member"]:::admin
+  B --> C{{"Address correct?"}}
   C -->|"No"| D["Edit address"]:::admin
-  C -->|"Yes"| E["Check Fulfilment Assignment"]:::admin
-  D --> E
-  E --> F["Select Verify Address, no confirmation step"]:::admin
-  F --> G{"Order flagged for review?"}
-  G -->|"No, standard order"| H["Released at once: Sent To Supplier, supplier emailed"]:::auto
-  G -->|"Yes"| I["Requires Review"]:::auto
-  I --> J["P&C checks it and selects Confirm and Release"]:::admin
-  J --> H
+  C -->|"Yes"| F["Check Fulfilment Assignment, then select Verify Address"]:::admin
+  D --> F
+  F --> G{{"Order flagged for review?"}}
+  G -.->|"No: standard order"| H(["Sent To Supplier: supplier emailed"]):::status
+  G -.->|"Yes"| I(["Requires Review"]):::exception
+  I -->|"P&C checks it: Confirm & Release"| H
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-Verifying the address is the approval: for a standard order there is no separate release step. Verify only when you have confirmed the address with the team member.
+Verifying the address is the approval: for a standard order there is no separate release step and no confirmation dialog. Verify only when you have confirmed the address with the team member.
 
 
 1. Open the order. The header shows the reference (for example `BDAY-EMP101-2026-00001`), status, team member and office, and the action buttons **Verify Address**, **Confirm & Release**, **Send to Supplier**, **Resend**, **Hold**, **Release**, **Cancel**, **Delete**. Buttons that do not apply are greyed out.
 
-   ![Order header and details](screenshots/22-order-detail-top.png)
+   ![Order header: Verify Address (1) is the routine action](screenshots/annotated/22-order-detail-top.png)
 
 2. Scroll down to **Address Verification** and check the address (source: BambooHR). If it is wrong, select **Edit address** and correct it.
 3. Check **Fulfilment Assignment** (supplier, delivery date, product, cake variant). The system fills these in; change them only for an exception, then select **Save assignment**.
@@ -346,20 +391,23 @@ Further down, the address card now shows **Verified**:
 title: Requires Attention
 ---
 flowchart TD
-  A["Order: Requires Attention"]:::auto --> B["Read the EXCEPTION field"]:::admin
-  B --> C{"What is wrong?"}
-  C -->|"Address"| D["Edit address on the order"]:::admin
-  C -->|"No supplier or no default cake"| E["Set it in Fulfilment Assignment"]:::admin
-  C -->|"Email or other BambooHR data"| F["Correct it in BambooHR; the next scan picks it up"]:::admin
+  A(["Requires Attention"]):::exception --> B{{"What does the EXCEPTION field say?"}}
+  B -->|"Address problem"| D["Edit address on the order"]:::admin
+  B -->|"No supplier or no default cake"| E["Set it in Fulfilment Assignment"]:::admin
+  B -->|"Email or other BambooHR data"| F["Correct it in BambooHR; the next daily scan picks it up"]:::admin
   D --> G["Verify Address, or Send to Supplier"]:::admin
   E --> G
   F --> G
-  G --> H["Sent To Supplier"]:::auto
+  G -.-> H(["Sent To Supplier"]):::status
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
 The order cannot go to a supplier until the cause is fixed. Fixing data in BambooHR takes effect at the next daily scan.
@@ -371,7 +419,7 @@ The order cannot go to a supplier until the cause is fixed. Fixing data in Bambo
 
 An order placed on hold by the system shows a banner such as **On hold — lead time is too short** with three choices:
 
-- **Expedite anyway**: send it despite the short notice (check with the supplier first).
+- **Expedite anyway**: accept the short notice (check with the supplier first). The hold is released and the order returns to **Pending Verification**; it goes to the supplier when you verify the address.
 - **Change delivery date**: pick a later date the supplier can meet.
 - **Cancel order**.
 
@@ -382,21 +430,25 @@ The timeline explains why, for example "Birthday falls on a supplier non-working
 title: On Hold decision
 ---
 flowchart TD
-  A["Order: On Hold, lead time is too short"]:::auto --> B["Check with the supplier"]:::admin
-  B --> C{"Can the supplier still deliver?"}
+  A(["On Hold: lead time is too short"]):::exception --> B["Check with the supplier"]:::admin
+  B --> C{{"Can the supplier still deliver?"}}
   C -->|"Yes, on the original date"| D["Expedite anyway"]:::admin
   C -->|"Only on a later date"| E["Change delivery date"]:::admin
-  C -->|"No"| F["Cancel order"]:::stop
-  D --> G["Order continues towards the supplier"]:::auto
-  E --> G
+  C -->|"No"| F["Cancel order"]:::admin
+  D -.-> G(["Pending Verification: verify the address to release it"]):::status
+  F -.-> H(["Cancelled"]):::final
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-Always speak to the supplier before choosing **Expedite anyway**. A manually held order (E6) is resumed with **Release** instead.
+**Expedite anyway** releases the hold; the order returns to **Pending Verification** and is sent to the supplier when you verify the address. Always speak to the supplier first. **Change delivery date** opens the order's **Fulfilment Assignment** so you can save a later date.
 
 
 ### E6. Hold, release or cancel an order manually
@@ -405,7 +457,7 @@ Always speak to the supplier before choosing **Expedite anyway**. A manually hel
 
    ![Put order on hold](screenshots/24-hold-dialog.png)
 
-2. **Release**: takes a held order back into the workflow.
+2. **Release**: returns a held order to **Pending Verification**.
 3. **Cancel**: enter a reason and confirm. A cancelled order can later be reopened by an admin through the guarded reopen action. Suppliers still see a cancelled order, marked as cancelled.
 
    ![Cancel order](screenshots/25-cancel-dialog.png)
@@ -484,27 +536,46 @@ When a supplier replies by email and DIJI Birthday cannot safely tell which orde
 title: Supplier fulfilment
 ---
 flowchart TD
-  A["New order: Awaiting Your Acceptance"]:::ext --> B["Accept"]:::ext
-  B --> C["Accepted"]:::ext
-  C --> D["Start Preparing"]:::ext
-  D --> E["Preparing"]:::ext
-  E --> F["Out for Delivery"]:::ext
-  F --> G["Mark Delivered"]:::ext
-  G --> H["Completed automatically"]:::auto
-  A -.-> P["Report a Problem"]:::ext
-  C -.-> P
-  E -.-> P
-  P --> Q{"Problem type"}
-  Q -->|"Cannot fulfil this order"| R["Status Unable to Fulfil; Dijital Team reassigns or cancels"]:::admin
-  Q -->|"Request a change, Delivery problem or Other"| S["Recorded as an open issue; status unchanged; Dijital Team decides"]:::admin
+  A(["Awaiting Your Acceptance"]):::status -->|"Accept"| B(["Accepted"]):::status
+  B -->|"Start Preparing"| C(["Preparing"]):::status
+  C -->|"Out for Delivery"| D(["Out for Delivery"]):::status
+  D -->|"Mark Delivered"| E(["Delivered"]):::status
+  E -.->|"automatic"| F(["Completed"]):::final
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-The supplier always has one next-step button. Only **Cannot fulfil this order** changes the order's status; every other problem is recorded on the order for Dijital Team to resolve.
+These are the statuses the supplier sees in the Supplier Portal. Each arrow is the single next-step button on the order. Inside DijiOne, P&C see **Accepted** as **Confirmed**.
+
+```mermaid
+---
+title: Reporting a problem
+---
+flowchart TD
+  A["Supplier: Report a Problem"]:::ext --> B{{"Problem type"}}
+  B -->|"Cannot fulfil this order"| C(["Unable to Fulfil"]):::exception
+  B -->|"Request a change, Delivery problem or Other"| D["Open issue recorded; status unchanged"]:::auto
+  C --> E["Dijital Team reassigns or cancels the order"]:::admin
+  D --> F["Dijital Team resolves the issue"]:::admin
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
+```
+
+Only **Cannot fulfil this order** changes the order's status. Every other problem is recorded on the order for Dijital Team to resolve, and the supplier keeps working on the order unless told otherwise.
 
 
 1. **Dashboard**: "Start with Needs your attention." Tiles: **New — accept these**, **Due today**, **Overdue**, **Open problems**; in progress: **Due tomorrow**, **Preparing**, **Out for delivery**; done: **Completed today**.
@@ -517,7 +588,7 @@ The supplier always has one next-step button. Only **Cannot fulfil this order** 
 
 3. Open an order to see **Fulfilment Details** (delivery date, product, quantity, delivery address). **Order activity & messages**, further down, lists the emails and messages about the order.
 
-   ![Supplier order detail](screenshots/63-supplier-order-detail.png)
+   ![Supplier order: Accept (1) or Report a Problem (2)](screenshots/annotated/63-supplier-order-detail.png)
 
 4. Progress the order with the single next-step button at the top right. It changes after each step: **Accept** → **Start Preparing** → **Out for Delivery** → **Mark Delivered**. For example, after **Accept** the order shows **Accepted** and the button becomes **Start Preparing**:
 
@@ -544,42 +615,31 @@ Each guide below is a complete routine for one role. Follow it top to bottom; th
 title: Who does what
 ---
 flowchart TD
-  subgraph SYS["Automatic"]
-    S1["Detect birthdays and create orders"]:::auto
-    S2["Release and email the supplier"]:::auto
-    S3["Complete the order after delivery"]:::auto
-  end
-  subgraph PC["P&C: Birthday Admin"]
-    P1["Verify the address"]:::admin
-    P2["Resolve exceptions and holds"]:::admin
-    P3["Chase late suppliers"]:::admin
-  end
-  subgraph SUP["Supplier"]
-    U1["Accept the order"]:::ext
-    U2["Prepare and deliver"]:::ext
-    U3["Mark Delivered"]:::ext
-  end
-  S1 --> P1
-  P1 --> S2
-  S2 --> U1
-  U1 --> U2
-  U2 --> U3
-  U3 --> S3
-  P2 -.-> P1
-  P3 -.-> U1
+  S1["System: detects the birthday and creates the order"]:::auto --> P1["P&C: confirms the address and selects Verify Address"]:::admin
+  P1 --> S2["System: releases the order and emails the supplier"]:::auto
+  S2 --> U1["Supplier: accepts, prepares and delivers"]:::ext
+  U1 --> U2["Supplier: selects Mark Delivered"]:::ext
+  U2 --> S3["System: completes the order"]:::auto
+  P2["P&C: resolves exceptions, holds and late deliveries"]:::admin -.- P1
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
   classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-The handoffs are: system to P&C (a new order to verify), P&C to supplier (release), and supplier back to the system (delivered). The HR/Birthday User role only views orders.
+Grey dashed boxes are automatic, orange boxes are P&C (HR/Birthday Admin) and green boxes are the supplier. The handoffs are: system to P&C (a new order to verify), P&C to supplier (release), and supplier back to the system (delivered). The HR/Birthday User role only views orders.
 
 
 ### HR/Birthday Admin (P&C)
 
 **Your job:** make sure every eligible team member's cake reaches the right address on time. The system does most of the work; you verify addresses and handle exceptions.
+
+**Your screens:** **Dashboard**, **Upcoming Birthdays**, **Cake Orders**, **Suppliers** and **Unmatched Email**, with every action.
 
 **Every working day (about 10 minutes)**
 
@@ -608,6 +668,8 @@ The handoffs are: system to P&C (a new order to verify), P&C to supplier (releas
 
 **Your job:** keep informed. You can see everything but cannot change anything.
 
+**Your screens:** **Dashboard**, **Upcoming Birthdays**, **Cake Orders** and **Suppliers**, view only.
+
 - **Dashboard**: what needs attention today and the status of current orders.
 - **Upcoming Birthdays**: who has a birthday coming up and the state of their cake order.
 - **Cake Orders**: open any order to see its details and history (no action buttons are shown).
@@ -619,6 +681,8 @@ If an order needs action, tell a Birthday Admin and give them the order referenc
 
 **Your job:** accept and deliver each order on time, and tell Dijital Team early about any problem.
 
+**Your screens:** the Supplier Portal: **Dashboard** and **Orders**, showing only your own business's orders.
+
 **Every working day**
 1. Sign in to the Supplier Portal with **Sign in with Microsoft**.
 2. On the **Dashboard**, open **New — accept these** and select **Accept** on each new order as soon as you can.
@@ -627,6 +691,20 @@ If an order needs action, tell a Birthday Admin and give them the order referenc
 5. To ask a question about an order, use the message box on the order and select **Send**.
 
 The delivery address appears only after Dijital Team has verified it. You see only your own business's orders. (E12)
+
+**Order statuses you will see**
+
+| Status | What it means | What you do |
+|---|---|---|
+| **Awaiting Your Acceptance** | A new order has been sent to you. | Check the date and address, then **Accept**, or **Report a Problem**. |
+| **Accepted** | You have accepted the order. | **Start Preparing** when you begin. |
+| **Preparing** | You are preparing the cake. | **Out for Delivery** when it leaves. |
+| **Out for Delivery** | The cake is on its way. | **Mark Delivered** when it has been handed over. |
+| **Delivered**, then **Completed** | Delivery is recorded; the order completes automatically. | Nothing. |
+| **Unable to Fulfil** | You reported that you cannot fulfil the order. | Wait for Dijital Team; they will reassign or cancel it. |
+| **Cancelled** | Dijital Team cancelled the order. The reason is shown on the order. | Nothing; do not deliver. |
+
+**Talking to Dijital Team:** open the order, type in the message box and select **Send**. For anything that affects delivery, use **Report a Problem** instead, so that Dijital Team is alerted.
 
 ---
 
@@ -713,7 +791,7 @@ The delivery address appears only after Dijital Team has verified it. You see on
 |---|---|
 | Document title | DIJI Birthday: User Manual |
 | Application | DIJI Birthday (internal `birthday-web`, shown as "DijiBirthday"; Supplier Portal `birthday-supplier-web`) |
-| Document version | 1.2 |
+| Document version | 1.3 |
 | Publication date | 15 November 2026 |
 | Release reference | DijiOne release line `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit as of publication) |
 | Application version | birthday-web v1.2.0; Supplier Portal v1.1.0 (release line commit `b5ce3d4`) |
