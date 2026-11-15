@@ -30,67 +30,67 @@ External people never get a DijiOne account. **Talent Clients** use a DijiTalent
 | DijiTalentFlow | TA Manager | TA leadership | Admin assignment or group | TA Member + review; operational warnings | As TA Member | Client scope |
 | DijiTalentFlow | Talent Client | External client contact | Access link issued by staff | Read-only portal | No staff screens; no edits | Own organisation; shared candidates only |
 | DIJI Birthday | HR/Birthday User | Viewers | Admin assignment or group | View dashboard, upcoming, orders, suppliers | No actions | All orders |
-| DIJI Birthday | HR/Birthday Admin | P&C staff | Admin assignment or group | All order, supplier and detection actions | — | All orders |
+| DIJI Birthday | HR/Birthday Admin | P&C staff | Admin assignment or group | All order, supplier and detection actions | - | All orders |
 | DIJI Birthday | Birthday Supplier | Supplier staff | Supplier user created by Birthday Admin | Supplier Portal: accept, progress, report problems, message | No internal screens | Own supplier's orders; verified address only |
 | Diji On-site | On-site Viewer | Office/HR/operations | Admin assignment or group | Overview, Today, Activity, Team Members, Exceptions, exports | No admin pages; no Sync now | Enabled sites |
-| Diji On-site | On-site Admin | On-site operators | Admin assignment or group | Viewer + Site Health, Identity Management, Sync now, Sites | — | Enabled sites |
+| Diji On-site | On-site Admin | On-site operators | Admin assignment or group | Viewer + Site Health, Identity Management, Sync now, Sites | - | Enabled sites |
 | DijiAtWork | DijiAtWork User | All internal employees | **Automatic** for internal Microsoft accounts (can be revoked) | Own check-in/out, history, requests | No Management area | Own records |
 | DijiAtWork | DijiAtWork Manager | Managers / HR | Admin assignment or group | User + Management: everyone's attendance, decide corrections, reports, audit, settings | Cannot decide own requests | All employees |
 
 ## Screen access by role
 
-✓ = available; — = not available.
+✓ = available; - = not available.
 
 ### DijiOne Platform Shell
 
 | Screen | Platform User | Platform Admin | Super Admin |
 |---|:-:|:-:|:-:|
 | DijiOne Home, notifications, user menu | ✓ | ✓ | ✓ |
-| Admin Center (all pages) | — | ✓ | ✓ |
-| Grant or remove admin platform roles | — | — | ✓ |
+| Admin Center (all pages) | - | ✓ | ✓ |
+| Grant or remove admin platform roles | - | - | ✓ |
 
 ### DijiTalentFlow
 
 | Screen | TA Member | Customer Success | TA Manager | Talent Client |
 |---|:-:|:-:|:-:|:-:|
-| Operations Dashboard | ✓ | ✓ | ✓ | — |
-| Client Portfolios / client detail | ✓ | ✓ | ✓ | — |
-| All Requests / request detail | ✓ | ✓ | ✓ | — |
-| Review Request (when pending) | — | ✓ | ✓ | — |
-| Candidate Pool / candidate detail | ✓ | ✓ | ✓ | — |
-| Applications | ✓ | ✓ | ✓ | — |
-| Interview Manager | ✓ | ✓ | ✓ | — |
-| Recruitment Postings | ✓ | ✓ | ✓ | — |
-| Client Access Links | ✓ | ✓ | ✓ | — |
-| Portal: Overview, Requests, request, candidate, Interviews | — | — | — | ✓ |
+| Operations Dashboard | ✓ | ✓ | ✓ | - |
+| Client Portfolios / client detail | ✓ | ✓ | ✓ | - |
+| All Requests / request detail | ✓ | ✓ | ✓ | - |
+| Review Request (when pending) | - | ✓ | ✓ | - |
+| Candidate Pool / candidate detail | ✓ | ✓ | ✓ | - |
+| Applications | ✓ | ✓ | ✓ | - |
+| Interview Manager | ✓ | ✓ | ✓ | - |
+| Recruitment Postings | ✓ | ✓ | ✓ | - |
+| Client Access Links | ✓ | ✓ | ✓ | - |
+| Portal: Overview, Requests, request, candidate, Interviews | - | - | - | ✓ |
 
 ### DIJI Birthday
 
 | Screen | Birthday User | Birthday Admin | Supplier |
 |---|:-:|:-:|:-:|
-| Dashboard, Upcoming Birthdays, Cake Orders, order detail | ✓ (view) | ✓ | — |
-| Order actions (verify, release, hold, cancel…) | — | ✓ | — |
-| Run Detection | — | ✓ | — |
-| Suppliers (view) | ✓ | ✓ | — |
-| Supplier set-up and supplier users | — | ✓ | — |
-| Unmatched Email | ✓ (view) | ✓ | — |
-| Email Safety (non-production only) | — | ✓ | — |
-| Supplier Portal: Dashboard, Orders, order detail | — | — | ✓ |
+| Dashboard, Upcoming Birthdays, Cake Orders, order detail | ✓ (view) | ✓ | - |
+| Order actions (verify, release, hold, cancel…) | - | ✓ | - |
+| Run Detection | - | ✓ | - |
+| Suppliers (view) | ✓ | ✓ | - |
+| Supplier set-up and supplier users | - | ✓ | - |
+| Unmatched Email | ✓ (view) | ✓ | - |
+| Email Safety (non-production only) | - | ✓ | - |
+| Supplier Portal: Dashboard, Orders, order detail | - | - | ✓ |
 
 ### Diji On-site
 
 | Screen | Viewer | Admin |
 |---|:-:|:-:|
 | Overview, Today, Activity, Team Members, Exceptions | ✓ | ✓ |
-| Sync now | — | ✓ |
-| Site Health, Identity Management, Sites | — | ✓ |
+| Sync now | - | ✓ |
+| Site Health, Identity Management, Sites | - | ✓ |
 
 ### DijiAtWork
 
 | Screen | User | Manager |
 |---|:-:|:-:|
 | Today, My Attendance, My Requests | ✓ | ✓ |
-| Management: Overview, Employees, Corrections, Reports, Audit History, Settings | — | ✓ |
+| Management: Overview, Employees, Corrections, Reports, Audit History, Settings | - | ✓ |
 
 ## Verification of this matrix
 

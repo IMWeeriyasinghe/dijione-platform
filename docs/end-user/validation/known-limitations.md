@@ -15,7 +15,7 @@ What the documentation's evidence does and does not cover. Product issues found 
 | L7 | **Roles not signed in as a separate person:** Platform Admin (Super Admin used; differs only in admin-role management) and Customer Success (TA Manager used; same screens plus Review Request). | Verified against the permission catalogue. |
 | L8 | **PDFs** are generated from the Markdown with a headless browser and are not stored in Git. Very tall screenshots were cropped at source in version 1.2. From version 1.3 the PDF builder also trims empty bands from screenshots and may reduce a screenshot or diagram to no less than 75 % of its normal size so it stays on the page with its instruction; these changes apply to the PDF only. Ten annotated close-ups are derived copies; their originals are unchanged. | Markdown remains the source of truth. |
 | L9 | **Workflow diagrams** (40, Mermaid) are drawn from the running application, the implementation and the written instructions. Diagrams that include steps not performed in the running UI say so in their explanation: DijiTalentFlow **Request review**, DIJI Birthday **Reopen** (in "Holding, cancelling and reopening") and Diji On-site **Mapping decisions** (close, correct, reassign, reject). | Diagrams render in the PDFs and on GitHub; other Markdown viewers may show the Mermaid source instead. |
-| L10 | **Ownership, review and approval are not recorded.** No business owner, project sponsor, solution architect, document owner, reviewer or approver is named in the repository or project records, and no documentation sign-off exists. These Document control fields say *To be confirmed* or *Pending*. The technical owner and development engineer are taken from the repository (sole author and code owner). | The manuals are final drafts, not approved documents. The document owner must complete these fields before approval. |
+| L10 | **No formal review or approval yet.** Ownership is confirmed (Solutions Architect & Development Engineer and document owner: Madushanka Weeriyasinghe; business owner: Dijital Team), but no reviewer or approver has signed off. | The manuals are final drafts. Add reviewer, approver and review date to Document control when a review takes place. |
 | L11 | **Distribution copies.** The complete DijiTalentFlow and DIJI Birthday manuals mix internal and external-facing content. | Separate client-only and supplier-only copies must be prepared and approved before giving instructions to clients or suppliers. |
 
 ## 2. Remaining UAT verification checklist
@@ -29,12 +29,12 @@ To be run by someone with UAT access (an administrator plus, ideally, one ordina
 | U3 | DijiAtWork card for an ordinary employee | DijiAtWork User assigned automatically | Platform D; DijiAtWork B |
 | U4 | User menu | Single action **Switch persona** that returns to the sign-in screen | Platform C, E3 (PF-01) |
 | U5 | DijiTalentFlow interview time | Booked time shown unchanged (local run showed a UTC shift) | TalentFlow E7 (PF-04) |
-| U6 | DijiTalentFlow with real Lever data | Dashboard, postings mapping states, request cards as documented | TalentFlow C, E1–E3 |
+| U6 | DijiTalentFlow with real Lever data | Dashboard, postings mapping states, request cards as documented | TalentFlow C, E1-E3 |
 | U7 | Client Talent Review Workspace via a UAT access link | Overview, Requests, Interviews as documented | TalentFlow E11 |
 | U8 | Supplier Portal sign-in with a B2B guest account | **Sign in with Microsoft**, own orders only | Birthday B, E12 |
 | U9 | Supplier order timeline | Email shown readably (local run showed raw HTML) | Birthday E12 (PF-05) |
 | U10 | Diji On-site with the live feed | Feed live, mappings and Identity Management as documented | On-site C, E6, E7 |
-| U11 | DijiAtWork Management with a manager account | Overview, Corrections, Reports as documented | DijiAtWork E9–E12 |
+| U11 | DijiAtWork Management with a manager account | Overview, Corrections, Reports as documented | DijiAtWork E9-E12 |
 | U12 | Admin Center Client Access for a scoped user | Selected clients shown ticked | Platform E7 (PF-10) |
 
 ## 3. Out of scope

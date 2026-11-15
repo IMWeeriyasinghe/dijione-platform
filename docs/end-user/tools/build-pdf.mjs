@@ -122,13 +122,13 @@ function render(dir, title) {
   // Cover metadata comes from the manual's own "K. Document information" table.
   // Cover and footer metadata come from the manual's own "Document control" tables.
   const field = (name) => (md.match(new RegExp(`\\| ${name} \\| (.*) \\|`)) || [, ""])[1].replace(/`/g, "").replace(/\*\*/g, "");
-  const classification = (field("Information classification").match(/^([A-Za-z -]+?)\./) || [, "Internal"])[1];
-  const cover = `<section class="cover"><div class="brand">DijiOne · by Dijital Team</div><h1>${title}</h1>
+  const classification = (field("Classification").match(/^([A-Za-z -]+?)\./) || [, "Internal"])[1];
+  const cover = `<section class="cover"><div class="brand">DijiOne | by Dijital Team</div><h1>${title}</h1>
     <div class="sub">User Manual</div>
-    <div class="meta">Version ${field("Document version")} · ${field("Publication date")} · ${classification}<br>${field("Application name and version")}<br>Release ${field("Release branch and commit")}</div></section>`;
+    <div class="meta">Version ${field("Document version")} | ${field("Publication date")} | ${classification}<br>${field("Application version")}<br>Release ${field("Release reference")}</div></section>`;
   const base = pathToFileURL(path.join(root, dir) + "/").href;
   return {
-    html: `<!doctype html><html><head><meta charset="utf-8"><base href="${base}"><title>${title} — User Manual</title><style>${CSS}</style><script src="${MERMAID_JS}"></script></head><body>${cover}${body}</body></html>`,
+    html: `<!doctype html><html><head><meta charset="utf-8"><base href="${base}"><title>${title} - User Manual</title><style>${CSS}</style><script src="${MERMAID_JS}"></script></head><body>${cover}${body}</body></html>`,
     version: field("Document version"), classification,
   };
 }
@@ -469,8 +469,8 @@ for (const [dir, title] of MANUALS) {
   const fitted = await page.evaluate(fitPages);
   const pdfOptions = {
     format: "A4", printBackground: true, outline: true, tagged: true, displayHeaderFooter: true,
-    headerTemplate: `<div style="font-family:Helvetica,Arial,sans-serif;font-size:7pt;color:#76584c;width:100%;padding:0 18mm;display:flex;justify-content:space-between;"><span>${title} — User Manual</span><span>DijiOne</span></div>`,
-    footerTemplate: `<div style="font-family:Helvetica,Arial,sans-serif;font-size:7pt;color:#76584c;width:100%;padding:0 18mm;display:flex;justify-content:space-between;"><span>Version ${version} · ${classification} · by Dijital Team</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+    headerTemplate: `<div style="font-family:Helvetica,Arial,sans-serif;font-size:7pt;color:#76584c;width:100%;padding:0 18mm;display:flex;justify-content:space-between;"><span>${title} - User Manual</span><span>DijiOne</span></div>`,
+    footerTemplate: `<div style="font-family:Helvetica,Arial,sans-serif;font-size:7pt;color:#76584c;width:100%;padding:0 18mm;display:flex;justify-content:space-between;"><span>Version ${version} | ${classification} | by Dijital Team</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
     margin: { top: "20mm", bottom: "20mm", left: "18mm", right: "18mm" },
   };
   // Pass 1: print, then read the page of every contents entry and diagram.

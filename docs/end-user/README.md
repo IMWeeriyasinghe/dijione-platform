@@ -16,10 +16,10 @@ Each manual stands on its own and follows the same structure: a **Find your sect
 
 ## Where to start
 
-- **New to DijiOne?** Read the [DijiOne Platform manual](00-dijione-platform/user-manual.md) sections A–C, then the manual for your application.
+- **New to DijiOne?** Read the [DijiOne Platform manual](00-dijione-platform/user-manual.md) sections A-C, then the manual for your application.
 - **Looking for one task?** Use the **Quick reference** (section J) of the relevant manual.
 - **Something not working?** See section H, Troubleshooting and FAQs.
-- **Administrator?** Platform manual sections D–F, and the [role and access matrix](shared/role-access-matrix.md).
+- **Administrator?** Platform manual sections D-F, and the [role and access matrix](shared/role-access-matrix.md).
 
 ## Shared references
 
@@ -39,9 +39,9 @@ Each manual stands on its own and follows the same structure: a **Find your sect
 
 | | |
 |---|---|
-| Version | 1.4, 15 November 2026 (document control and revision history added to every manual) |
+| Version | 1.5, 15 November 2026 (document control corrected: confirmed ownership, standard hyphens) |
 | Classification | **Internal.** No approved classification exists. The DijiTalentFlow and DIJI Birthday manuals contain internal operational information alongside client-facing and supplier-facing instructions; they are not approved for external circulation, and separate client-only and supplier-only copies are needed before external use. |
-| Document control | Each manual starts with a Document control table and a Revision history. Business owners, document owners, reviewers and approvers are not yet named in the project records and are marked *To be confirmed* or *Pending*. |
+| Document control | Each manual starts with a Document control table and a Revision history. Solutions Architect & Development Engineer and document owner: Madushanka Weeriyasinghe; business owner: Dijital Team. The manuals have not yet been formally reviewed or approved. |
 | Based on | DijiOne release line `release/onsite-v1` at commit `b5ce3d4` |
 | Screenshots | 157 genuine captures of the running applications with fictional demonstration data; 154 are shown in the manuals, 10 of them as annotated close-ups (originals kept unchanged) |
 | Workflow diagrams | 40 Mermaid diagrams written in the Markdown; they render on GitHub and in the PDFs |

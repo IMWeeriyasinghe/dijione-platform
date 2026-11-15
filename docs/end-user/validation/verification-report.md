@@ -1,6 +1,6 @@
 # Verification report
 
-How the DijiOne end-user documentation (**version 1.4**, 15 November 2026) was produced and checked, and how far its evidence goes. Version 1.0 was the first complete draft. Version 1.1 was the publication-readiness pass: review, gap closing, PDF quality fixes and separated findings. Version 1.2 was the editorial and publication-quality pass that added workflow diagrams (section 6a). Version 1.3 was the final quality pass (section 6b). Version 1.4 adds formal document control (section 6c).
+How the DijiOne end-user documentation (**version 1.5**, 15 November 2026) was produced and checked, and how far its evidence goes. Version 1.0 was the first complete draft. Version 1.1 was the publication-readiness pass: review, gap closing, PDF quality fixes and separated findings. Version 1.2 was the editorial and publication-quality pass that added workflow diagrams (section 6a). Version 1.3 was the final quality pass (section 6b). Version 1.4 adds formal document control (section 6c).
 
 ## 1. Source and environment
 
@@ -100,14 +100,22 @@ The [coverage matrix](coverage-matrix.md) traces **96 screens and features**: 78
 |---|---|
 | Document control | Every manual starts, after the cover, with a Document control section in four groups (Document; Application and release; Ownership and approval; Audience and distribution) covering title, purpose, version, publication date, status, last review, application and version, platform, release branch and commit, repository reference, environments verified, business owner / sponsor, technical owner, development engineer, architect, prepared by, document owner, reviewed by, approved by, audience, classification, distribution and companion documents |
 | Sources | Technical owner and development engineer: repository code owner and sole commit author. Versions, release branch and commit: release line `release/onsite-v1` @ `b5ce3d4`. Environments: this report. Business owners, sponsors, architect, document owner, reviewer and approver: no record exists, so *To be confirmed* / *Pending* (Known limitations L10). No approval or review is claimed |
-| Revision history | Versions 1.0–1.4 with the dates and references of the documentation commits (`9974b01`, `74c284b`, `346d63c`, `7171c00`); all dated 15 November 2026 in the repository; none formally reviewed or approved |
+| Revision history | Versions 1.0-1.4 with the dates and references of the documentation commits (`9974b01`, `74c284b`, `346d63c`, `7171c00`); all dated 15 November 2026 in the repository; none formally reviewed or approved |
 | Classification | All five manuals **Internal** by default. DijiTalentFlow and DIJI Birthday state that they are not approved for external circulation and that client-only and supplier-only copies are needed (Known limitations L11) |
 | PDF | Document control and Revision history appear after the cover, in the contents with page numbers and in the PDF bookmarks; the cover and footer show version 1.4 and the classification. Section K now points to Document control and keeps only the verification notes |
 | PDF pages (v1.4) | DijiOne Platform 31, DijiTalentFlow 38, DIJI Birthday 35, Diji On-site 27, DijiAtWork 29: total 160 (150 in v1.3; the difference is the Document control and Revision history pages). All new pages visually inspected at full resolution; contact sheets of every page re-checked for regressions; checker passed |
 
+## 6d. Version 1.5 corrections
+
+| Area | Action |
+|---|---|
+| Ownership | Confirmed by the documentation owner on 15 November 2026: Solutions Architect & Development Engineer and document owner Madushanka Weeriyasinghe; business owner Dijital Team, for the platform and all four applications |
+| Document control | One consistent table per manual: title, purpose, version, publication date, status, application version, platform, release reference, Solutions Architect & Development Engineer, business owner, document owner, audience, classification, related documents. Review and approval rows removed (no review yet); the status states this. Verification details moved to section K |
+| Typography | Typographic en and em dashes replaced with standard hyphens across the suite, except where they are part of on-screen labels or quoted application text; PDF header and footer use "-" and "|" |
+
 ## 7. Automated checks
 
-`node docs/end-user/tools/check-docs.mjs` checks relative links, image references, in-page anchors, the presence of sections A–K, placeholder text, screenshots not in the manifest, and sensitive patterns (tokens, secrets, client identifier slugs, company email addresses, raw access-link secrets, retired shorthand names for DijiOne).
+`node docs/end-user/tools/check-docs.mjs` checks relative links, image references, in-page anchors, the presence of sections A-K, placeholder text, screenshots not in the manifest, and sensitive patterns (tokens, secrets, client identifier slugs, company email addresses, raw access-link secrets, retired shorthand names for DijiOne).
 
 | Run | Result |
 |---|---|
