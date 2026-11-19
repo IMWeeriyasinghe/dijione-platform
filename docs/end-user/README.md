@@ -10,7 +10,7 @@ The user manuals for the DijiOne platform and its four applications. Written for
 | 1 | [DijiTalentFlow](01-dijitalentflow/user-manual.md): recruitment operations and the client review workspace | TA, Customer Success, TA Managers; client contacts | [PDF](pdf/01-dijitalentflow-user-manual.pdf) |
 | 2 | [DIJI Birthday](02-diji-birthday/user-manual.md): birthday cake orders and the Supplier Portal | P&C / HR; suppliers | [PDF](pdf/02-diji-birthday-user-manual.pdf) |
 | 3 | [Diji On-site](03-diji-on-site/user-manual.md): on-site attendance from fingerprint terminals | Attendance viewers and administrators | [PDF](pdf/03-diji-on-site-user-manual.pdf) |
-| 4 | [DijiAtWork](04-diji-at-work/user-manual.md): check-in, check-out and attendance corrections | All employees; managers | [PDF](pdf/04-diji-at-work-user-manual.pdf) |
+| 4 | [DijiAtWork V1 User Manual](04-diji-at-work/user-manual.md) (version 2.0): check-in, check-out, attendance corrections, Management, reports | All employees; managers | [PDF](pdf/DijiAtWork_V1_User_Manual.pdf) |
 
 Each manual stands on its own and follows the same structure: a **Find your section** table and a **Workflow diagrams** index, then Introduction, Getting started, Interface, Roles and permissions, Step-by-step workflows, Role-specific guides, Common scenarios, Troubleshooting and FAQs, Glossary, Quick reference, Document information.
 

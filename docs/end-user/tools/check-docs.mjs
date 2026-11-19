@@ -49,9 +49,18 @@ for (const f of mdFiles) {
 const REQUIRED = ["A. Introduction", "B. Getting started", "C. Understanding the interface", "D. User roles and permissions",
   "E. Step-by-step workflows", "F. Role-specific operating guides", "G. Common scenarios", "H. Troubleshooting and FAQs",
   "I. Glossary", "J. Quick reference", "K. Document information"];
+// The DijiAtWork V1 manual (version 2.0) follows the owner-requested A-N structure.
+const REQUIRED_BY_MANUAL = {
+  "04-diji-at-work": ["A. Introduction", "B. Accessing DijiAtWork", "C. Employee: Today", "D. Employee: Attendance history",
+    "E. Employee: Attendance corrections", "F. Notifications", "G. Management: Overview",
+    "H. Management: Employees and sessions", "I. Management: Corrections", "J. Management: Reports and exports",
+    "K. Management: Settings and audit", "L. Common problems and troubleshooting", "M. Frequently asked questions",
+    "N. Support and document control"],
+};
 for (const f of mdFiles.filter((x) => x.endsWith("user-manual.md"))) {
   const t = fs.readFileSync(f, "utf8");
-  for (const h of REQUIRED) if (!t.includes(`## ${h}`)) errors.push(`${path.relative(root, f)}: missing section "${h}"`);
+  const required = REQUIRED_BY_MANUAL[path.basename(path.dirname(f))] || REQUIRED;
+  for (const h of required) if (!t.includes(`## ${h}`)) errors.push(`${path.relative(root, f)}: missing section "${h}"`);
   if (/\b(TODO|TBD|lorem ipsum)\b/i.test(t)) errors.push(`${path.relative(root, f)}: placeholder text`);
 }
 

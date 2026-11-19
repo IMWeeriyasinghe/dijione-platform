@@ -1,99 +1,98 @@
-# DijiAtWork: User Manual
+# DijiAtWork V1 User Manual
 
 ## Document control
 
 | | |
 |---|---|
-| Document title | DijiAtWork: User Manual |
-| Document purpose | Explains how employees record their working sessions and request corrections, and how managers review attendance and decide requests. |
-| Document version | 1.5 |
-| Publication date | 15 November 2026 |
-| Document status | Final. No formal review or approval process applies to these manuals. Hosted UAT verification was not performed (see section K). |
-| Application version | DijiAtWork v0.1.0 (`atwork-web`) |
+| Document title | DijiAtWork V1 User Manual |
+| Document purpose | Explains how employees record their working sessions and request corrections, and how managers review attendance, decide requests and produce reports. |
+| Document version | 2.0 |
+| Publication date | 20 November 2026 |
+| Document status | Final. No formal review or approval process applies to these manuals. |
+| Application version | DijiAtWork 0.5.0 (`atwork-web`) |
 | Platform name | DijiOne by Dijital Team |
-| Release reference | `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit on 15 November 2026) |
+| Release reference | `main`, commit `d877a31` (DijiAtWork V1 final release, deployed to Production on 19 November 2026, UTC) |
+| Production address | https://dijione.dijitalteam.com/atwork |
 | Solutions Architect & Development Engineer | Madushanka Weeriyasinghe |
 | Business owner | Dijital Team |
-| Document owner | Madushanka Weeriyasinghe |
-| Intended audience | All employees (DijiAtWork User); managers (DijiAtWork Manager, sections E9-E12) |
+| Document owner | Dijital Team |
+| Intended audience | All employees; managers (DijiAtWork Manager, sections G to K); authorised DijiOne administrators |
 | Classification | **Internal.** No approved classification exists yet. Dijital Team staff only. |
-| Related documents | The other DijiOne user manuals (DijiOne Platform, DijiTalentFlow, DIJI Birthday, Diji On-site); in the DijiOne documentation library: Role and access matrix, Glossary, Screenshot manifest, Workflow diagram inventory, Verification report, Known limitations and Product findings. |
+| Related documents | The other DijiOne user manuals (DijiOne Platform, DijiTalentFlow, DIJI Birthday, Diji On-site); in the DijiOne documentation library: Role and access matrix, Glossary, Screenshot manifest, Verification report, Known limitations and Product findings. |
 
 ## Revision history
 
-Dates are the dates of the documentation commits in the repository; all revisions to date were prepared on the same day. Every revision was drafted with the Claude Code AI assistant.
+Every revision was drafted with the Claude Code AI assistant.
 
 | Version | Date | Summary of changes | Prepared by | Review or approval status |
 |---|---|---|---|---|
-| 1.0 | 15 November 2026 | First complete manual: sections A-K, screenshots of the running release code, role matrix, glossary and validation documents. (documentation commit `9974b01`) | Madushanka Weeriyasinghe | No formal review |
-| 1.1 | 15 November 2026 | Publication-readiness pass: Find your section table, release reference, gap-closing screenshots, accuracy corrections, PDF quality fixes; product findings moved to a separate document. (documentation commit `74c284b`) | Madushanka Weeriyasinghe | No formal review |
-| 1.2 | 15 November 2026 | Editorial pass: focused screenshot crops, rewritten role guides, Workflow diagrams index and first set of Mermaid workflow diagrams, new PDF layout. (documentation commit `346d63c`) | Madushanka Weeriyasinghe | No formal review |
-| 1.3 | 15 November 2026 | Final quality pass: redesigned and split diagrams, annotated close-ups, PDF contents with page numbers, role screens, supplier and client explanations, implementation-checked corrections. (documentation commit `7171c00`) | Madushanka Weeriyasinghe | No formal review |
-| 1.4 | 15 November 2026 | Document control and revision history added; information classification and distribution stated; footer shows version and classification. (documentation commit `41923a1`) | Madushanka Weeriyasinghe | No formal review |
-| 1.5 | 15 November 2026 | Document control corrected: confirmed Solutions Architect & Development Engineer, business owner and document owner; review and approval fields removed (no formal review process applies); standard hyphens used throughout. (this revision) | Madushanka Weeriyasinghe | No formal review |
-
-**DijiAtWork by Dijital Team**: work check-in, check-out and attendance.
-
-> Employees use DijiAtWork to record their own working sessions; managers use its **Management** area to review attendance and decide correction requests. For sign-in and access, see the [DijiOne Platform manual](../00-dijione-platform/user-manual.md).
-
-## Find your section
-
-| I am… | Start with | Most-used workflows |
-|---|---|---|
-| Employee | [Employee guide](#employee-dijiatwork-user) | [Check in](#e1-check-in) · [Break](#e2-take-a-break) · [Check out](#e3-check-out) · [Correction](#e5-ask-for-a-correction-to-a-session) · [Missing session](#e6-ask-for-a-missing-session) · [Forgot to check out](#e8-if-you-forgot-to-check-out-missed-check-out) |
-| Manager | [Manager guide](#manager-dijiatwork-manager) | [Who is working](#e9-manager-see-who-is-working) · [Decide corrections](#e10-manager-decide-correction-requests) · [Reports](#e11-manager-reports-and-exports) |
+| 1.0 - 1.5 | 15 November 2026 | First manual and editorial passes (documentation commits `9974b01` to `e7320cc`), based on release-line commit `b5ce3d4`. | Madushanka Weeriyasinghe | No formal review |
+| 2.0 | 20 November 2026 | **DijiAtWork V1 manual.** Restructured into sections A to N. All 36 screenshots recaptured from the V1 release (`d877a31`) with fictional demonstration data. New: automatic application access for every active DijiOne user and the separate attendance eligibility, the "Attendance is not set up for your account" screen, the collapsible sidebar, notifications, sample CSV and Excel exports, and expanded troubleshooting and FAQs. The 1.x screenshots are kept in the `screenshots` folder as history. | Madushanka Weeriyasinghe | No formal review |
 
 ## Contents
 
-- [Document control](#document-control)
-- [Revision history](#revision-history)
-- [Find your section](#find-your-section)
-
-- [Workflow diagrams](#workflow-diagrams)
 - [A. Introduction](#a-introduction)
-- [B. Getting started](#b-getting-started)
-- [C. Understanding the interface](#c-understanding-the-interface)
-- [D. User roles and permissions](#d-user-roles-and-permissions)
-- [E. Step-by-step workflows](#e-step-by-step-workflows)
-- [F. Role-specific operating guides](#f-role-specific-operating-guides)
-- [G. Common scenarios](#g-common-scenarios)
-- [H. Troubleshooting and FAQs](#h-troubleshooting-and-faqs)
-- [I. Glossary](#i-glossary)
-- [J. Quick reference](#j-quick-reference)
-- [K. Document information](#k-document-information)
+- [B. Accessing DijiAtWork](#b-accessing-dijiatwork)
+- [C. Employee: Today](#c-employee-today)
+- [D. Employee: Attendance history](#d-employee-attendance-history)
+- [E. Employee: Attendance corrections](#e-employee-attendance-corrections)
+- [F. Notifications](#f-notifications)
+- [G. Management: Overview](#g-management-overview)
+- [H. Management: Employees and sessions](#h-management-employees-and-sessions)
+- [I. Management: Corrections](#i-management-corrections)
+- [J. Management: Reports and exports](#j-management-reports-and-exports)
+- [K. Management: Settings and audit](#k-management-settings-and-audit)
+- [L. Common problems and troubleshooting](#l-common-problems-and-troubleshooting)
+- [M. Frequently asked questions](#m-frequently-asked-questions)
+- [N. Support and document control](#n-support-and-document-control)
 
-## Workflow diagrams
-
-This manual includes 8 workflow diagrams. How to read the diagrams. In process flowcharts, **cream** boxes are steps you take, **orange** boxes are steps taken by an administrator or manager, **grey dashed** boxes happen automatically, **green** boxes are done by people outside Dijital Team (clients or suppliers), **red-outlined** boxes are end points, and six-sided boxes are decisions. In status diagrams, each rounded box is a status: **white** for normal statuses, **amber** for exception statuses that need someone to act, and **grey** for final statuses. Solid arrows are actions taken by people; dashed arrows happen automatically.
-
-| # | Diagram | Purpose | Section |
-|---|---|---|---|
-| 1 | Daily attendance (overview) | Check in, breaks and check out in a normal working day | [Key rules](#key-rules) |
-| 2 | Session lifecycle | How a work session's status changes | [Session and request statuses](#session-and-request-statuses) |
-| 3 | Request lifecycle and the official record | What each request outcome does to your attendance record | [Session and request statuses](#session-and-request-statuses) |
-| 4 | Correction request | Asking for a recorded session to be corrected | [E5. Ask for a correction to a session](#e5-ask-for-a-correction-to-a-session) |
-| 5 | Missing session request | Asking for time that was never recorded | [E6. Ask for a missing session](#e6-ask-for-a-missing-session) |
-| 6 | Missed check-out | What happens when a session is left open, and how to fix it | [E8. If you forgot to check out (missed check-out)](#e8-if-you-forgot-to-check-out-missed-check-out) |
-| 7 | Manager decision | How a manager decides a correction or missing-session request | [E10. (Manager) Decide correction requests](#e10-manager-decide-correction-requests) |
-| 8 | Who does what in a correction | Employee, manager and system responsibilities for a correction | [F. Role-specific operating guides](#f-role-specific-operating-guides) |
+> **About the screenshots.** Every figure is a genuine capture of the DijiAtWork V1 application, run locally from the released code with fictional people (for example *Nimali Fernando* and *Ayesha Silva*) and fictional attendance. No real employee data appears. The demonstration day is Friday 20 November 2026 in the Asia/Colombo time zone. The footer in the screenshots reads "Build dev"; in Production it shows the release build.
 
 ---
 
 ## A. Introduction
 
-### Purpose
+### What DijiAtWork is
 
-DijiAtWork lets each employee record **when they work**: check in (choosing Office, Remote or Client Site), take breaks, and check out. It keeps a personal history, and lets employees ask Management to fix mistakes. Managers see who is working, review corrections, and run reports.
+**DijiAtWork** is Dijital Team's work check-in and attendance application inside **DijiOne**, the company's digital workspace. You use it to record **when you work**: you check in when you start, record your breaks, and check out when you finish. DijiAtWork keeps your personal attendance history and lets you ask Management to correct mistakes.
 
-DijiAtWork records **operational working hours. It is not payroll.** It is separate from Diji On-site (fingerprint terminals); the two do not share data.
+DijiAtWork records **operational working hours. It is not a payroll system.** It is also separate from Diji On-site (the fingerprint terminals); the two do not share data.
 
-### Key rules
+### Who should use it
 
-- One **open session** at a time. Checking in again after checking out starts a **new session**; sessions on the same day add up.
+| Who | What they use |
+|---|---|
+| Every active DijiOne user | Can open DijiAtWork from DijiOne Home |
+| Employees linked to an employee record | **Today**, **My Attendance** and **My Requests**: record and review their own attendance |
+| Managers (DijiAtWork Manager) | Everything above, plus the **Management** area for all employees |
+
+### Employee and Management functions
+
+- **Employee functions** cover your own attendance only: check in and out, breaks, history, correction requests.
+- **Management functions** cover everyone's attendance: who is working, correction decisions, reports, exports, audit history and settings. They are available only to people a DijiOne administrator has given the **DijiAtWork Manager** role.
+
+### Terminology
+
+| Term | Meaning |
+|---|---|
+| **Session** | One period of work from check-in to check-out. You can have several sessions in a day. |
+| **Work mode** | Where you work for a session: **Office**, **Remote** or **Client Site**. |
+| **Break** | A pause inside a session, recorded with **Start Break** and **End Break**. |
+| **Gross time** | The total time from check-in to check-out. |
+| **Net working time** | Gross time minus break time. |
+| **Missed check-out threshold** | The number of hours (12 by default) after which an open session is treated as a possible missed check-out. |
+| **Unverified time** | Time from a session that ran longer than the threshold. It is shown separately and **not counted** until Management confirms the real times. |
+| **Correction request** | Your request to change a recorded session. |
+| **Missing session request** | Your request to add a session that was never recorded. |
+| **Business time zone** | The single time zone DijiAtWork uses for all times (Asia/Colombo). |
+
+### Attendance recording principles
+
+- You can have **one open session at a time**. Checking in again after a check-out starts a **new session**, and sessions on the same day add up.
 - **Time between sessions is not counted** unless Management approves a request for it.
-- **Check Out always asks for confirmation and cannot be undone.** A completed session changes only through an approved correction.
-- A session open longer than the **missed check-out threshold** (12 hours by default) is **unverified**: its time is shown separately and is not counted in totals, reports or exports until Management confirms the real times. Nobody is checked out automatically.
-- Nobody can approve their own correction.
+- **Check Out asks for confirmation and cannot be undone.** A completed session changes only through an approved correction.
+- **Nobody is checked out automatically.** A session left open longer than the threshold becomes **unverified**.
+- Your official record changes only when **Management approves** a request, and **nobody can approve their own request**.
 
 ```mermaid
 ---
@@ -111,99 +110,259 @@ flowchart TD
   H --> I["Checked out: session Completed"]:::auto
   I -.->|"more work later the same day"| A
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
-  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
-  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
-  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
-  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
-  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
-  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
-  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-You can have several sessions in a day; they add up. Time between sessions is not counted unless a manager approves a request for it.
+Cream boxes are steps you take; grey dashed boxes happen automatically.
 
-### Intended users
+---
 
-| User | Uses |
+## B. Accessing DijiAtWork
+
+### B1. Open DijiOne and sign in
+
+1. Open **https://dijione.dijitalteam.com** in your browser. To go straight to DijiAtWork, open **https://dijione.dijitalteam.com/atwork**.
+2. On the sign-in page select **Sign in with Microsoft** and sign in with your Dijital Team Microsoft account. Complete any multi-factor prompt your organisation requires.
+3. You arrive on **DijiOne Home**.
+
+> Always use the Production address above. Other DijiOne environments are used only for testing.
+
+### B2. Find DijiAtWork on Home
+
+DijiOne Home lists the applications you can use under **MY APPS**. The **DijiAtWork** card shows your role and the application's status. Select **Open**.
+
+![DijiOne Home: the DijiAtWork card, with the user's role and an Open link](assets/screenshots/01-dijione-home.png)
+
+The status under the role can read **Healthy**, **Idle** or **Starting…**. Idle and Starting… are normal: DijiAtWork wakes up when you open it, which can take a few seconds the first time.
+
+### B3. Automatic application access
+
+**You do not need to request DijiAtWork.** Every active DijiOne user receives the **DijiAtWork User** role automatically, including people who sign in for the first time. Nobody has to assign it, and it stays while your DijiOne account is active.
+
+### B4. Attendance eligibility
+
+Opening DijiAtWork and **recording attendance** are two different things:
+
+| | Who | What you can do |
+|---|---|---|
+| **Application access** | Every active DijiOne user | Open DijiAtWork |
+| **Attendance eligibility** | Employees whose Dijital Team Microsoft account is linked to their HR employee record | Check in and out, take breaks, view your history, request corrections |
+
+Most employees are linked automatically when they sign in. Accounts that are not employees (for example a shared or service account) can open DijiAtWork, but cannot record attendance. This keeps every attendance record tied to a real employee.
+
+![An account without an employee record: DijiAtWork appears on Home](assets/screenshots/04-home-access-only-user.png)
+
+### B5. If attendance is not available to you
+
+If your account is not linked to an employee record, **Today** shows **Attendance is not set up for your account** and the menu has no attendance pages:
+
+![Attendance is not set up for your account](assets/screenshots/05-access-only-today.png)
+
+What to do: if you are a Dijital Team employee, contact HR or your DijiOne administrator so your employee record can be linked. Then sign out and sign in again. You do not need a new account.
+
+### B6. The DijiAtWork screen and the collapsible sidebar
+
+DijiAtWork opens on **Today**. The left sidebar lists your pages (**Today**, **My Attendance**, **My Requests**) and, for managers, the **Management** pages. The top bar has **DijiOne Home**, the notification bell and your user menu. All times are in the business time zone shown on each page ("Times are shown in Asia/Colombo.").
+
+![Today when you have not checked in yet](assets/screenshots/03-today-not-checked-in.png)
+
+To get more space, select the **«** button at the top of the sidebar. The sidebar collapses to icons; point at an icon to see its name, and the current page stays highlighted. Select **»** to expand it again. DijiAtWork remembers your choice on that browser. The keyboard works too: tab to the button and press Enter.
+
+![The collapsed sidebar shows icons only](assets/screenshots/11-sidebar-collapsed.png)
+
+On a phone, the sidebar becomes a menu button in the top bar:
+
+![Today on a phone](assets/screenshots/14-today-phone.png)
+
+### B7. Sign out
+
+Open the user menu (your initials, top right) and select the item below your name. It is currently labelled **Switch persona**, and it signs you out of DijiOne. Close the browser if you use a shared computer.
+
+![The user menu: the item below your name signs you out](assets/screenshots/02-user-menu-sign-out.png)
+
+---
+
+## C. Employee: Today
+
+**Today** is where you record your working day. The badge at the top right shows your status: **Not checked in**, **Working** or **On break**.
+
+### C1. Check in
+
+1. Open **Today**.
+2. Under **Where are you working today?** choose **Office**, **Remote** or **Client Site**.
+3. Select **Check In**.
+
+![Choose where you are working, then Check In](assets/screenshots/06-today-work-mode-selected.png)
+
+**Result:** the status changes to **Working** and "You are checked in." appears. The large timer shows your **Net working time**, with **Session elapsed** and **Break time** beside it, and the line below shows the work mode and start time. The **Activity** list records "Checked in · Office".
+
+![Checked in and working](assets/screenshots/07-today-checked-in.png)
+
+### C2. Take a break
+
+1. Select **Start Break**. The status changes to **On break** and the break timer runs.
+2. When you return, select **End Break**.
+
+![On a break](assets/screenshots/08-today-on-break.png)
+
+Break time is subtracted from gross time to give your net working time. You cannot check out while a break is running: end the break first.
+
+### C3. Check out
+
+1. Select **Check Out**.
+2. Read the confirmation **End this session?**. It shows your net working time and reminds you that this cannot be undone.
+3. Select **Confirm Check Out**, or **Keep Working** to cancel.
+
+![The check-out confirmation](assets/screenshots/09-check-out-confirm.png)
+
+**Result:** "You are checked out." The session appears under **Completed sessions** with its gross, break and net time, and the day's totals update.
+
+![Checked out: the completed session and today's totals](assets/screenshots/10-today-checked-out.png)
+
+### C4. Check in again after an accidental or early check-out
+
+If you checked out by mistake, or start working again later the same day:
+
+1. Choose the work mode and select **Check In** again. A **new session** starts and is added to today's total.
+2. The gap between the two sessions is **not counted**. If it should count, select **Request a missing session** in the notice on Today (see section E).
+
+### C5. Today's totals
+
+Below your status, **Today** shows the date and three totals for the whole day:
+
+| Total | Meaning |
 |---|---|
-| Every internal employee | Today, My Attendance, My Requests |
-| Team leads / managers / HR | Plus the **Management** area |
+| **Gross time** | All completed sessions today, from check-in to check-out |
+| **Break time** | All breaks inside those sessions |
+| **Net working time** | Gross time minus break time |
+
+The **Completed sessions** list shows each finished session, and **Activity** lists every check-in, break and check-out in time order.
+
+### C6. If you forgot to check out
+
+When a session is open longer than the missed check-out threshold (12 hours by default):
+
+- **Today** shows: "This session has been open for over 12 hours and its time is unverified, so it is not counted in your totals."
+- The timer is labelled **Session elapsed (unverified)** with "Not counted as working time until confirmed."
+- You receive a notification (section F).
+
+![A session left open past the threshold is unverified](assets/screenshots/12-today-missed-check-out.png)
+
+What to do:
+
+1. Select **Check Out** to close the session.
+2. Select **Request correction** and enter your real check-out time and a reason (section E).
+3. When Management approves it, the hours are counted.
 
 ---
 
-## B. Getting started
+## D. Employee: Attendance history
 
-1. Sign in to DijiOne with your Dijital Team Microsoft account.
-2. On DijiOne Home select **Open** on the **DijiAtWork** card.
-3. You land on **Today**.
+### D1. View your history
 
-**Access:** internal employees receive **DijiAtWork User** automatically when they sign in with their Dijital Team Microsoft account. You do not need to request it. **DijiAtWork Manager** must be assigned by a DijiOne administrator.
+1. Open **My Attendance**.
+2. Choose **From** and **To** dates and select **Apply**. The default range covers recent weeks.
+3. Each day shows its sessions, newest first. Days without records are not shown.
 
-**Time zone:** all times are shown in the business time zone, stated on the page ("Times are shown in Asia/Colombo.").
+![My Attendance: days, sessions and totals](assets/screenshots/15-my-attendance.png)
 
-**Phones:** DijiAtWork works in a phone browser; the sidebar becomes a menu.
+### D2. Several sessions on one day
 
-![Today on a phone](screenshots/09-mobile-today.png)
+A day can contain several sessions, for example an office morning and a client-site afternoon. Each session is listed separately with its work mode and times, and the day heading shows the **sum** of all sessions.
+
+**Example (Thursday 19 November in the figure):**
+
+| Session | Gross | Break | Net |
+|---|---|---|---|
+| Office 08:30 - 12:00 | 3h 30m | 0h 15m | 3h 15m |
+| Client Site 13:00 - 17:30 | 4h 30m | 0h 00m | 4h 30m |
+| **Day total** | **8h 00m** | **0h 15m** | **7h 45m** |
+
+The hour between 12:00 and 13:00 is not counted because no session was open.
+
+### D3. How hours are calculated
+
+- **Gross** = check-out time minus check-in time.
+- **Break** = the sum of all breaks in the session.
+- **Net** = gross minus break.
+
+For example, Wednesday 18 November: check-in 08:40, check-out 17:15 gives gross 8h 35m. A lunch break 12:30 - 13:15 is 0h 45m, so net is **7h 50m**.
+
+### D4. Session details
+
+Select a session to see its details: work mode, check-in, check-out, each break, the totals and the session status. From here you can select **Request correction**.
+
+![Session details](assets/screenshots/16-session-detail.png)
+
+### D5. Statuses, and verified versus unverified hours
+
+| Status | Meaning |
+|---|---|
+| **Active** | The session is still open. |
+| **Completed** | Checked out normally. Its time counts. |
+| **Corrected** | Changed or added by an approved request. Its time counts. |
+| **Unverified** | Open longer than the threshold. Its time is shown as **elapsed time only** and is **not counted** in your totals, reports or exports. |
+
+Elapsed time is simply how long a session has been open. **Counted working time** is only the time from completed, corrected or confirmed sessions. An unverified session becomes counted only when Management **approves a correction that confirms its real times**. A correction that only changes the work mode does not confirm it.
 
 ---
 
-## C. Understanding the interface
+## E. Employee: Attendance corrections
 
-### Menu
+### E1. When to request a correction
 
-| Section | Item | Purpose |
-|---|---|---|
-| (yours) | **Today** | Check in, breaks, check out; today's sessions |
-| | **My Attendance** | Your history |
-| | **My Requests** | Your correction and missing-session requests |
-| *Management* (managers) | **Overview** | Who is working now, exceptions, today's sessions |
-| | **Employees** | Find an employee and view their attendance |
-| | **Corrections** | Review and decide requests |
-| | **Reports** | Summaries and exports |
-| | **Audit History** | Every change and action |
-| | **Settings** | Work modes, time zone, threshold, formats |
+| Situation | Request |
+|---|---|
+| A recorded check-in or check-out time is wrong | **Correction** of that session |
+| The work mode is wrong | **Correction** of that session |
+| A break is missing or wrong | **Correction** of that session (add, change or remove breaks) |
+| You forgot to check out | **Correction** with your real check-out time |
+| You worked but no session was recorded (forgot to check in, or the gap after an accidental check-out) | **Missing session** request |
 
-### Today: the states you will see
+Your official record **does not change** while a request is pending.
 
-| State | Shows | Buttons |
-|---|---|---|
-| **Not checked in** | "Where are you working today?" | **Office / Remote / Client Site**, **Check In** |
-| **Working** | **Net working time**, **Session elapsed**, **Break time**, work mode and start time | **Start Break**, **Check Out** |
-| **On break** | Break timer | **End Break** |
-| **Checked out** | "You are checked out." | **Check In** (new session), **Request a missing session** |
-| **Working (unverified)** | Open more than 12 hours; time not counted | **Request correction**, **Start Break**, **Check Out** |
+### E2. Correct a session
 
-Below the status: **Session details** for the day (**Gross time**, **Break time**, **Net working time**), **Completed sessions** and an **Activity** log.
+1. Open the session (from **My Attendance**, from **Today**, or via **My Requests** → **Correct a session**) and select **Request correction**.
+2. Change what is wrong: **Work mode**, **Check-in**, **Check-out**, and breaks (**Add break**, or the bin icon to remove one). Times are in the business time zone.
+3. Enter a **Reason** (required). Explain what happened so Management can check it.
+4. Select **Submit request**.
 
-### Session and request statuses
+![A correction request: the check-out time changed and a reason given](assets/screenshots/17-correction-form.png)
 
-- Sessions: **Active** (open), **Completed**, **Corrected** (changed by an approved request), **Unverified**.
-- Requests: **Pending**, **Approved**, **Rejected**, **Withdrawn**.
+### E3. Report a missing session
 
-```mermaid
----
-title: Session lifecycle
----
-flowchart TD
-  I["Check In"]:::user --> AC(["Active"]):::status
-  AC -->|"Check Out"| CO(["Completed"]):::status
-  AC -.->|"open longer than 12 hours"| UV(["Unverified: not counted"]):::exception
-  UV -->|"late Check Out"| UV2(["Unverified, checked out: still not counted"]):::exception
-  UV2 -->|"manager approves a correction with the real times"| CR(["Corrected"]):::final
-  CO -->|"manager approves a correction"| CR
-  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
-  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
-  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
-  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
-  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
-  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
-  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
-  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
-  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
-```
+1. On **My Attendance** or **My Requests** select **Request missing session** (or **Request a missing session** on Today).
+2. Enter the **Work mode**, **Check-in**, **Check-out**, any breaks and a **Reason**.
+3. Select **Submit request**.
 
-Nobody is checked out automatically, and no session is confirmed automatically. An **Unverified** session is not counted in totals, reports or exports until a manager approves its real times; a correction that only changes the work mode does not confirm it. The 12-hour threshold is the default and can be changed in **Settings**.
+![A missing session request](assets/screenshots/18-missing-session-form.png)
+
+Use a missing-session request only for time with **no** session at all. To fix a session that exists, request a correction.
+
+### E4. Follow your requests
+
+Open **My Requests**. Each request shows its type, when you submitted it, your reason, and a table of **Original** and **Proposed** values with the changes highlighted. Use **Status** to show **All**, **Pending**, **Approved**, **Rejected** or **Withdrawn**.
+
+![My Requests: pending, approved, rejected and withdrawn requests](assets/screenshots/19-my-requests.png)
+
+| Status | Meaning |
+|---|---|
+| **Pending** | Waiting for a manager. You can still withdraw it. |
+| **Approved** | Your official record has been changed. The manager's note, if any, is shown. |
+| **Rejected** | Nothing changed. The manager's reason is shown; you can submit a new request with better information. |
+| **Withdrawn** | You cancelled it. Nothing changed. |
+
+### E5. Withdraw a request
+
+Select **Withdraw** on a pending request. It is withdrawn immediately, without a confirmation step. To ask again, submit a new request.
+
+### E6. After a decision
+
+- **Approved:** the session shows **Corrected** in My Attendance (or the missing session is added), totals are recalculated, and the original values stay in the audit history.
+- **Rejected:** nothing changes; read the reason in My Requests.
+
+You are notified of either decision (section F). **You cannot approve your own request**; this applies to managers too.
 
 ```mermaid
 ---
@@ -218,485 +377,307 @@ flowchart TD
   R -.-> N["Official record unchanged"]:::auto
   W -.-> N
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
-  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
-  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
-  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
   classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
-  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
   classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
-  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
-
-Only an **Approved** request changes the official record, and nobody can approve their own request. The original values always stay in **Audit History**.
-
-### Notifications
-
-In-app (the DijiOne bell; no email):
-
-| Event | Who is notified |
-|---|---|
-| You pass the missed check-out threshold | You |
-| A correction is requested or withdrawn | Managers who can review corrections |
-| Your request is approved or rejected (with the reason) | You |
-| Requests pending over 24 hours | Managers (one daily digest from 09:00) |
 
 ---
 
-## D. User roles and permissions
+## F. Notifications
 
-| Role | Who | Summary |
+DijiAtWork notifications appear **inside DijiOne**: on the **bell** in the top bar (with a count of unread items) and under **RECENT ACTIVITY** on DijiOne Home. DijiAtWork does not send email.
+
+![An employee's notifications: a rejected and an approved correction](assets/screenshots/20-notifications-decisions.png)
+
+| Notification | Who receives it | When |
 |---|---|---|
-| **DijiAtWork User** | All internal employees (automatic) | Record own attendance, view own history, request own corrections |
-| **DijiAtWork Manager** | Assigned by an administrator | User rights, plus the whole Management area for all employees |
+| **Check-out may have been missed** | You | Your session has been open longer than the threshold |
+| **Attendance correction approved** | You | A manager approved your request |
+| **Attendance correction rejected** (with the reason) | You | A manager rejected your request |
+| **Attendance correction awaiting review** | Managers | An employee submitted a request |
+| **Attendance correction withdrawn** | Managers | An employee withdrew a pending request |
+| **Attendance corrections awaiting review** (daily reminder) | Managers | From 09:00 each day, when requests have waited more than 24 hours |
 
-| Capability | User | Manager |
-|---|:-:|:-:|
-| Check in / break / check out (own) | Yes | Yes |
-| View own attendance | Yes | Yes |
-| Request corrections and missing sessions (own); withdraw own | Yes | Yes |
-| Management Overview and Employees (everyone's attendance) | No | Yes |
-| View correction requests | No | Yes |
-| Approve or reject others' requests | No | Yes (never their own) |
-| Reports and CSV/Excel export | No | Yes |
-| Audit History | No | Yes |
-| Settings | No | Yes |
+![A missed check-out notification](assets/screenshots/13-notification-missed-check-out.png)
 
-Managers see everyone's attendance; there is no team-based restriction in this release. A User opening Management sees **Management access required**:
-
-![Management access required](screenshots/39-management-access-required.png)
+Select a notification to open the related DijiAtWork page. For example, the missed check-out notice opens a correction form for that session, and the manager notices open **Corrections**. Notifications are checked and delivered automatically every few minutes, so a new one can take a short time to appear.
 
 ---
 
-## E. Step-by-step workflows
+## G. Management: Overview
 
-### E1. Check in
+### G1. Who can use Management
 
-| | |
-|---|---|
-| **Roles** | User, Manager |
-| **Start at** | **Today** |
+The **Management** area is only for people with the **DijiAtWork Manager** role. A **DijiOne administrator** assigns it in the DijiOne Admin Center, to a person or through an access group. It is never given automatically. Managers keep their own employee pages as well.
 
-1. Under "Where are you working today?" choose **Office**, **Remote** or **Client Site**.
+An employee who opens a Management page sees **Management access required**:
 
-   ![Choose where you are working (1), then Check In (2)](screenshots/annotated/02-today-work-mode-selected.png)
+![Management access required](assets/screenshots/21-management-access-required.png)
 
-2. Select **Check In**.
+**Scope:** managers see **all employees' attendance**. There are no team-based restrictions in this release.
 
-**Expected result:** Status **Working** - "You are checked in." The timers start and the activity log shows "Checked in · *mode*".
+### G2. The Management Overview
 
-![Checked in](screenshots/03-today-checked-in.png)
+Open **Management → Overview**. It shows today's picture for the whole organisation:
 
-### E2. Take a break
+- **Working now**, **On break**, **Completed today** and **Pending corrections** counts;
+- **Today so far**: gross, break and net time, with any unverified time shown separately;
+- **Currently working**: each person, work mode and start time. An **Overdue** marker means the session is past the missed check-out threshold;
+- **On break**, **Attendance exceptions** (sessions open too long) and **Completed sessions today**.
 
-1. Select **Start Break**. The page shows you are on a break.
+![Management Overview](assets/screenshots/22-management-overview.png)
 
-   ![On a break](screenshots/04-today-on-break.png)
+### G3. Attendance that needs attention
 
-2. When you return, select **End Break**.
+- **Overdue / Attendance exceptions:** ask the person to check out and request a correction with the real time (section C6).
+- **Pending corrections:** open **Corrections** and decide them (section I). Managers are notified of new requests:
 
-Break time is subtracted from gross time to give net working time.
+![A manager's notifications](assets/screenshots/23-notifications-manager.png)
 
-### E3. Check out
+The collapsible sidebar works in Management too:
 
-1. Select **Check Out**.
-2. Read the confirmation **End this session?**. It shows your net working time and reminds you that the session ends now and cannot be undone.
-3. Select **Confirm Check Out** (or **Keep Working** to cancel).
+![Management with the sidebar collapsed](assets/screenshots/36-management-collapsed.png)
 
-   ![Check-out confirmation](screenshots/05-check-out-confirm.png)
-
-**Expected result:** "You are checked out." The session appears under **Completed sessions** with gross, break and net time.
-
-![Checked out](screenshots/06-today-checked-out.png)
-
-**If you checked out by mistake:** select **Check In** to start a new session (both count towards today), and if the gap should count, request a missing session (E6).
-
-### E4. View your history
-
-1. Open **My Attendance**. Choose **From** and **To** and select **Apply**. Days without records are not shown.
-
-   ![My Attendance with one session](screenshots/10-my-attendance.png)
-
-2. Each day shows gross, break and net time, and each session with its status (for example **Completed**, **Corrected**).
-
-   ![My Attendance](screenshots/12-my-attendance-history.png)
-
-3. Select a session to see its details: work mode, check-in, check-out, breaks.
-
-   ![Session details](screenshots/11-session-detail.png)
-
-### E5. Ask for a correction to a session
-
-| | |
-|---|---|
-| **Purpose** | Fix wrong times or work mode on a recorded session. |
-| **Roles** | User, Manager |
-| **Start at** | **My Attendance** → session, or **My Requests** → **Correct a session** |
-
-```mermaid
 ---
-title: Correction request
+
+## H. Management: Employees and sessions
+
+### H1. Find an employee
+
+Open **Employees**. The list shows people who have recorded attendance or made a request, with their current status. Search by name or email. A colleague who has never checked in does not appear yet.
+
+![Employees](assets/screenshots/24-management-employees.png)
+
+### H2. An employee's attendance
+
+Select an employee to see their attendance by day, with each session's work mode, times, totals and status, for the date range you choose.
+
+![One employee's attendance](assets/screenshots/25-employee-attendance.png)
+
+### H3. Session details, and incomplete or unverified sessions
+
+Select a session to see its full details. An **open** session past the threshold is marked **unverified**: its elapsed time is shown but not counted until a correction confirming its real times is approved.
+
+![An unverified open session seen by a manager](assets/screenshots/26-management-session-unverified.png)
+
 ---
-flowchart TD
-  A["My Attendance: open the session"]:::user --> B["Request correction"]:::user
-  B --> C["Change work mode, times or breaks, and enter a Reason"]:::user
-  C --> D["Submit request"]:::user
-  D --> E["Pending; managers are notified"]:::auto
-  E -->|"no longer needed"| W["Withdraw: Withdrawn"]:::user
-  E --> F["A manager approves or rejects it (E10)"]:::admin
-  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
-  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
-  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
-  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
-  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
-  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
-  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
-  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
-  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
-```
 
-Your record does not change while the request is pending.
-
-1. Open the session and select **Request correction**.
-2. Change what is wrong: **Work mode**, **Check-in**, **Check-out**, breaks (**Add break**). Times are in the business time zone.
-3. Enter a **Reason** (required).
-
-   ![Correction request form](screenshots/21-request-correction-form.png)
-
-4. Select **Submit request**.
-
-**Expected result:** The request appears under **My Requests** as **Pending**, showing original and proposed values. Managers are notified. Your official record does not change unless Management approves.
-
-### E6. Ask for a missing session
-
-Use this for time that was not recorded at all, for example you forgot to check in, or the gap after an accidental check-out.
-
-1. **Today** or **My Attendance** → **Request missing session** (or **My Requests** → **Request missing session**).
-2. Enter **Work mode**, **Check-in**, **Check-out**, any breaks, and a **Reason**.
-
-   ![Missing session request](screenshots/20-request-missing-session-form.png)
-
-3. Select **Submit request**.
-
-```mermaid
----
-title: Missing session request
----
-flowchart TD
-  A{{"Why is time missing?"}}
-  A -->|"Forgot to check in"| B["Request missing session"]:::user
-  A -->|"Gap after an accidental check-out"| B
-  B --> C["Enter Work mode, Check-in, Check-out, breaks and Reason, then Submit request"]:::user
-  C --> P(["Pending"]):::status
-  P -->|"a manager approves"| F(["Approved: session added to the official record"]):::final
-  P -->|"a manager rejects"| G(["Rejected: no change; you see the reason"]):::final
-  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
-  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
-  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
-  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
-  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
-  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
-  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
-  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
-  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
-```
-
-Use a missing-session request only for time with no session at all. To fix a session that exists, request a correction (E5).
-
-### E7. Follow and withdraw your requests
-
-1. Open **My Requests**. Filter by **Status**: **All**, **Pending**, **Approved**, **Rejected**, **Withdrawn**.
-
-   ![My Requests pending](screenshots/22-my-requests.png)
-
-2. A pending request has **Withdraw** if you no longer need it. Withdrawing happens immediately, with no confirmation step: the page shows "Your request was withdrawn." and the request is marked **Withdrawn**. To ask again, submit a new request.
-
-   ![Request withdrawn](screenshots/24-request-withdrawn.png)
-
-3. After a decision, the request shows **Approved** or **Rejected** and the manager's note.
-
-   ![Decided requests](screenshots/23-my-requests-decided.png)
-
-### E8. If you forgot to check out (missed check-out)
-
-When a session has been open longer than the threshold (12 hours by default):
-- **Today** shows the session as unverified: "This session has been open for over 12 hours and its time is unverified, so it is not counted in your totals."
-- You receive an in-app notification.
-
-![Missed check-out](screenshots/07-today-missed-check-out.png)
-![Missed check-out notification](screenshots/08-notification-missed-check-out.png)
-
-What to do:
-1. Select **Check Out** to close the session.
-2. Select **Request correction** and enter your real check-out time and a reason.
-3. When Management approves, the session's time is counted.
-
-> A long session stays unverified even after a late check-out, until Management approves its recorded times. A correction that only changes the work mode does not confirm it.
-
-```mermaid
----
-title: Missed check-out
----
-flowchart TD
-  A(["Session open longer than 12 hours"]):::exception -.-> B["Today shows it as unverified; you get a notification"]:::auto
-  B --> C["Select Check Out"]:::user
-  C --> D["Request correction with the real check-out time and a reason"]:::user
-  D --> P(["Pending"]):::status
-  P -->|"a manager approves"| G(["Approved: session time verified and counted"]):::final
-  P -->|"a manager rejects"| H(["Rejected: session stays unverified"]):::final
-  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
-  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
-  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
-  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
-  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
-  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
-  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
-  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
-  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
-```
-
-Nobody is checked out automatically. Until the correction is approved, the session's time is shown separately and not counted.
-
-### E9. (Manager) See who is working
-
-1. Open **Management → Overview**: **Working now**, **On break**, **Completed today**, **Pending corrections**, then **Currently working** (with **Overdue** markers), **On break**, **Attendance exceptions** (for example sessions open too long) and **Completed sessions today**.
-
-   ![Management Overview](screenshots/30-management-overview.png)
-
-2. **Employees** lists people who have recorded attendance or made a request (search by name or email). Select one to see their attendance, then a session for details.
-
-   ![Employees](screenshots/31-management-employees.png)
-   ![Employee attendance](screenshots/32-employee-attendance.png)
-   ![Session detail (unverified long session)](screenshots/32b-management-session-detail.png)
-
-### E10. (Manager) Decide correction requests
-
-| | |
-|---|---|
-| **Roles** | Manager |
-| **Start at** | **Management → Corrections** |
+## I. Management: Corrections
 
 ```mermaid
 ---
 title: Manager decision
 ---
 flowchart TD
-  A["Open a Pending request: Original and Proposed values, and the reason"]:::admin --> B{{"Your own request?"}}
+  A["Open a Pending request: reason, Original and Proposed values"]:::admin --> B{{"Your own request?"}}
   B -->|"Yes"| X["You cannot decide it; another manager must"]:::stop
-  B -->|"No"| C{{"Marked stale, or proposed values wrong?"}}
-  C -->|"Yes"| R["Reject, with a reason the employee will see"]:::admin
-  C -->|"No"| F["Approve, with an optional Note"]:::admin
+  B -->|"No"| C{{"Proposed values correct?"}}
+  C -->|"No"| R["Reject, with a reason the employee will see"]:::admin
+  C -->|"Yes"| F["Approve, with an optional Note"]:::admin
   F -.-> G(["Approved: the official record changes now"]):::final
   R -.-> H(["Rejected: the record is unchanged"]):::final
-  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
-  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
-  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
   classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
-  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
-  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
   classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
-  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-A request is stale when the session changed after the request was made. The employee is notified of either decision, and approving keeps the original values in **Audit History**.
+### I1. View pending requests
 
-1. The queue shows **Pending** requests (filter **Approved**, **Rejected**, **Withdrawn**, **All history**).
+Open **Management → Corrections**. The queue shows **Pending** requests first; use the filter to see **Approved**, **Rejected**, **Withdrawn** or **All history**.
 
-   ![Corrections queue](screenshots/33-corrections-queue.png)
+![The corrections queue](assets/screenshots/27-corrections-queue.png)
 
-2. Open a request. It shows the reason and a table of **Original** and **Proposed** values (changes highlighted).
+### I2. Review a request
 
-   ![Correction detail: compare the Proposed values (1), then Approve or Reject (2)](screenshots/annotated/34-correction-detail.png)
+Open a request. It shows the employee, when it was requested, the employee's **Reason**, and a table of **Original** and **Proposed** values. Changed values are highlighted. For a missing session, Original shows "No session on record".
 
-   ![Missing-session request detail](screenshots/34d-missing-session-detail.png)
+![A pending correction: compare Original and Proposed values](assets/screenshots/28-correction-detail.png)
 
-3. To approve: select **Approve**, add an optional **Note**, and select **Approve** in the dialog. "The official record changes now. The original values stay in the audit history."
+Check the proposed times against what you know (for example meeting records or the employee's explanation) before deciding.
 
-   ![Approve dialog](screenshots/34b-approve-confirm.png)
-   ![Approved](screenshots/34c-correction-approved.png)
+### I3. Approve
 
-4. To reject: select **Reject**, enter the reason (shown to the employee), and confirm.
+1. Select **Approve**.
+2. Optionally add a **Note** for the employee.
+3. Select **Approve** in the dialog. The official record changes now; the original values stay in the audit history.
 
-   ![Reject dialog](screenshots/35-reject-dialog.png)
+![Approve dialog](assets/screenshots/29-approve-dialog.png)
 
-**Expected result:** "The decision was saved." The employee is notified, and approved changes appear in their history as **Corrected**.
+After approval the request shows **Approved** with your note, and the employee is notified.
 
-![Corrections after decisions](screenshots/33b-corrections-after-decisions.png)
+![An approved missing-session request](assets/screenshots/32-correction-approved.png)
 
-**Possible problems:** You cannot decide your own request. If the session changed after the request was made, the request is **stale**: reject it and ask the employee to submit a new one.
+### I4. Reject
 
-### E11. (Manager) Reports and exports
+1. Select **Reject**.
+2. Enter the **reason** (required). The employee sees it.
+3. Confirm. The record is unchanged and the employee is notified.
 
-1. Open **Reports** (subtitle: "Operational working hours. These are not payroll figures.").
-2. Choose **From** / **To** (up to 366 days) and **Work mode**, then **Apply**.
-3. Read the totals (**Gross**, **Break**, **Net**, and unverified time shown separately), **By work mode**, **Correction requests**, **Employee summaries**, **Daily working hours** and **Missed check-outs (over 12 hours)**.
-4. Under **Export**, choose **Employee summary**, **Sessions**, **Missed check-outs** or **Correction requests**, then **Download CSV** or **Download Excel**.
+![Reject dialog with a reason](assets/screenshots/30-reject-dialog.png)
 
-![Reports](screenshots/36-reports.png)
+### I5. Restrictions and auditability
 
-The file downloads straight away. Files are named like `DijiAtWork_Employee_Summary_Report_2026-11-15_101428.xlsx` (report name, then date and time in the business time zone). Excel files include an Export Information sheet. The export covers the period and work mode you selected.
+- **You cannot decide your own request.** DijiAtWork shows "This is your own request, so another manager must decide it." and offers no decision buttons.
 
-### E12. (Manager) Audit history and settings
+  ![Your own request: another manager must decide it](assets/screenshots/31-own-request-restriction.png)
 
-- **Audit History** lists every check-in, break, check-out, request, decision, correction, export and settings change, with **WHEN**, **ACTION**, **BY**, **EMPLOYEE** and **View** for details. Filter by **Action**.
-
-  ![Audit History](screenshots/37-audit-history.png)
-
-- **Settings**: **Enabled work modes**, **Business time zone**, **Missed check-out threshold (hours)** ("Nobody is checked out automatically"), **Time format** (24-hour / 12-hour) and **Default history range (days)**. Select **Save settings**.
-
-  ![Settings](screenshots/38-settings.png)
-
-> **Caution:** Settings apply to everyone. Changing the time zone or threshold changes how totals and flags are calculated.
+- If the session changed after the request was made, the request is **stale**: reject it and ask the employee to submit a new one.
+- Every decision, with who made it and when, is kept in **Audit History** (section K).
 
 ---
 
-## F. Role-specific operating guides
+## J. Management: Reports and exports
 
-Each guide below is a complete routine for one role. The workflow references (E1, E10 …) point to more detail and screenshots if you need them.
+### J1. Open and filter a report
 
-```mermaid
----
-title: Who does what in a correction
----
-flowchart TD
-  E1["Employee: submits a correction or missing-session request"]:::user --> S1["System: notifies managers; a daily reminder covers requests older than 24 hours"]:::auto
-  S1 --> M1["Manager: approves or rejects; never their own request"]:::admin
-  M1 --> S2["System: updates the official record if approved, keeps the originals, notifies the employee"]:::auto
-  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
-  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
-  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
-  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
-  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
-  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
-  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
-  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
-  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
-```
+1. Open **Management → Reports** ("Operational working hours. These are not payroll figures.").
+2. Choose **From** and **To** dates (up to 366 days) and a **Work mode** (or **All**), then select **Apply**.
 
-Cream boxes are the employee, orange boxes the manager (DijiAtWork Manager) and grey dashed boxes are automatic. Nothing changes the official record until a manager approves.
+![Reports for 16 - 20 November](assets/screenshots/33-reports.png)
 
-### Employee (DijiAtWork User)
+### J2. Understand the totals
 
-**Your job:** record when you start, pause and finish work, and correct mistakes promptly.
-
-**Your screens:** **Today**, **My Attendance** and **My Requests**. You see only your own attendance.
-
-| When | What to do |
+| Area | Shows |
 |---|---|
-| Start of work | Open **Today**, choose **Office**, **Remote** or **Client Site**, and select **Check In** (E1). |
-| Going on a break | Select **Start Break**; select **End Break** when you return (E2). |
-| End of work | Select **Check Out**, check the net time shown, then select **Confirm Check Out** (E3). |
-| You checked out by mistake | Select **Check In** again to start a new session. Request a missing session for the gap if it should count (E3, E6). |
-| You forgot to check in | **Request missing session** with the real times and a reason (E6). |
-| A time or work mode is wrong | Open the session in **My Attendance** and select **Request correction** (E5). |
-| You forgot to check out | **Today** shows the session as unverified after 12 hours. Select **Check Out**, then **Request correction** with your real check-out time (E8). |
-| Once a week | Open **My Requests** to see decisions, and **My Attendance** to check your recent days (E4, E7). |
+| **Gross / Break / Net working time** | Totals for the period, counted time only |
+| Unverified line | Time from unverified sessions, **not included** in the totals |
+| **By work mode** | Net time per work mode |
+| **Correction requests** | Counts by status |
+| **Employee summaries** | Sessions, gross, break, net and unverified time per employee |
+| **Daily working hours** | Totals per day |
+| **Missed check-outs (over 12 hours)** | Sessions past the threshold, with how long they were open |
 
-Corrections and missing sessions change your record only after a manager approves them. The bell tells you when a decision is made.
+To see one employee's detail, use **Employees** (section H).
 
-### Manager (DijiAtWork Manager)
+### J3. Export CSV or Excel
 
-**Your job:** keep your team's attendance records accurate and decide correction requests quickly.
+1. Under **Export**, choose **Employee summary**, **Sessions**, **Missed check-outs** or **Correction requests**.
+2. Select **Download CSV** or **Download Excel**. The file downloads straight away and covers the period and work mode you selected.
 
-**Your screens:** your own pages plus **Management**: **Overview**, **Employees**, **Corrections**, **Reports**, **Audit History** and **Settings**, for all employees.
+**File names** contain the report name and the date and time it was generated, in the business time zone, for example `DijiAtWork_Employee_Summary_Report_2026-11-20_132240.xlsx`.
 
-**Every working day**
+**Columns.** Every export ends with the report name, **Reporting period from** and **to**, **Export generated at** and **Time zone**. The Sessions export (named *Attendance Report*) also has **Work date**, **Check-in date/time**, **Check-out date/time**, hours in the period, **Unverified** (Yes/No) and **Unverified hours in period (not included)**. Dates and times include the time-zone offset, for example `2026-11-20T08:35:00+05:30`. Hours are decimal hours (4.76 = 4 hours 46 minutes). Excel files have a second sheet, **Export Information**, describing the export.
 
-| # | Where | What to do |
+**Sample (Employee summary, CSV, demonstration data):**
+
+| Employee | Sessions | Gross hours | Break hours | Net hours | Unverified hours (not included) |
+|---|---|---|---|---|---|
+| Ayesha Silva | 5 | 40.29 | 3.58 | 36.71 | 0.0 |
+| Kasun Jayasinghe | 4 | 26.58 | 2.25 | 24.33 | 28.54 |
+| Nimali Fernando | 7 | 40.06 | 2.42 | 37.65 | 0.0 |
+| Ravi Senanayake | 4 | 31.79 | 2.62 | 29.17 | 0.0 |
+
+The complete sample files (CSV and Excel) are in this manual's `assets/sample-exports` folder.
+
+---
+
+## K. Management: Settings and audit
+
+### K1. Settings
+
+Open **Management → Settings** ("DijiAtWork operational policy"):
+
+| Setting | Effect |
+|---|---|
+| **Enabled work modes** | Which of Office, Remote and Client Site employees can choose |
+| **Business time zone** | The time zone for all times, daily totals and reports (an IANA name such as Asia/Colombo) |
+| **Missed check-out threshold (hours)** | After how many hours an open session is flagged and becomes unverified (1 - 72; default 12). Nobody is checked out automatically. |
+| **Time format** | 24-hour or 12-hour display |
+| **Default history range (days)** | How many days My Attendance shows by default (7 - 90) |
+
+Select **Save settings**.
+
+![Settings](assets/screenshots/35-settings.png)
+
+> **Caution:** settings apply to everyone. Changing the time zone or the threshold changes how totals and flags are calculated.
+
+### K2. Audit history
+
+**Audit History** lists every attendance action and change: check-ins, breaks, check-outs, requests, decisions, corrections, exports and settings changes. It shows **When**, **Action**, **By** and **Employee**; select **View** for the details, including the values before and after a change. Filter by **Action**.
+
+![Audit History](assets/screenshots/34-audit-history.png)
+
+### K3. Which actions need elevated access
+
+| Action | Needs |
+|---|---|
+| Record and correct your own attendance | Attendance eligibility (section B4) |
+| Overview, Employees, Corrections, Reports, exports, Audit History, Settings | **DijiAtWork Manager** role |
+| Assign or remove the DijiAtWork Manager role | **DijiOne administrator** (Admin Center) |
+
+---
+
+## L. Common problems and troubleshooting
+
+| Problem | Likely cause | What to do |
 |---|---|---|
-| 1 | **Management → Overview** | See who is working, on a break or finished. Look at **Attendance exceptions** and any **Overdue** marker (E9). |
-| 2 | **Corrections** | Open each **Pending** request. Compare **Original** and **Proposed** values and read the reason. Select **Approve** (optional note) or **Reject** (reason required; the employee sees it). Aim to decide within 24 hours; a reminder digest is sent at 09:00 for older requests (E10). |
-| 3 | Employees with sessions open too long | Ask them to check out and request a correction with the real time (E8). |
+| DijiAtWork is not on DijiOne Home | Your DijiOne account is inactive, or you are not signed in with your Dijital Team account | Sign out and sign in again with your Dijital Team Microsoft account. If it is still missing, contact your DijiOne administrator. |
+| DijiAtWork does not open, or shows "DijiAtWork is unavailable right now" | The application is starting or briefly unavailable | Wait a few seconds and select **Try again**, or reload the page. |
+| The card shows **Idle** or **Starting…** | DijiAtWork is waking up | Normal. Open it; it is ready within a few seconds. |
+| **Attendance is not set up for your account** | Your account is not linked to an employee record | Contact HR or your DijiOne administrator to link your employee record, then sign out and in again. |
+| **Check In** is not shown | You already have an open session | Today shows the open session: check out first (end any break). |
+| You are already checked in from yesterday | You forgot to check out | Check out, then request a correction with your real check-out time (C6). |
+| You checked out by mistake | Check-out cannot be undone | Check in again for a new session; request a missing session for the gap if it should count (C4). |
+| **Start Break** or **End Break** is not available | You are not checked in, or a break is already running | Check in first; end the running break before starting another or checking out. |
+| Your hours are missing from the totals | The session is still open or unverified | Check out and request a correction with the real times. |
+| Your correction was rejected | The manager could not confirm it | Read the reason in **My Requests** and submit a new request with better information. |
+| **Management access required** | You do not have the DijiAtWork Manager role | Ask a DijiOne administrator if you should have it. |
+| You cannot approve a request | It is your own request, or it is stale | Another manager must decide your own request; reject a stale one and ask for a new request. |
+| An export does not download | The period is longer than 366 days, or the browser blocked the download | Shorten the period, then allow downloads from DijiOne in your browser's download bar. |
+| You are asked to sign in again | Your DijiOne session expired | Select **Sign in with Microsoft**; your records are not affected. |
+| Times look wrong | DijiAtWork uses the business time zone | Read and enter times in the time zone shown on the page. |
 
-You cannot decide your own requests; another manager must. If a request is marked **stale**, reject it and ask the employee to submit a new one.
-
-**Every week or month**
-- **Reports**: choose the period and work mode, review the totals, and use **Download CSV** or **Download Excel** when you need a file. These are working-hour figures, not payroll figures (E11).
-- **Audit History**: use it to answer "who changed this and when?" (E12).
-
-**Only when policy changes**
-- **Settings**: work modes, business time zone, missed check-out threshold, time format and default history range. Settings apply to everyone (E12).
-
----
-
-## G. Common scenarios
-
-**Normal office day.** Office → **Check In** 08:45 → **Start Break** 12:30 / **End Break** 13:15 → **Check Out** 17:30 → net 8h 00m.
-
-**Split day.** Check in at the office in the morning, **Check Out**, travel, then **Check In** as **Client Site**. Both sessions add up; travel time is not counted unless you request it.
-
-**Forgot to check in on Friday.** **Request missing session** for Friday with times and reason → manager approves → Friday appears in **My Attendance** as **Corrected**.
-
-**Forgot to check out last night.** Next morning **Today** shows the unverified session. **Check Out**, then **Request correction** with the real check-out time. Until approved, those hours are not counted.
-
-**Manager rejects a request.** The employee sees **Rejected** with the reason, and can submit a new request with better information.
+Do not try to work around a permission message, and do not change browser security settings. Contact your DijiOne administrator instead.
 
 ---
 
-## H. Troubleshooting and FAQs
+## M. Frequently asked questions
 
-| Problem | Cause | What to do |
-|---|---|---|
-| No DijiAtWork card on Home | Default access not applied yet, or revoked | Sign out and in again; otherwise ask a DijiOne administrator. |
-| **Check In** not available | You already have an open session | Check out the open session first. |
-| Hours missing from totals | Session unverified (over the threshold) or still open | Check out, then request a correction with real times. |
-| "Management access required" | You are not a DijiAtWork Manager | Ask an administrator if you should be. |
-| Cannot approve a request | It is your own, or it is stale | Another manager must decide; for stale requests, reject and ask for a new one. |
-| My correction was not applied | Not approved yet, or rejected | Check **My Requests**. |
-| A colleague is missing from **Employees** | They have never checked in or made a request | Expected. They appear after their first check-in. |
-| Times look wrong | Times use the business time zone shown on the page | Enter request times in that time zone. |
+**Do I need to ask for DijiAtWork access?** No. Every active DijiOne user has it automatically.
 
-**FAQ**
+**Why can I open DijiAtWork but not check in?** Your account is not linked to an employee record yet. See B5.
 
-- *Can I undo a check-out?* No. Check in again, and request a missing session for the gap if needed.
-- *Will DijiAtWork check me out automatically?* No.
-- *Does DijiAtWork use the fingerprint terminals?* No. That is Diji On-site.
-- *Is this used for payroll?* No. It records operational working hours.
-- *Does DijiAtWork email me?* No. Notifications are in-app.
+**Can I undo a check-out?** No. Check in again, and request a missing session for the gap if needed.
 
----
+**Will DijiAtWork check me out automatically?** No. A session left open past the threshold becomes unverified until it is corrected.
 
-## I. Glossary
+**Why are my hours not counted?** The session is open, or it is unverified. Check out and request a correction with the real times.
 
-| Term | Meaning |
-|---|---|
-| **Session** | One period from check-in to check-out. |
-| **Work mode** | Office, Remote or Client Site. |
-| **Gross / Break / Net time** | Total elapsed / time on breaks / gross minus breaks. |
-| **Missed check-out threshold** | Hours after which an open session is flagged (default 12). |
-| **Unverified time** | Time from a too-long session; not counted until confirmed. |
-| **Correction request** | A request to change a recorded session. |
-| **Missing session request** | A request to add a session that was never recorded. |
-| **Corrected** | A session changed by an approved request. |
-| **Stale request** | A request whose session changed before it was decided. |
-| **Business time zone** | The time zone all DijiAtWork times use. |
+**Can I edit a session myself?** No. You request a correction and a manager decides it.
+
+**Can a manager approve their own correction?** No. Another manager must decide it.
+
+**Do managers see only their team?** No. In this release, managers see all employees.
+
+**Does DijiAtWork send email?** No. Notifications appear in DijiOne (bell and Home).
+
+**Is this used for payroll?** No. It records operational working hours.
+
+**Is DijiAtWork connected to the fingerprint terminals?** No. Those belong to Diji On-site.
+
+**What time zone is used?** The business time zone shown on each page (Asia/Colombo).
+
+**How do I become a DijiAtWork Manager?** A DijiOne administrator assigns the role in the Admin Center.
 
 ---
 
-## J. Quick reference
+## N. Support and document control
 
-| Task | Where |
-|---|---|
-| Start work | **Today** → mode → **Check In** |
-| Break | **Start Break** / **End Break** |
-| Finish work | **Check Out** → **Confirm Check Out** |
-| See my history | **My Attendance** → From/To → **Apply** |
-| Fix a session | Session → **Request correction** |
-| Add an unrecorded session | **Request missing session** |
-| Withdraw a request | **My Requests** → **Withdraw** |
-| *(Manager)* Who is working | **Management → Overview** |
-| *(Manager)* Decide a request | **Corrections** → request → **Approve** / **Reject** |
-| *(Manager)* Export | **Reports** → **Download CSV** / **Download Excel** |
+### Support
 
----
+For help with DijiAtWork, contact your **DijiOne administrator** or the Dijital Team internal IT support channel. For questions about your employee record, contact **HR**. When you ask for help, say which page you were on, what you selected and the exact message shown. Do not send passwords or screenshots of other people's attendance.
 
-## K. Document information
-
-Title, version, ownership, classification and release details are in **[Document control](#document-control)** at the start of this manual, and earlier versions are listed in **[Revision history](#revision-history)**. The details below record how this manual was verified.
+### Document information
 
 | | |
 |---|---|
-| Environments verified | Local run of the release code with demonstration data, 15 November 2026. Hosted DEV, UAT and PROD: **not independently verified** (Microsoft sign-in was not available; the authenticated UAT checklist is outstanding, see Known limitations, section 2). UAT public pages were checked without signing in. |
-| Verified environment | Local run of the release code with demo users. The missed check-out case was produced by moving one open session's start time back 14 hours in the local database; all other records were created through the application. Hosted environments not accessed. |
-| Verification notes | Employee and Management workflows verified in running UI; automatic default access and the 24-hour reminder digest verified through implementation and documentation only. |
+| Application | DijiAtWork (DijiAtWork 0.5.0) |
+| Platform | DijiOne by Dijital Team |
+| Document title | DijiAtWork V1 User Manual |
+| Version and date | 2.0, 20 November 2026 |
+| Document owner | Dijital Team |
+| Intended audience | Employees, managers and authorised administrators |
+| Production address | https://dijione.dijitalteam.com/atwork |
+| Change history | See [Revision history](#revision-history) |
+| Verification | Every workflow and screen in this manual was exercised in the released V1 code (`d877a31`), run locally with fictional demonstration data, on 20 November 2026. Microsoft sign-in itself, and the delivery timing of notifications in Production, were checked against the code and the Production deployment, not with a real user. See the verification report in the DijiOne documentation library. |

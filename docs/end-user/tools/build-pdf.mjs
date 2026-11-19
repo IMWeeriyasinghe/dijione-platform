@@ -30,7 +30,7 @@ const MANUALS = [
   ["01-dijitalentflow", "DijiTalentFlow"],
   ["02-diji-birthday", "DIJI Birthday"],
   ["03-diji-on-site", "Diji On-site"],
-  ["04-diji-at-work", "DijiAtWork"],
+  ["04-diji-at-work", "DijiAtWork V1"],
 ];
 // Sections that always start on a new page (the others follow on).
 const NEW_PAGE_SECTIONS = ["f-role-specific-operating-guides"];
@@ -277,7 +277,9 @@ const out = path.join(root, "pdf");
 fs.mkdirSync(out, { recursive: true });
 const browser = await puppeteer.launch({ headless: true, args: ["--no-sandbox", "--allow-file-access-from-files"] });
 let failures = 0;
-for (const [dir, title] of MANUALS) {
+// Optional: build only the named manual folders, e.g. `node build-pdf.mjs 04-diji-at-work`.
+const only = process.argv.slice(2);
+for (const [dir, title] of MANUALS.filter(([d]) => !only.length || only.includes(d))) {
   const { html, version, classification } = render(dir, title);
   const tmp = path.join(root, dir, ".print.html");
   fs.writeFileSync(tmp, html);

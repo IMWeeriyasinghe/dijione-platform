@@ -36,14 +36,11 @@ Maintainers' list of every workflow diagram in the user manuals (version 1.5; di
 | Diji On-site | 4 | Identity mapping | Mapping a new ZKBioTime ID to a team member | Task workflow | `flowchart` | [E7. (Admin) Verify identity mappings](../03-diji-on-site/user-manual.md#e7-admin-verify-identity-mappings) |
 | Diji On-site | 5 | Mapping decisions | Which mapping action fits each situation | Exception / decision | `flowchart` | [E7. (Admin) Verify identity mappings](../03-diji-on-site/user-manual.md#e7-admin-verify-identity-mappings) |
 | Diji On-site | 6 | Site enablement | How a new office becomes visible in Diji On-site | Status lifecycle | `flowchart` | [E8. (Admin) Enable a site](../03-diji-on-site/user-manual.md#e8-admin-enable-a-site) |
-| DijiAtWork | 1 | Daily attendance (overview) | Check in, breaks and check out in a normal working day | Overview | `flowchart` | [Key rules](../04-diji-at-work/user-manual.md#key-rules) |
-| DijiAtWork | 2 | Session lifecycle | How a work session's status changes | Status lifecycle | `flowchart` | [Session and request statuses](../04-diji-at-work/user-manual.md#session-and-request-statuses) |
-| DijiAtWork | 3 | Request lifecycle and the official record | What each request outcome does to your attendance record | Status lifecycle | `flowchart` | [Session and request statuses](../04-diji-at-work/user-manual.md#session-and-request-statuses) |
-| DijiAtWork | 4 | Correction request | Asking for a recorded session to be corrected | Task workflow | `flowchart` | [E5. Ask for a correction to a session](../04-diji-at-work/user-manual.md#e5-ask-for-a-correction-to-a-session) |
-| DijiAtWork | 5 | Missing session request | Asking for time that was never recorded | Task workflow | `flowchart` | [E6. Ask for a missing session](../04-diji-at-work/user-manual.md#e6-ask-for-a-missing-session) |
-| DijiAtWork | 6 | Missed check-out | What happens when a session is left open, and how to fix it | Exception / decision | `flowchart` | [E8. If you forgot to check out (missed check-out)](../04-diji-at-work/user-manual.md#e8-if-you-forgot-to-check-out-missed-check-out) |
-| DijiAtWork | 7 | Manager decision | How a manager decides a correction or missing-session request | Exception / decision | `flowchart` | [E10. (Manager) Decide correction requests](../04-diji-at-work/user-manual.md#e10-manager-decide-correction-requests) |
-| DijiAtWork | 8 | Who does what in a correction | Employee, manager and system responsibilities for a correction | Role handoff | `flowchart` | [F. Role-specific operating guides](../04-diji-at-work/user-manual.md#f-role-specific-operating-guides) |
+| DijiAtWork | 1 | Daily attendance (overview) | Check in, breaks and check out in a normal working day | Overview | `flowchart` | [A. Introduction](../04-diji-at-work/user-manual.md#a-introduction) |
+| DijiAtWork | 2 | Request lifecycle and the official record | What each request outcome does to your attendance record | Status lifecycle | `flowchart` | [E. Employee: Attendance corrections](../04-diji-at-work/user-manual.md#e-employee-attendance-corrections) |
+| DijiAtWork | 3 | Manager decision | How a manager decides a correction or missing-session request | Exception / decision | `flowchart` | [I. Management: Corrections](../04-diji-at-work/user-manual.md#i-management-corrections) |
+
+The DijiAtWork V1 manual (version 2.0) keeps three of the eight version 1.x diagrams; the other five repeated workflows that the V1 manual now shows with screenshots and numbered steps.
 
 **Total: 40 diagrams**, all Mermaid `flowchart` (status lifecycles are drawn as flowcharts because Mermaid's state-diagram layout overlapped arrow labels). By kind: Exception / decision 10, Overview 5, Role handoff 2, Status lifecycle 10, Task workflow 13.
 
