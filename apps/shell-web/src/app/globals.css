@@ -5,7 +5,15 @@
    still generated here. */
 @source "../../../../packages/design-system/src/**/*.{ts,tsx}";
 
+/* ═══════════════════════════════════════════════════════════════
+   DESIGN TOKENS — Light mode (default)
+   Brand colours never change between themes; semantic surface/text/
+   border tokens flip. The @theme inline block maps CSS vars →
+   Tailwind utility classes; it references vars, so only the vars
+   below need to change for dark mode — the utility classes are stable.
+   ═══════════════════════════════════════════════════════════════ */
 :root {
+  /* Brand palette — theme-invariant */
   --dt-red-deep: #8f2417;
   --dt-red: #aa2f1d;
   --dt-burnt-orange: #c9431d;
@@ -14,24 +22,91 @@
   --dt-amber: #f59e0b;
   --dt-yellow-soft: #fbc34a;
 
+  /* Semantic surface tokens — light */
   --dt-background: #f8f5f2;
   --dt-surface: #ffffff;
   --dt-surface-warm: #fff8ef;
   --dt-cream: #ffefd5;
+  --dt-surface-elevated: #ffffff;
 
+  /* Semantic text tokens — light */
   --dt-text-primary: #24140f;
   --dt-text-secondary: #76584c;
   --dt-border: #eadbd3;
+  --dt-border-strong: #c8b0a4;
 
+  /* Status — light */
   --dt-success: #138a4b;
   --dt-warning: #c78300;
   --dt-danger: #c62d26;
   --dt-info: #5b6472;
 
+  /* Module identity palette — theme-invariant base */
+  --dt-module-talent-flow: #2563eb;
+  --dt-module-birthday: #db2777;
+  --dt-module-onsite: #d97706;
+  --dt-module-atwork: #059669;
+  --dt-module-alerts: #9b1c1c;
+  --dt-module-spark: #7c3aed;
+
   --background: var(--dt-background);
   --foreground: var(--dt-text-primary);
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   DARK MODE — triggered by [data-theme="dark"] on <html>
+   The ThemeProvider sets this attribute; the anti-flash inline
+   script sets it synchronously before paint. System preference is
+   handled by the @media block below.
+   ═══════════════════════════════════════════════════════════════ */
+:root[data-theme="dark"] {
+  /* Semantic surface tokens — dark warm */
+  --dt-background: #0d0b09;
+  --dt-surface: #171210;
+  --dt-surface-warm: #1f1814;
+  --dt-cream: #2b2018;
+  --dt-surface-elevated: #221a16;
+
+  /* Semantic text tokens — dark */
+  --dt-text-primary: #f0ece7;
+  --dt-text-secondary: #9a8880;
+  --dt-border: #2e2420;
+  --dt-border-strong: #4a3830;
+
+  /* Status — dark (brighter for legibility on dark bg) */
+  --dt-success: #22c55e;
+  --dt-warning: #f59e0b;
+  --dt-danger: #ef4444;
+  --dt-info: #94a3b8;
+
+  color-scheme: dark;
+}
+
+/* System preference — applies when no explicit preference is saved */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --dt-background: #0d0b09;
+    --dt-surface: #171210;
+    --dt-surface-warm: #1f1814;
+    --dt-cream: #2b2018;
+    --dt-surface-elevated: #221a16;
+    --dt-text-primary: #f0ece7;
+    --dt-text-secondary: #9a8880;
+    --dt-border: #2e2420;
+    --dt-border-strong: #4a3830;
+    --dt-success: #22c55e;
+    --dt-warning: #f59e0b;
+    --dt-danger: #ef4444;
+    --dt-info: #94a3b8;
+    color-scheme: dark;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TAILWIND v4 THEME REGISTRATION
+   Maps CSS variables → utility class names. Static — no changes
+   needed here as the vars above handle all theming.
+   ═══════════════════════════════════════════════════════════════ */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -48,15 +123,24 @@
   --color-dt-surface: var(--dt-surface);
   --color-dt-surface-warm: var(--dt-surface-warm);
   --color-dt-cream: var(--dt-cream);
+  --color-dt-surface-elevated: var(--dt-surface-elevated);
 
   --color-dt-text-primary: var(--dt-text-primary);
   --color-dt-text-secondary: var(--dt-text-secondary);
   --color-dt-border: var(--dt-border);
+  --color-dt-border-strong: var(--dt-border-strong);
 
   --color-dt-success: var(--dt-success);
   --color-dt-warning: var(--dt-warning);
   --color-dt-danger: var(--dt-danger);
   --color-dt-info: var(--dt-info);
+
+  --color-dt-module-talent-flow: var(--dt-module-talent-flow);
+  --color-dt-module-birthday: var(--dt-module-birthday);
+  --color-dt-module-onsite: var(--dt-module-onsite);
+  --color-dt-module-atwork: var(--dt-module-atwork);
+  --color-dt-module-alerts: var(--dt-module-alerts);
+  --color-dt-module-spark: var(--dt-module-spark);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
@@ -65,6 +149,13 @@
 body {
   background: var(--dt-background);
   color: var(--dt-text-primary);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body {
+    transition: none;
+  }
 }
 
 * {
@@ -80,7 +171,13 @@ body {
   width: 8px;
   height: 8px;
 }
+.dt-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
 .dt-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--dt-border);
+  background: var(--dt-border-strong);
   border-radius: 999px;
+}
+.dt-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--dt-text-secondary);
 }

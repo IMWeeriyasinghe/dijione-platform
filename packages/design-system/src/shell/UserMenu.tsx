@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAuth, useAuthorizedImage } from "@dijione/auth-client";
 import { Avatar } from "../ui/Avatar";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function UserMenu() {
   const { user, logout } = useAuth();
@@ -33,10 +34,16 @@ export function UserMenu() {
         <Avatar name={user.full_name} color={user.avatar_color} size={32} src={photo} />
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-56 rounded-2xl border border-dt-border bg-dt-surface p-2 shadow-xl">
+        <div className="absolute right-0 z-40 mt-2 w-64 rounded-2xl border border-dt-border bg-dt-surface p-2 shadow-xl">
           <div className="px-3 py-2">
             <p className="truncate text-sm font-semibold text-dt-text-primary">{user.full_name}</p>
             <p className="truncate text-xs text-dt-text-secondary">{user.title ?? user.email}</p>
+          </div>
+          <div className="my-1 h-px bg-dt-border" />
+          {/* Appearance preference */}
+          <div className="px-3 py-2">
+            <p className="mb-1.5 text-xs font-medium text-dt-text-secondary">Appearance</p>
+            <ThemeToggle />
           </div>
           <div className="my-1 h-px bg-dt-border" />
           <button
