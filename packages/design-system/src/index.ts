@@ -21,6 +21,8 @@ export * from "./shell/EntraSignIn";
 export * from "./shell/NotificationsPanel";
 export * from "./shell/RoleIndicator";
 export * from "./shell/Sidebar";
+export * from "./shell/ThemeProvider";
+export * from "./shell/ThemeToggle";
 export * from "./shell/TopNav";
 export * from "./shell/UserMenu";
 export * from "./shell/VersionFooter";
