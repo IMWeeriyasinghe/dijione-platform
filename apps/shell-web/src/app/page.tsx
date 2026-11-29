@@ -10,8 +10,8 @@ import {
   VersionFooter,
   formatDateTime,
 } from "@dijione/design-system";
-import { listNotifications, useAuth, usePlatformAdmin, useTalentScope } from "@dijione/auth-client";
-import { useQuery } from "@tanstack/react-query";
+import { listNotifications, request, useAuth, usePlatformAdmin, useTalentScope } from "@dijione/auth-client";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowRight,
@@ -32,8 +32,18 @@ import { useState } from "react";
 import type { ModuleOut } from "@dijione/contracts";
 import { MODULE_TALENT_FLOW } from "@dijione/contracts";
 import { AppSearch } from "@/components/home/AppSearch";
-import { useRuntimeStatus } from "@/components/home/ModuleCard";
-import { HEALTH_DISPLAY, deriveModuleHealth } from "@/lib/module-status";
+import { type ModuleSummary, useRuntimeStatus } from "@/components/home/ModuleCard";
+import {
+  HEALTH_DISPLAY,
+  HEALTH_TIMEOUT_MS,
+  STATUS_POLL_MS,
+  STATUS_STALE_MS,
+  deriveModuleHealth,
+  shouldRetryStatus,
+  statusRetryDelay,
+  summaryPathFor,
+  type ModuleHealth,
+} from "@/lib/module-status";
 import { listModules } from "@/lib/api";
 
 // ─── Module identity palette ─────────────────────────────────────────────────
@@ -255,7 +265,7 @@ function AlertsFeatureTile({ module }: { module: ModuleOut }) {
 // ─── DijiSpark muted tile ─────────────────────────────────────────────────────
 function SparkTile({ module }: { module: ModuleOut }) {
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-dt-border bg-dt-surface p-4 opacity-60">
+    <div className="flex items-center gap-4 rounded-2xl border border-dt-border bg-dt-surface p-4">
       <div
         className="flex size-9 shrink-0 items-center justify-center rounded-xl text-white"
         style={{ background: MODULE_PALETTE.spark.iconGrad }}
@@ -274,15 +284,51 @@ function SparkTile({ module }: { module: ModuleOut }) {
 }
 
 // ─── Platform health compact tile ─────────────────────────────────────────────
+function deriveAggregateHealth(states: ModuleHealth[]): {
+  label: string;
+  textClass: string;
+  dotClass: string;
+} {
+  if (states.length === 0) return { label: "No services", textClass: "text-dt-text-secondary", dotClass: "bg-dt-text-secondary/40" };
+  if (states.some((s) => s === "UNAVAILABLE")) return { label: "Degraded", textClass: "text-dt-danger", dotClass: "bg-dt-danger" };
+  if (states.some((s) => s === "UNKNOWN")) return { label: "Status unclear", textClass: "text-dt-text-secondary", dotClass: "bg-dt-text-secondary/60" };
+  if (states.some((s) => s === "CHECKING" || s === "STARTING" || s === "IDLE")) return { label: "Checking…", textClass: "text-dt-text-secondary", dotClass: "bg-dt-text-secondary/40" };
+  if (states.every((s) => s === "HEALTHY")) return { label: "All systems", textClass: "text-dt-success", dotClass: "bg-dt-success" };
+  return { label: "Partial", textClass: "text-dt-warning", dotClass: "bg-dt-warning" };
+}
+
 function PlatformHealthTile({ modules }: { modules: ModuleOut[] }) {
   const operational = modules.filter((m) => m.status !== "COMING_SOON");
+
+  // Same query keys as HealthRow — React Query dedupes, no extra network requests.
+  const healthQueries = useQueries({
+    queries: operational.map((m) => ({
+      queryKey: ["module-summary", m.key],
+      queryFn: () =>
+        request<ModuleSummary>(summaryPathFor(m.key), {
+          signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+        }),
+      enabled: true,
+      retry: shouldRetryStatus,
+      retryDelay: statusRetryDelay,
+      staleTime: STATUS_STALE_MS,
+      refetchInterval: STATUS_POLL_MS,
+      refetchOnWindowFocus: false,
+    })),
+  });
+
+  const healthStates: ModuleHealth[] = healthQueries.map((q) =>
+    deriveModuleHealth({ isPending: q.isPending, isSuccess: q.isSuccess, error: q.error })
+  );
+  const aggregate = deriveAggregateHealth(healthStates);
+
   return (
     <div className="flex h-full flex-col rounded-2xl border border-dt-border bg-dt-surface p-5">
       <div className="mb-4 flex items-center justify-between">
         <p className="text-xs font-semibold uppercase tracking-widest text-dt-text-secondary">Platform Health</p>
-        <span className="flex items-center gap-1 text-xs font-medium text-dt-success">
-          <span className="size-1.5 rounded-full bg-dt-success" />
-          All systems
+        <span className={`flex items-center gap-1 text-xs font-medium ${aggregate.textClass}`}>
+          <span className={`size-1.5 rounded-full ${aggregate.dotClass}`} aria-hidden />
+          {aggregate.label}
         </span>
       </div>
       <ul className="flex flex-col gap-0 flex-1">
@@ -574,8 +620,8 @@ function HomeContent() {
                   )}
                   {isPlatformAdmin && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-dt-cream border border-dt-border px-3 py-1 text-xs font-medium text-dt-burnt-orange">
-                      <ShieldCheck className="size-3" />
-                      Platform Admin
+                      <ShieldCheck className="size-3" aria-hidden />
+                      {user?.platform_role_name ?? "Platform Admin"}
                     </span>
                   )}
                 </div>

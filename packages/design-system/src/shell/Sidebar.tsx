@@ -73,7 +73,7 @@ export function Sidebar({
 
   const brand = (
     <>
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/15 p-1.5">
+      <div className="dt-brand-logo-wrap flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/15 p-1.5">
         {/* unoptimized: next/image's optimizer mishandles basePath for
             local images when this app is reached through another zone's
             rewrite proxy (shell-web -> admin-web/talent-web) — a tiny
@@ -98,7 +98,7 @@ export function Sidebar({
     <aside
       data-collapsed={collapsed || undefined}
       className={cn(
-        "flex h-full shrink-0 flex-col bg-linear-to-b from-dt-red-deep via-dt-red to-dt-burnt-orange text-white",
+        "dt-sidebar flex h-full shrink-0 flex-col bg-linear-to-b from-dt-red-deep via-dt-red to-dt-burnt-orange text-white",
         onToggleCollapsed && "transition-[width] duration-200 ease-out motion-reduce:transition-none",
         collapsed ? "w-16" : "w-64"
       )}
