@@ -36,7 +36,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       {/* Anti-flash script must be first inside <head> to run before stylesheets paint. */}
       <head>
-        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script dangerouslySetInnerHTML={{ __html: ANTI_FLASH_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-dt-background text-dt-text-primary">

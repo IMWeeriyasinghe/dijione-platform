@@ -246,7 +246,6 @@ function AlertsFeatureTile({ module }: { module: ModuleOut }) {
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-xs text-dt-text-secondary/60 italic">Expected Q1 2027</p>
         </div>
       </div>
     </div>
