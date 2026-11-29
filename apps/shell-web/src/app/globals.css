@@ -60,24 +60,32 @@
    handled by the @media block below.
    ═══════════════════════════════════════════════════════════════ */
 :root[data-theme="dark"] {
-  /* Semantic surface tokens — dark warm */
-  --dt-background: #0d0b09;
-  --dt-surface: #171210;
-  --dt-surface-warm: #1f1814;
-  --dt-cream: #2b2018;
-  --dt-surface-elevated: #221a16;
+  /* Semantic surface tokens — premium neutral charcoal */
+  --dt-background: #101216;
+  --dt-surface: #1b1e24;
+  --dt-surface-warm: #242830;
+  --dt-cream: #242830;
+  --dt-surface-elevated: #242830;
 
   /* Semantic text tokens — dark */
-  --dt-text-primary: #f0ece7;
-  --dt-text-secondary: #9a8880;
-  --dt-border: #2e2420;
-  --dt-border-strong: #4a3830;
+  --dt-text-primary: #f4f5f7;
+  --dt-text-secondary: #b8bec9;
+  --dt-border: #353b45;
+  --dt-border-strong: #4d5566;
 
-  /* Status — dark (brighter for legibility on dark bg) */
-  --dt-success: #22c55e;
-  --dt-warning: #f59e0b;
-  --dt-danger: #ef4444;
+  /* Status — accessible on dark charcoal */
+  --dt-success: #4ade80;
+  --dt-warning: #fbbf24;
+  --dt-danger: #fb7185;
   --dt-info: #94a3b8;
+
+  /* Module identity — brighter on dark surfaces */
+  --dt-module-talent-flow: #3b82f6;
+  --dt-module-birthday: #ec4899;
+  --dt-module-onsite: #f59e0b;
+  --dt-module-atwork: #10b981;
+  --dt-module-alerts: #e07530;
+  --dt-module-spark: #8b5cf6;
 
   color-scheme: dark;
 }
@@ -85,19 +93,25 @@
 /* System preference — applies when no explicit preference is saved */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
-    --dt-background: #0d0b09;
-    --dt-surface: #171210;
-    --dt-surface-warm: #1f1814;
-    --dt-cream: #2b2018;
-    --dt-surface-elevated: #221a16;
-    --dt-text-primary: #f0ece7;
-    --dt-text-secondary: #9a8880;
-    --dt-border: #2e2420;
-    --dt-border-strong: #4a3830;
-    --dt-success: #22c55e;
-    --dt-warning: #f59e0b;
-    --dt-danger: #ef4444;
+    --dt-background: #101216;
+    --dt-surface: #1b1e24;
+    --dt-surface-warm: #242830;
+    --dt-cream: #242830;
+    --dt-surface-elevated: #242830;
+    --dt-text-primary: #f4f5f7;
+    --dt-text-secondary: #b8bec9;
+    --dt-border: #353b45;
+    --dt-border-strong: #4d5566;
+    --dt-success: #4ade80;
+    --dt-warning: #fbbf24;
+    --dt-danger: #fb7185;
     --dt-info: #94a3b8;
+    --dt-module-talent-flow: #3b82f6;
+    --dt-module-birthday: #ec4899;
+    --dt-module-onsite: #f59e0b;
+    --dt-module-atwork: #10b981;
+    --dt-module-alerts: #e07530;
+    --dt-module-spark: #8b5cf6;
     color-scheme: dark;
   }
 }
@@ -180,4 +194,59 @@ body {
 }
 .dt-scrollbar::-webkit-scrollbar-thumb:hover {
   background: var(--dt-text-secondary);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SIDEBAR — dark mode: replace brand-red gradient with charcoal
+   Higher specificity beats Tailwind's utility class rules.
+   ═══════════════════════════════════════════════════════════════ */
+:root[data-theme="dark"] aside.dt-sidebar {
+  background: linear-gradient(to bottom, #15171c, #1b1e24);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) aside.dt-sidebar {
+    background: linear-gradient(to bottom, #15171c, #1b1e24);
+  }
+}
+
+/* Active nav item: orange accent instead of cream-on-red */
+:root[data-theme="dark"] aside.dt-sidebar a[aria-current="page"],
+:root[data-theme="dark"] aside.dt-sidebar button[aria-current="page"] {
+  background: rgba(255, 120, 73, 0.18);
+  color: #ff9a6c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) aside.dt-sidebar a[aria-current="page"],
+  :root:not([data-theme="light"]):not([data-theme="dark"]) aside.dt-sidebar button[aria-current="page"] {
+    background: rgba(255, 120, 73, 0.18);
+    color: #ff9a6c;
+  }
+}
+
+/* Brand logo wrapper in dark sidebar and login screen */
+:root[data-theme="dark"] .dt-brand-logo-wrap {
+  background: rgba(255, 255, 255, 0.90);
+  border-radius: 0.625rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .dt-brand-logo-wrap {
+    background: rgba(255, 255, 255, 0.90);
+    border-radius: 0.625rem;
+  }
+}
+
+/* Login card logo — white pill so dark logo stays visible */
+:root[data-theme="dark"] .dt-login-logo {
+  background: rgba(255, 255, 255, 0.95);
+  padding: 0.5rem 1.25rem;
+  border-radius: 0.75rem;
+  display: inline-block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .dt-login-logo {
+    background: rgba(255, 255, 255, 0.95);
+    padding: 0.5rem 1.25rem;
+    border-radius: 0.75rem;
+    display: inline-block;
+  }
 }
