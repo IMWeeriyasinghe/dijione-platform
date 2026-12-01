@@ -87,7 +87,7 @@ can_access_manage = require_access_manage_permission()
 # BP-aware dependency factories
 bp_read = management_scope(PERM_ATTENDANCE_READ)
 bp_report = management_scope(PERM_REPORTS_READ)
-bp_export = management_scope(PERM_REPORTS_EXPORT)
+bp_export = management_scope(PERM_REPORTS_EXPORT, PERM_REPORTS_READ)
 bp_review = management_scope(PERM_CORRECTIONS_REVIEW)
 bp_approve = management_scope(PERM_CORRECTIONS_APPROVE)
 
@@ -635,12 +635,6 @@ def report_export(
     service: AttendanceService = Depends(_service),
 ) -> Response:
     claims = ms.claims
-    # Full managers need reports.read as well as reports.export
-    if ms.scope is None:
-        module_claim = claims.module(MODULE_ATWORK)
-        if module_claim is None or not module_claim.has(PERM_REPORTS_READ):
-            from fastapi import HTTPException, status
-            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing required permission: {PERM_REPORTS_READ}")
     flt = _filter(service, date_from, date_to, user_id, work_mode, ms.scope, client)
     now = service.now()
     head, rows = Reporting(service.db, service.policy, now).table(report, flt, name_filter=q or None)
