@@ -113,7 +113,9 @@ param platformMailSharedMailbox = 'appassistant@dijitalteam.com'
 param atworkMailTransport = 'graph'
 param atworkMailPolicy = 'internal_allowlist'
 param atworkMailSharedMailbox = 'appassistant@dijitalteam.com'
-param atworkMailAllowlist = '@dijitalteam.com'
+// Named testers only, never a whole domain: the reminder job runs every 15 minutes against
+// real staff attendance records. Empty = every recipient is blocked (in-app still works).
+param atworkMailAllowlist = ''
 param atworkAppUrl = 'https://shell-web.livelypebble-890e141a.southeastasia.azurecontainerapps.io'
 
 // External DijiTalentFlow client portal origin used by talent-api for portal

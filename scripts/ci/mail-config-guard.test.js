@@ -162,3 +162,73 @@ param platformMailSharedMailbox = 'sender@example.com'
   assert.equal(applied.code, 0);
   assert.match(applied.out, /platform-api: mail configuration unchanged \(transport='graph'\)/);
 });
+
+// Services with an env allowlist are read from the guard's own table, so these tests hold for
+// whichever modules are installed and name none of them.
+const ROWS = [...fs.readFileSync(GUARD, 'utf8').matchAll(/^ {2}"([a-z-]+\|[^"]*)"$/gm)]
+  .map((m) => m[1].split('|'))
+  .map(([svc, transport, policy, mailbox, allowlist]) => ({ svc, transport, policy, mailbox, allowlist }));
+
+test('every allowlist parameter in main.bicep is compared by the guard', () => {
+  const bicep = fs.readFileSync(path.resolve(__dirname, '..', '..', 'deploy', 'bicep', 'main.bicep'), 'utf8');
+  const declared = [...bicep.matchAll(/^param (\w+MailAllowlist) string/gm)].map((m) => m[1]).sort();
+  assert.ok(ROWS.length > 0, 'guard service table not found');
+  assert.deepEqual(ROWS.map((r) => r.allowlist).filter(Boolean).sort(), declared);
+});
+
+for (const row of ROWS.filter((r) => r.allowlist)) {
+  const prefix = `FAKE_${row.svc.toUpperCase().replaceAll('-', '_')}`;
+  const live = {
+    ...BIRTHDAY_LIVE,
+    [`${prefix}_MAIL_TRANSPORT`]: 'graph',
+    [`${prefix}_MAIL_POLICY`]: 'internal_allowlist',
+    [`${prefix}_MAIL_SHARED_MAILBOX`]: 'sender@example.com',
+  };
+  const withAllowlist = (value) => ({ ...live, [`${prefix}_MAIL_ALLOWLIST`]: value });
+  const params = (allowlist) => `${PARAMS_MATCH}
+param ${row.transport} = 'graph'
+param ${row.policy} = 'internal_allowlist'
+param ${row.mailbox} = 'sender@example.com'
+param ${row.allowlist} = '${allowlist}'
+`;
+  const drift = (from, to) => `${row.svc} MAIL_ALLOWLIST: live='${from}' would become '${to}'`;
+
+  test(`${row.svc}: an allowlist that matches live passes, empty or not`, () => {
+    for (const [env, value] of [[live, ''], [withAllowlist('tester@example.com'), 'tester@example.com']]) {
+      const r = run({ env, params: params(value) });
+      assert.equal(r.code, 0, r.err);
+      assert.ok(r.out.includes(`${row.svc}: mail configuration unchanged`), r.out);
+    }
+  });
+
+  test(`${row.svc}: a live allowlist the params would empty is drift`, () => {
+    const r = run({ env: withAllowlist('@example.com'), params: params('') });
+    assert.equal(r.code, 1);
+    assert.ok(r.err.includes(drift('@example.com', '<unset>')), r.err);
+  });
+
+  test(`${row.svc}: widening a restricted allowlist to a domain is stopped`, () => {
+    const fromEmpty = run({ env: live, params: params('@example.com') });
+    assert.equal(fromEmpty.code, 1);
+    assert.ok(fromEmpty.err.includes(drift('<unset>', '@example.com')), fromEmpty.err);
+
+    const fromTester = run({ env: withAllowlist('tester@example.com'), params: params('@example.com') });
+    assert.equal(fromTester.code, 1);
+    assert.ok(fromTester.err.includes(drift('tester@example.com', '@example.com')), fromTester.err);
+  });
+
+  test(`${row.svc}: with no transport parameter, a leftover live allowlist is drift`, () => {
+    const env = { ...BIRTHDAY_LIVE, [`${prefix}_MAIL_ALLOWLIST`]: '@example.com' };
+    const r = run({ env, params: `${PARAMS_MATCH}\nparam ${row.allowlist} = '@example.com'\n` });
+    assert.equal(r.code, 1);
+    assert.ok(r.err.includes(drift('@example.com', '<unset>')), r.err);
+  });
+
+  test(`${row.svc}: an unreadable value fails closed`, () => {
+    const others = Object.fromEntries(ROWS.filter((r) => r.svc !== row.svc)
+      .map((r) => [`FAKE_${r.svc.toUpperCase().replaceAll('-', '_')}_MISSING`, '1']));
+    const r = run({ env: { ...live, ...others, FAKE_FAIL: 'env' }, params: params('') });
+    assert.equal(r.code, 1);
+    assert.ok(r.err.includes(`cannot read ${row.svc} MAIL_TRANSPORT from Azure`), r.err);
+  });
+}

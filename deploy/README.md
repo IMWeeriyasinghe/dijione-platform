@@ -251,15 +251,18 @@ checklist: `docs/platform/email-architecture.md`.
 set in `main.dev.bicepparam` and `main.prod.bicepparam`; deliberately unset in
 UAT = null transport). platform-api's access-notification mail has the same
 shape (`platformMail*`, unset everywhere until approved —
-`docs/platform/email-notifications.md`). `MAIL_ALLOWLIST` no longer exists
-(replaced by DB-backed test recipients).
+`docs/platform/email-notifications.md`). Those two services have no
+`MAIL_ALLOWLIST` (replaced by DB-backed test recipients). atwork-api still uses
+it (`atworkMailAllowlist`): in DEV, list named testers only, never a whole
+domain. Empty blocks every recipient.
 
 **Drift guard.** Container Apps `env` arrays are replaced, not merged, by a
 deployment, so a param file that disagrees with live would silently switch
 email on or off. `deploy/mail-config-guard.sh` runs in `deploy.sh` and
 `promote.sh` before the workload deployment: it reads (only) the live
-`MAIL_*` env of birthday-api and platform-api, compares it with what the param
-file will produce, and stops on any difference. Fix the param file in a
+`MAIL_*` env of birthday-api, platform-api and atwork-api (including
+atwork-api's `MAIL_ALLOWLIST`), compares it with what the param file will
+produce, and stops on any difference. Fix the param file in a
 reviewed change, or set `ALLOW_MAIL_CONFIG_CHANGE=1` only when changing live
 email is the approved intent of that deployment. Never set mail env vars
 ad hoc with `az containerapp update --set-env-vars` again.
