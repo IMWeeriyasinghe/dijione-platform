@@ -360,7 +360,8 @@ def test_errors_print_only_a_fixed_code(error, code):
 
 
 def settings(**over) -> SimpleNamespace:
-    return SimpleNamespace(**{"integrations_mode": "live", "bamboohr_api_key": KEY, "bamboohr_subdomain": SUB, **over})
+    base = {"integrations_mode": "live", "app_env": "development", "bamboohr_api_key": KEY, "bamboohr_subdomain": SUB}
+    return SimpleNamespace(**{**base, **over})
 
 
 @pytest.fixture()
@@ -380,7 +381,7 @@ def test_the_command_prints_the_report_and_logs_nothing_private(monkeypatch, cap
     monkeypatch.setattr(tool, "get_settings", settings)
     monkeypatch.setattr(tool, "Reader", lambda host, sub, key: real(host, sub, key, transport=transport()))
     with caplog.at_level(level):
-        assert tool.main() == 0
+        assert tool.main([]) == 0
         logging.getLogger("httpcore.connection").debug("connect_tcp host=%s", SUB)
     out = capsys.readouterr()
     assert json.loads(out.out)["records_host"] == "company"
@@ -390,7 +391,7 @@ def test_the_command_prints_the_report_and_logs_nothing_private(monkeypatch, cap
 @pytest.mark.parametrize("subdomain", [f"{SUB}:bad", f"{SUB}/x?y=", "{" + SUB, f"{SUB}.example.com"])
 def test_malformed_configuration_prints_only_a_fixed_code(monkeypatch, capsys, http_loggers, subdomain):
     monkeypatch.setattr(tool, "get_settings", lambda: settings(bamboohr_subdomain=subdomain))
-    assert tool.main() == 1
+    assert tool.main([]) == 1
     out = capsys.readouterr()
     assert json.loads(out.out) == {"status": "INVALID_SUBDOMAIN"}
     assert out.err == ""
@@ -401,7 +402,7 @@ def test_a_settings_error_prints_only_a_fixed_code(monkeypatch, capsys, http_log
         raise ValueError(f"{SUB} {KEY}")
 
     monkeypatch.setattr(tool, "get_settings", fail)
-    assert tool.main() == 1
+    assert tool.main([]) == 1
     out = capsys.readouterr()
     assert (json.loads(out.out), out.err) == ({"status": "UNEXPECTED_ERROR"}, "")
 
@@ -413,5 +414,173 @@ def test_without_live_configuration_no_reader_is_created(monkeypatch, capsys, ht
 
     monkeypatch.setattr(tool, "get_settings", lambda: settings(**over))
     monkeypatch.setattr(tool, "Reader", refuse)
-    assert tool.main() == 1
+    assert tool.main([]) == 1
     assert json.loads(capsys.readouterr().out) == {"status": "NOT_CONFIGURED"}
+
+
+# --- Setting names (owner-approved) ---------------------------------------------
+
+SETTINGS = {
+    "meta/fields": [
+        {"id": 4001, "name": "Shift", "alias": "customShift", "type": "list"},
+        {"id": 4002, "name": "Holiday\nCalendar", "alias": None, "type": "text"},
+        {"id": 2, "name": PERSON, "alias": PERSON, "type": "text"},  # not a matching category
+    ],
+    "meta/tables": [
+        {
+            "alias": "customWorkSchedule",
+            "fields": [
+                {"id": 4100, "name": "Effective Date", "type": "date"},
+                {"id": 4101, "name": "Shift Pattern", "type": "list"},
+                {"id": 4102, "name": PERSON, "type": "text"},
+            ],
+        },
+        {"alias": "compensation", "fields": [{"id": 5, "name": PERSON, "type": "text"}]},
+    ],
+    "meta/lists": [
+        {
+            "fieldId": 4001,
+            "name": "Shift",
+            "options": [{"name": "US Evening", "archived": "no"}, {"name": "UK Day", "archived": "yes"}],
+        },
+        {"fieldId": 4101, "name": "Shift Pattern", "options": [{"name": "Weekdays", "archived": "no"}]},
+        {"fieldId": 9, "name": "Division", "options": [{"name": PERSON, "archived": "no"}]},
+    ],
+}
+
+
+def settings_reader(seen: list | None = None, answers: dict | None = None) -> tool.Reader:
+    return tool.Reader("company", SUB, KEY, transport=transport(seen=seen, answers=answers or SETTINGS))
+
+
+def test_setting_names_prints_only_matching_settings():
+    report = tool.setting_names(settings_reader())
+    assert report["fields"] == [
+        {"id": "4001", "name": "Shift", "alias": "customShift", "type": "list", "categories": ["SHIFT_OR_SCHEDULE"]},
+        {"id": "4002", "name": "Holiday Calendar", "alias": "OTHER", "type": "text", "categories": ["HOLIDAY_OR_CALENDAR"]},
+    ]
+    assert report["tables"] == [
+        {
+            "table": "customWorkSchedule",
+            "has_date_column": True,
+            "columns": [
+                {"id": "4101", "name": "Shift Pattern", "alias": "OTHER", "type": "list", "categories": ["SHIFT_OR_SCHEDULE"]}
+            ],
+        }
+    ]
+    assert report["lists"] == [
+        {
+            "field_id": "4001",
+            "name": "Shift",
+            "options": [{"name": "US Evening", "archived": False}, {"name": "UK Day", "archived": True}],
+        },
+        {"field_id": "4101", "name": "Shift Pattern", "options": [{"name": "Weekdays", "archived": False}]},
+    ]
+    assert PERSON not in json.dumps(report)
+
+
+def test_setting_names_reads_metadata_only():
+    seen = []
+    tool.setting_names(settings_reader(seen=seen))
+    assert {(m, p) for m, _, p, _ in seen} == {("GET", "meta/fields"), ("GET", "meta/tables"), ("GET", "meta/lists")}
+
+
+def test_the_normal_report_never_reads_list_options():
+    seen = []
+    run(seen=seen)
+    assert "meta/lists" not in {p for _, _, p, _ in seen}
+
+
+@pytest.mark.parametrize("hostile", [{"a": 1}, [1], True, None, "x" * 500, "a\x00b\nc"])
+def test_setting_values_are_cleaned(hostile):
+    answers = copy.deepcopy(SETTINGS)
+    answers["meta/fields"][0]["name"] = hostile
+    answers["meta/lists"][0]["options"][0]["name"] = hostile
+    report = tool.setting_names(settings_reader(answers=answers))
+    text = json.dumps(report)
+    name, option = report["fields"][0]["name"], report["lists"][0]["options"][0]["name"]
+    if not isinstance(hostile, str):
+        assert name == option == "OTHER"
+    assert '"a": 1' not in text and "[1]" not in text
+    assert "x" * (tool.NAME_LIMIT + 1) not in text and "\\u0000" not in text and "\\n" not in text
+
+
+def test_a_refused_settings_read_shows_only_its_status():
+    refuse = {"company": {"meta/lists"}}
+    reader = tool.Reader("company", SUB, KEY, transport=transport(answers=SETTINGS, refuse=refuse))
+    report = tool.setting_names(reader)
+    assert report["lists"] == {"status": "HTTP_403"}
+    assert isinstance(report["fields"], list)
+    assert PERSON not in json.dumps(report)
+
+
+def test_the_command_needs_the_exact_flag(monkeypatch, capsys, http_loggers):
+    monkeypatch.setattr(tool, "get_settings", settings)
+    assert tool.main(["--setting-name"]) == 2
+    assert json.loads(capsys.readouterr().out) == {"status": "UNKNOWN_ARGUMENT"}
+
+
+def test_the_command_with_the_flag_reads_no_records(monkeypatch, capsys, http_loggers):
+    seen = []
+    real = tool.Reader
+    monkeypatch.setattr(tool, "get_settings", settings)
+    fake = transport(seen=seen, answers={**ANSWERS, **SETTINGS})
+    monkeypatch.setattr(tool, "Reader", lambda h, s, k: real(h, s, k, transport=fake))
+    assert tool.main(["--setting-names"]) == 0
+    out = capsys.readouterr()
+    report = json.loads(out.out)
+    assert report["host"] == "company" and report["fields"][0]["name"] == "Shift"
+    assert not {p for _, _, p, _ in seen} & tool.RECORD_PATHS
+    for secret in (KEY, SUB, "bamboohr.com"):
+        assert secret not in out.out + out.err
+
+
+def test_settings_outside_the_approved_categories_are_not_printed():
+    answers = copy.deepcopy(SETTINGS)
+    answers["meta/fields"].append({"id": 4003, "name": "Time Zone", "alias": "tz", "type": "list"})
+    answers["meta/tables"].append({"alias": "customShiftTable", "fields": [{"id": 7, "name": PERSON, "type": "text"}]})
+    answers["meta/lists"].append({"fieldId": 4003, "name": "Time Zone", "options": [{"name": PERSON, "archived": "no"}]})
+    answers["meta/lists"].append({"fieldId": 8, "name": "Shift Teams", "options": [{"name": PERSON, "archived": "no"}]})
+    report = tool.setting_names(settings_reader(answers=answers))
+    text = json.dumps(report)
+    assert PERSON not in text and "Time Zone" not in text and "customShiftTable" not in text and "Shift Teams" not in text
+    assert [f["id"] for f in report["fields"]] == ["4001", "4002"]
+
+
+@pytest.mark.parametrize("hidden", ["\u202e", "\u200b", "\x85", "\ufeff", "\u2066"])
+def test_hidden_characters_are_removed(hidden):
+    answers = copy.deepcopy(SETTINGS)
+    answers["meta/fields"][0]["name"] = f"Shi{hidden}ft"
+    name = tool.setting_names(settings_reader(answers=answers))["fields"][0]["name"]
+    assert hidden not in name and name == "Shi ft"
+
+
+@pytest.mark.parametrize("env", ["uat", "prod", "production", ""])
+def test_setting_names_runs_only_in_dev(monkeypatch, capsys, http_loggers, env):
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("no reader may be created outside DEV")
+
+    monkeypatch.setattr(tool, "get_settings", lambda: settings(app_env=env))
+    monkeypatch.setattr(tool, "Reader", refuse)
+    assert tool.main(["--setting-names"]) == 1
+    assert json.loads(capsys.readouterr().out) == {"status": "SETTING_NAMES_DEV_ONLY"}
+
+
+def test_the_default_report_still_runs_outside_dev(monkeypatch, capsys, http_loggers):
+    real = tool.Reader
+    monkeypatch.setattr(tool, "get_settings", lambda: settings(app_env="uat"))
+    monkeypatch.setattr(tool, "Reader", lambda h, s, k: real(h, s, k, transport=transport()))
+    assert tool.main([]) == 0
+    assert "records_host" in json.loads(capsys.readouterr().out)
+
+
+def test_setting_names_falls_back_to_the_gateway_host(monkeypatch, capsys, http_loggers):
+    seen = []
+    real = tool.Reader
+    fake = transport(seen=seen, answers={**ANSWERS, **SETTINGS}, refuse={"company": {"meta/fields"}})
+    monkeypatch.setattr(tool, "get_settings", settings)
+    monkeypatch.setattr(tool, "Reader", lambda h, s, k: real(h, s, k, transport=fake))
+    assert tool.main(["--setting-names"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["host"] == "gateway" and report["fields"][0]["name"] == "Shift"
+    assert not {p for _, _, p, _ in seen} & tool.RECORD_PATHS
