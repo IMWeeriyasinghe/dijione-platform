@@ -14,6 +14,10 @@ holidays, the values present can still describe a small group, so treat the repo
 ``--setting-names`` is the one exception. The owner approved one run in DEV on 2026-12-02; any
 other run needs new approval. It works only when APP_ENV is "development", reads metadata only,
 and prints the names of shift, working-time and holiday settings (see ``setting_names``).
+
+``--pattern-values`` is a second exception, approved by the owner on 2026-12-02 for one DEV run.
+It reads the Work Pattern table for every employee, and prints only distinct values used by at
+least five employees, with coarse counts (see ``pattern_values``).
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ SUBDOMAIN = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
 METADATA_PATHS = frozenset({"meta/fields", "meta/tables", "meta/time_off/types"})
 SETTINGS_PATHS = frozenset({"meta/lists"})  # read only with --setting-names
+PATTERN_PATH = "employees/all/tables/customWorkPattern"  # read only with --pattern-values
 RECORD_PATHS = frozenset({"scheduling/schedules", "scheduling/shifts", "holidays", "time-off/requests"})
 
 # Documented values and record keys (BambooHR public API reference, read 2026-12-01).
@@ -116,7 +121,7 @@ class Reader:
         )
 
     def get(self, path: str, params: dict[str, str] | None = None) -> Any:
-        if path not in METADATA_PATHS | SETTINGS_PATHS | RECORD_PATHS:
+        if path not in METADATA_PATHS | SETTINGS_PATHS | RECORD_PATHS | {PATTERN_PATH}:
             raise DiscoveryError("REFUSED_PATH")
         try:
             response = self._http.get(f"{self._base}/{path}", params=params)
@@ -416,9 +421,57 @@ def setting_names(reader: Reader) -> dict:
     return report
 
 
+# --- Pattern values -------------------------------------------------------------------
+# Approved by the owner on 2026-12-02 for one run in DEV; any other run needs new approval.
+# Reads every employee's Work Pattern and Public Holiday Calendar rows, and prints only the
+# distinct values with coarse counts of employees. No employee ID or row is printed, and a value
+# used by fewer than SMALL_GROUP employees prints as OTHER, without its text.
+
+PATTERN_VALUES_FLAG = "--pattern-values"
+SMALL_GROUP = 5
+# The table's columns, by documented alias or field ID (the docs don't say which keys are used).
+PATTERN_COLUMNS = {
+    "work_pattern": ("customWorkPattern1", "4590"),
+    "holiday_calendar": ("customPublicHolidayCalendar", "4591"),
+}
+
+
+def employee_band(n: int) -> str:
+    for limit, label in ((SMALL_GROUP, f"<{SMALL_GROUP}"), (20, f"{SMALL_GROUP}-19"), (100, "20-99")):
+        if n < limit:
+            return label
+    return "100+"
+
+
+def pattern_values(reader: Reader) -> dict:
+    body = reader.get(PATTERN_PATH)
+    rows = _rows(body)
+    by_employee: dict[str, list[dict]] = {}
+    for row in rows:
+        by_employee.setdefault(str(row.get("employeeId")), []).append(row)
+    report: dict[str, Any] = {
+        "employees_with_rows": employee_band(len(by_employee)),
+        "employees_with_several_rows": employee_band(sum(1 for r in by_employee.values() if len(r) > 1)),
+        "keys_found": sorted({k for row in rows for k in row} & {k for keys in PATTERN_COLUMNS.values() for k in keys}),
+    }
+    for column, keys in PATTERN_COLUMNS.items():
+        users: dict[str, set[str]] = {}
+        for employee, employee_rows in by_employee.items():
+            for row in employee_rows:
+                raw = next((row[k] for k in keys if k in row), None)
+                value = "NONE" if raw in (None, "") else clean(raw)
+                users.setdefault(value, set()).add(employee)
+        shown = {v: employee_band(len(e)) for v, e in users.items() if len(e) >= SMALL_GROUP}
+        hidden = set().union(*(e for v, e in users.items() if len(e) < SMALL_GROUP))
+        if hidden:
+            shown["OTHER"] = employee_band(len(hidden))
+        report[column] = dict(sorted(shown.items()))
+    return report
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if args not in ([], [SETTING_NAMES_FLAG]):
+    if args not in ([], [SETTING_NAMES_FLAG], [PATTERN_VALUES_FLAG]):
         print(json.dumps({"status": "UNKNOWN_ARGUMENT"}))
         return 2
     # httpx logs full request URLs, which would include the subdomain and schedule IDs.
@@ -432,7 +485,13 @@ def main(argv: list[str] | None = None) -> int:
             raise DiscoveryError("NOT_CONFIGURED")
         # The company host comes first: it is the one in BambooHR's current reference.
         hosts = ("company", "gateway")
-        if args == [SETTING_NAMES_FLAG]:
+        if args == [PATTERN_VALUES_FLAG]:
+            if settings.app_env != "development":
+                raise DiscoveryError("PATTERN_VALUES_DEV_ONLY")
+            # Records come from the company host only: the one in BambooHR's current reference.
+            reader = Reader("company", settings.bamboohr_subdomain, settings.bamboohr_api_key)
+            report = {"host": "company", **_run([("pattern_values", lambda: pattern_values(reader))])}
+        elif args == [SETTING_NAMES_FLAG]:
             if settings.app_env != "development":
                 raise DiscoveryError("SETTING_NAMES_DEV_ONLY")
             # Metadata only, from the first host that answers. No records are read in this mode.
