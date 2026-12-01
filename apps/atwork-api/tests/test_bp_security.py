@@ -18,6 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db.session import SessionLocal
+from app.services.workforce_client import WorkforceUnavailable
 from tests.conftest import bearer, issue_token
 
 A = "/api/atwork/attendance"
@@ -123,9 +124,11 @@ def _register_employee(api_client, user_id: int, email: str, name: str = "Test E
 class TestEmployeeSearchIdentityMapping:
     def test_requires_access_manage_permission(self, api_client):
         """Route must reject non-access-manage tokens."""
-        resp = api_client.get(M + "/bp/employee-search?q=test", headers=_full_admin_hdr())
-        # Full admin does have access_manage in FULL_ADMIN_PERMS
-        assert resp.status_code in (200, 404)
+        without = _hdr(1, [p for p in FULL_ADMIN_PERMS if p != PERM_ACCESS_MANAGE])
+        with patch("app.api.routes.management.search_workforce", return_value=[]) as search:
+            assert api_client.get(M + "/bp/employee-search?q=test", headers=without).status_code == 403
+            search.assert_not_called()
+            assert api_client.get(M + "/bp/employee-search?q=test", headers=_full_admin_hdr()).status_code == 200
 
     def test_bp_token_cannot_reach_search(self, api_client):
         """A pure BP token (no access.manage) must be denied."""
@@ -140,12 +143,12 @@ class TestEmployeeSearchIdentityMapping:
         resp = api_client.get(M + "/bp/employee-search?q=a", headers=_access_manage_hdr())
         assert resp.status_code == 422
 
-    def test_workforce_unavailable_returns_empty_list(self, api_client):
-        """When people-api is down, search returns [] (fail-safe)."""
-        with patch("app.services.workforce_client.search_workforce", return_value=[]):
+    def test_workforce_unavailable_is_reported(self, api_client):
+        """When people-api is down, search says so: an empty list would mean "no such employee"."""
+        with patch("app.api.routes.management.search_workforce", side_effect=WorkforceUnavailable()):
             resp = api_client.get(M + "/bp/employee-search?q=alice", headers=_access_manage_hdr())
-        assert resp.status_code == 200
-        assert resp.json() == []
+        assert resp.status_code == 503
+        assert resp.json()["code"] == "WORKFORCE_UNAVAILABLE"
 
     def test_unregistered_employee_has_null_platform_user_id(self, api_client):
         """Employees in workforce directory but not in AttendanceEmployee get platform_user_id=null."""

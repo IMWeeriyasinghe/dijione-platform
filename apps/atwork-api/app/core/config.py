@@ -23,8 +23,8 @@ class Settings(BaseSettings):
     platform_api_url: str = "http://localhost:8000"
 
     # Workforce directory (people-api). Used for Client/BP reporting enrichment.
-    people_api_url: str = "http://localhost:8001"
-    people_api_timeout_seconds: float = 15.0
+    people_api_url: str = "http://localhost:8006"
+    people_api_timeout_seconds: float = 30.0  # people-api scales to zero; a cold start took 23s
 
     # Email reminders — transport and policy.
     mail_transport: str = "null"  # "null" in dev, "graph" in prod

@@ -71,7 +71,12 @@ from app.services.correction_service import CorrectionService
 from app.services.employee_directory import display_name, employee_names
 from app.services.reporting import ExportInfo, ReportFilter, Reporting, checked_range, export_filename, to_csv, to_xlsx
 from app.services.time_accounting import daily_totals, local_day_bounds
-from app.services.workforce_client import get_client_counts, resolve_client_for_users, search_workforce
+from app.services.workforce_client import (
+    WorkforceUnavailable,
+    get_client_counts,
+    resolve_client_for_users,
+    search_workforce,
+)
 
 router = APIRouter(prefix="/api/atwork/management", tags=["management"])
 
@@ -96,6 +101,17 @@ def _service(
     db: Session = Depends(get_db), policy: AttendancePolicy = Depends(get_policy), clock: Clock = Depends(get_clock)
 ) -> AttendanceService:
     return AttendanceService(db, policy, clock)
+
+
+def _client_names(db: Session, user_ids: set[int], *, required: bool = False) -> dict[int, str]:
+    """Client names for display. During a directory outage they are left blank, unless the
+    request filters by client (``required``): an empty result would wrongly mean "no matches"."""
+    try:
+        return resolve_client_for_users(db, user_ids) if user_ids else {}
+    except WorkforceUnavailable:
+        if required:
+            raise
+        return {}
 
 
 def _employee(
@@ -210,7 +226,7 @@ def employees(
     ).all()
     names = {r.platform_user_id: r for r in rows}
     open_map = {s.platform_user_id: s for s in _open_sessions(db, set(names))}
-    client_map = resolve_client_for_users(db, set(names.keys()))
+    client_map = _client_names(db, set(names), required=bool(client and client.strip()))
     # Apply client filter if provided (after resolving clients)
     if client and client.strip():
         c = client.strip().lower()
@@ -498,7 +514,7 @@ def report_summary(
     employees = data["by_employee"]
     # Enrich client for each employee row
     all_uids = {r["platform_user_id"] for r in employees}
-    client_map = resolve_client_for_users(service.db, all_uids) if all_uids else {}
+    client_map = _client_names(service.db, all_uids, required=bool(client))
     for emp in employees:
         emp["client"] = client_map.get(emp["platform_user_id"], "")
     if client:
@@ -749,7 +765,8 @@ def analytics(
 
     Eligible = active employees in the workforce directory for that client.
     Adopted = distinct employees with at least one session in the period.
-    Adoption % = adopted / eligible (0% if no eligible, 100% if directory unavailable).
+    Adoption % = adopted / eligible. It is null when there is no eligible count to divide by,
+    and for every row (with ``directory_available`` false) when the directory cannot answer.
     """
     flt = _filter(service, date_from, date_to, None, None, ms.scope)
     reporter = Reporting(service.db, service.policy, service.now())
@@ -757,24 +774,21 @@ def analytics(
 
     # Resolve client for every employee with sessions
     all_uids = {s.platform_user_id for s in sessions}
-    client_map = resolve_client_for_users(service.db, all_uids) if all_uids else {}
-
     # Eligible counts:
     # - Full admin (scope=None): authoritative from the workforce directory (all active employees)
     # - BP (scope=frozenset): count is restricted to the BP's explicitly assigned employees per
     #   client. The full directory count must not leak other employees' existence to a BP.
-    if ms.scope is None:
-        eligible_counts = get_client_counts()  # {client: active_count}; {} if unavailable
-        # Clients visible to full admins: those with sessions + those in directory
-        scope_client_counts: dict[str, int] | None = None
-    else:
-        eligible_counts = {}  # won't be used directly for BPs
-        # Build eligible_counts from BP's own employee scope
-        scope_uids: set[int] = ms.scope  # type: ignore[assignment]
-        scope_client_map = resolve_client_for_users(service.db, scope_uids) if scope_uids else {}
-        scope_client_counts = {}
-        for _uid, c in scope_client_map.items():
-            scope_client_counts[c] = scope_client_counts.get(c, 0) + 1
+    # Both lookups must succeed: one without the other gives a wrong adoption figure.
+    directory_available = True
+    try:
+        client_map = resolve_client_for_users(service.db, all_uids) if all_uids else {}
+        if ms.scope is None:
+            eligible_counts = get_client_counts()
+        else:
+            scope_clients = resolve_client_for_users(service.db, set(ms.scope)) if ms.scope else {}
+            eligible_counts = dict(Counter(scope_clients.values()))
+    except WorkforceUnavailable:
+        directory_available, client_map, eligible_counts = False, {}, {}
 
     # Aggregate sessions per client
     class _Agg:
@@ -798,26 +812,14 @@ def analytics(
         a.net_s += part.net_seconds
         a.unverified_s += part.provisional_seconds
 
-    # Union of clients visible to this identity
-    if ms.scope is None:
-        all_clients = set(agg.keys()) | set(eligible_counts.keys())
-    else:
-        # BPs only see clients their scoped employees belong to
-        all_clients = set(agg.keys()) | set((scope_client_counts or {}).keys())
+    # Clients visible to this identity. A BP's counts cover only their assigned employees.
+    all_clients = set(agg) | set(eligible_counts)
 
     def _build_row(c: str) -> ClientAdoptionOut:
         a = agg.get(c)
         adopted = len(a.users) if a else 0
-        if ms.scope is None:
-            eligible = eligible_counts.get(c, 0)
-        else:
-            eligible = (scope_client_counts or {}).get(c, 0)
-        if eligible <= 0:
-            # Directory unavailable or no active employees for this client
-            eligible = adopted  # treat adopted as eligible (can't divide by 0)
-            pct = 100.0 if adopted > 0 else 0.0
-        else:
-            pct = round(min(100.0, adopted / eligible * 100), 1)
+        eligible = eligible_counts.get(c, 0) if directory_available else None
+        pct = round(min(100.0, adopted / eligible * 100), 1) if eligible else None
         return ClientAdoptionOut(
             client=c or "(Unassigned)",
             eligible_employees=eligible,
@@ -834,6 +836,7 @@ def analytics(
         date_from=flt.date_from,
         date_to=flt.date_to,
         time_zone=service.policy.business_time_zone,
+        directory_available=directory_available,
         by_client=by_client,
     )
 
@@ -889,7 +892,7 @@ def get_bp_scope(
     if not employee_ids:
         return []
     names = employee_names(db, set(employee_ids))
-    client_map = resolve_client_for_users(db, set(employee_ids))
+    client_map = _client_names(db, set(employee_ids))
     result = []
     for uid in sorted(employee_ids):
         row = names.get(uid)
