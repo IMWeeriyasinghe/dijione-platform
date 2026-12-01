@@ -15,5 +15,5 @@ tzdata>=2024.1
 -e ../../packages/auth-client-py
 -e ../../packages/mail-client-py
 
-pytest>=8.3
+pytest>=9.2.0
 ruff>=0.7
