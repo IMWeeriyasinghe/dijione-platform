@@ -3,7 +3,7 @@
 import { use, useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Card, EmptyState, LoadingState, PageHeader } from "@dijione/design-system";
-import { DateRange, Page, QueryError, RequirePermission, SessionRow, DayHeading } from "@/components/ui";
+import { DateRange, Page, QueryError, RequireManagement, SessionRow, DayHeading } from "@/components/ui";
 import { groupByDay } from "@/components/history";
 import { Button } from "@dijione/design-system";
 import { management } from "@/lib/api";
@@ -50,5 +50,5 @@ function Screen({ id }: { id: string }) {
 
 export default function EmployeePage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = use(params);
-  return <Page><RequirePermission permission={[PERM.MANAGEMENT, PERM.READ_ALL]} title="Attendance visibility required"><Screen id={userId} /></RequirePermission></Page>;
+  return <Page><RequireManagement permission={PERM.READ_ALL} title="Attendance visibility required"><Screen id={userId} /></RequireManagement></Page>;
 }

@@ -5,7 +5,7 @@ import type { NavSection } from "@dijione/design-system";
 
 type NavItem = NavSection["items"][number];
 import { BarChart3, CalendarClock, ClipboardCheck, FilePenLine, History, KeyRound, PieChart, ScrollText, Settings, ShieldCheck, Users } from "lucide-react";
-import { hasPermission, PERM, useAtworkScope, type AtworkScope } from "@/lib/atwork-scope";
+import { canFullyManage, canManage, hasPermission, PERM, useAtworkScope, type AtworkScope } from "@/lib/atwork-scope";
 
 export function buildSections(scope: AtworkScope | null): NavSection[] {
   const can = (key: string) => hasPermission(scope, key);
@@ -18,15 +18,18 @@ export function buildSections(scope: AtworkScope | null): NavSection[] {
   const sections: NavSection[] = mine.length ? [{ items: mine }] : [];
   const hasMgmtAccess = can(PERM.MANAGEMENT) || can(PERM.BP_ACCESS);
   if (hasMgmtAccess) {
-    const items: NavItem[] = [{ label: "Overview", href: "/management", icon: ShieldCheck, exact: true }];
-    if (can(PERM.READ_ALL) || can(PERM.BP_ACCESS)) items.push({ label: "Employees", href: "/management/employees", icon: Users });
-    if (can(PERM.REVIEW)) items.push({ label: "Corrections", href: "/management/corrections", icon: ClipboardCheck });
-    if (can(PERM.REPORTS) || can(PERM.BP_ACCESS)) items.push({ label: "Reports", href: "/management/reports", icon: BarChart3 });
-    if (can(PERM.READ_ALL) || can(PERM.BP_ACCESS)) items.push({ label: "Analytics", href: "/management/analytics", icon: PieChart });
-    if (can(PERM.AUDIT)) items.push({ label: "Audit History", href: "/management/audit", icon: ScrollText });
-    if (can(PERM.SETTINGS)) items.push({ label: "Settings", href: "/management/settings", icon: Settings });
+    // Show only links whose page will open (the same rules as the pages and the API).
+    const manage = (key: string) => canManage(scope, key);
+    const items: NavItem[] = [];
+    if (can(PERM.MANAGEMENT) || manage(PERM.READ_ALL)) items.push({ label: "Overview", href: "/management", icon: ShieldCheck, exact: true });
+    if (manage(PERM.READ_ALL)) items.push({ label: "Employees", href: "/management/employees", icon: Users });
+    if (manage(PERM.REVIEW)) items.push({ label: "Corrections", href: "/management/corrections", icon: ClipboardCheck });
+    if (manage(PERM.REPORTS)) items.push({ label: "Reports", href: "/management/reports", icon: BarChart3 });
+    if (manage(PERM.READ_ALL)) items.push({ label: "Analytics", href: "/management/analytics", icon: PieChart });
+    if (canFullyManage(scope, PERM.AUDIT)) items.push({ label: "Audit History", href: "/management/audit", icon: ScrollText });
+    if (canFullyManage(scope, PERM.SETTINGS)) items.push({ label: "Settings", href: "/management/settings", icon: Settings });
     if (can(PERM.ACCESS_MANAGE)) items.push({ label: "Access", href: "/management/access", icon: KeyRound });
-    sections.push({ label: "Management", items });
+    if (items.length) sections.push({ label: "Management", items });
   } else if (can(PERM.ACCESS_MANAGE)) {
     // An access administrator without the Management area sees only Access.
     sections.push({ label: "Management", items: [{ label: "Access", href: "/management/access", icon: KeyRound }] });

@@ -30,7 +30,7 @@ import ReportsPage from "@/app/management/reports/page";
 
 const MANAGER: AtworkScope = {
   role: "ATWORK_MANAGER",
-  permissions: [PERM.ACCESS, PERM.MANAGEMENT, PERM.REPORTS, PERM.EXPORT],
+  permissions: [PERM.ACCESS, PERM.MANAGEMENT, PERM.REVIEW, PERM.REPORTS, PERM.EXPORT],
 };
 
 const SUMMARY = {

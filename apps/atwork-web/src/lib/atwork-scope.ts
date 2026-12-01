@@ -45,6 +45,17 @@ export function hasPermission(scope: AtworkScope | null | undefined, key: string
   return Boolean(scope?.permissions.includes(key));
 }
 
+/** Areas open to full managers and, for their assigned employees only, Business Partners.
+ * Matches atwork-api's `management_scope`: either kind of access, plus the area's permission. */
+export function canManage(scope: AtworkScope | null | undefined, key: string): boolean {
+  return (hasPermission(scope, PERM.MANAGEMENT) || hasPermission(scope, PERM.BP_ACCESS)) && hasPermission(scope, key);
+}
+
+/** Areas for full managers only (Settings, Audit). Matches `require_management_permission`. */
+export function canFullyManage(scope: AtworkScope | null | undefined, key: string): boolean {
+  return hasPermission(scope, PERM.MANAGEMENT) && hasPermission(scope, key);
+}
+
 export function useAtworkScope(): { loading: boolean; failed: boolean; scope: AtworkScope | null; retry: () => void } {
   const { user, loading } = useAuth();
   const me = useQuery({
