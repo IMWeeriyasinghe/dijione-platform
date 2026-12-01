@@ -41,8 +41,9 @@ Table `workforce_directory`, keyed on the stable BambooHR internal id:
 | `first_synced_at`, `last_synced_at` | Sync metadata |
 | `photo_url` | BambooHR `photoUrl` from `GET /employees/directory` (https only; best-effort — a failed read never fails the sync). **Internal**: never returned; the DTO exposes only `has_photo` |
 
-Never requested or stored here: birthday, address, email, phone,
-compensation.
+| `work_email` | BambooHR `workEmail`. Nullable and **not unique**. Used to match people, and returned only by the email enrichment and search lookups below |
+
+Never requested or stored here: birthday, address, phone, compensation.
 
 ## API (internal token only)
 
@@ -54,8 +55,14 @@ compensation.
 | POST | `/api/people/internal/workforce-directory/sync` | `202 {run_id, status, started}`; body requires `requested_by_application` |
 | POST | `/api/people/internal/workforce-directory/scheduled-sync` | `202`; for the scheduled job |
 | GET | `/api/people/workforce-directory/{bamboohr_id}/photo` | Profile photo bytes, proxied server-side (https-only incl. redirects, image type sniffed, 2 MB cap, `private, max-age=86400`). `404` = no photo / unavailable; `503` + `Retry-After` = BambooHR throttling. Consumers apply their own authorization and caching (e.g. Diji On-site: `docs/onsite/photos-pagination-drilldown.md`) |
+| POST | `/api/people/workforce-directory/email-enrich` | Body `{emails}`. Returns `work_email` (trimmed, lower case), `department` and `employment_status`. Matching ignores case and surrounding spaces. Unmatched emails are omitted, and so is an email on more than one entry: inactive and absent entries count, because an address can be reused |
+| GET | `/api/people/workforce-directory/client-counts` | Active, present employees per `department` |
+| POST | `/api/people/workforce-directory/search` | Body `{emails: [term]}` (up to 5 name or email fragments). Max 20 active, present entries. Includes `work_email`: server-side use only |
+| GET | `/api/people/workforce-directory/admin-search?q=` | Email, name or ID fragment. Never returns email |
 
-Python consumers use `auth_client_py.WorkforceDirectoryClient`.
+Python consumers use `auth_client_py.WorkforceDirectoryClient`. Its data lookups
+raise on any HTTP error, so a consumer must not treat an outage as "no match".
+(`get_photo` returns the response instead.)
 
 ## Sync lifecycle (CLAUDE.md rules 10–17)
 

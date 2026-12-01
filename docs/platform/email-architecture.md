@@ -122,6 +122,14 @@ SUBMITTED`, `False` for every other outcome including `SIMULATED`. A future
 consumer can trust `sent == True` to mean a real transport genuinely
 submitted an email; the shared library never teaches "simulated means sent."
 
+`MailResult.not_sent: bool` qualifies `FAILED` only. `True` means this attempt
+definitely did not submit the email (no token, no connection, or a 4xx other
+than 408), so sending again cannot duplicate it. `False`, the default, means
+the outcome is **unknown**: after a 5xx, a 408 or a lost response, Graph may
+already have accepted the email. A service that must not send duplicates
+retries only when it is `True`, and records its claim before sending
+(atwork-api reminders do both). Services that ignore the flag are unaffected.
+
 **A consuming service's own "is this good enough to progress my workflow"
 judgment is a separate, locally-owned concept.** Birthday, for example,
 treats both `SIMULATED` and `SUBMITTED` as sufficient to progress an order
