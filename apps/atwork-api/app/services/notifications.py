@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 
 from auth_client_py import PlatformClient
 from mail_client_py import MailClient, MailOutcome
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -170,8 +170,7 @@ def _get_watermark(db: Session, now: datetime) -> datetime:
         with db.begin_nested():
             db.add(AtworkReminderWatermark(id=1, watermark_at=now))
             db.flush()
-    except IntegrityError:
-        db.rollback()
+    except IntegrityError:  # only the savepoint is undone; other queued work is kept
         row = db.get(AtworkReminderWatermark, 1)
         if row:
             return row.watermark_at
@@ -210,7 +209,11 @@ def _resolve_recipient(db: Session, user_id: int) -> str | None:
 
 
 def _claim_email(db: Session, session_id: str, stage: int, recipient: str) -> AtworkReminderEmailSent | None:
-    """Atomically claim an email slot. Returns the row on success, None if already claimed."""
+    """Claim an email slot and save it before anything is sent. None if already claimed.
+
+    The saved status is FAILED, which no job retries, until the outcome is known. A crash
+    while sending can therefore lose a reminder, but can never send it twice.
+    """
     existing = db.scalar(
         select(AtworkReminderEmailSent).where(
             AtworkReminderEmailSent.session_id == session_id,
@@ -219,15 +222,27 @@ def _claim_email(db: Session, session_id: str, stage: int, recipient: str) -> At
     )
     if existing is not None:
         return None
-    row = AtworkReminderEmailSent(session_id=session_id, stage=stage, recipient_email=recipient, status="PENDING")
+    row = AtworkReminderEmailSent(session_id=session_id, stage=stage, recipient_email=recipient, status="FAILED")
     try:
         with db.begin_nested():
             db.add(row)
             db.flush()
-    except IntegrityError:
-        db.rollback()
+    except IntegrityError:  # another run got there first; only the savepoint is undone
         return None
+    db.commit()
     return row
+
+
+def _claim_retry(db: Session, row_id: str) -> bool:
+    """Claim one PENDING email. The update is conditional, so only one job can win it."""
+    claimed = db.execute(
+        update(AtworkReminderEmailSent)
+        .where(AtworkReminderEmailSent.id == row_id, AtworkReminderEmailSent.status == "PENDING")
+        .values(status="FAILED")
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.commit()  # also expires the loaded row, so the caller sees the saved status
+    return claimed == 1
 
 
 def _send_email(
@@ -238,33 +253,32 @@ def _send_email(
     html_body: str,
     now: datetime,
 ) -> bool:
-    """Send the email and update the tracking row. Returns True on success."""
+    """Send a claimed email (already saved as FAILED) and record the outcome. True if sent.
+
+    Only a definite non-delivery goes back to PENDING. Blocked, disabled and simulated mail
+    is final, and so is an unknown outcome: the email may already have been accepted.
+    """
     if not row.recipient_email:
-        row.status = "FAILED"
-        db.commit()
         return False
     try:
         result = mail.send(to=row.recipient_email, subject=subject, body=html_body, content_type="HTML")
-        if result.sent:
-            row.status, row.sent_at = "SENT", now
-            db.commit()
-            return True
-        # Blocked/disabled — not a retry-worthy outcome.
-        if result.outcome in (MailOutcome.BLOCKED, MailOutcome.DISABLED):
-            row.status = "FAILED"
-            db.commit()
-            return False
-        # Submission error — schedule retry.
-        row.attempts += 1
-        row.next_attempt_at = now + timedelta(seconds=min(60 * 2**row.attempts, 3600))
-        db.commit()
+    except Exception as exc:  # noqa: BLE001 - never let an email error block the scheduler
+        logger.warning("Reminder email outcome unknown, not retried: %s", type(exc).__name__)
         return False
-    except Exception:  # noqa: BLE001 - never let an email error block the scheduler
-        logger.warning("Reminder email send raised", exc_info=False)
-        row.attempts += 1
-        row.next_attempt_at = now + timedelta(seconds=min(60 * 2**row.attempts, 3600))
+    if result.sent:
+        row.status, row.sent_at = "SENT", now
         db.commit()
-        return False
+        return True
+    if result.outcome is MailOutcome.FAILED:
+        if result.not_sent is True:
+            row.attempts += 1
+            if row.attempts < MAX_ATTEMPTS:
+                row.status = "PENDING"
+                row.next_attempt_at = now + timedelta(seconds=min(60 * 2**row.attempts, 3600))
+            db.commit()
+        else:
+            logger.warning("Reminder email outcome unknown, not retried: correlation_id=%s", result.correlation_id)
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -363,9 +377,6 @@ def _enqueue_staged_reminders(
                 )
                 if _send_email(db, mail, email_row, subject, html, now):
                     email_sent += 1
-            elif email_row:
-                email_row.status = "FAILED"
-                db.commit()
 
         # Stage 2 (>= policy.missed_checkout_hours)
         if elapsed_hours >= stage2_hours:
@@ -397,9 +408,6 @@ def _enqueue_staged_reminders(
                     )
                     if _send_email(db, mail, email_row2, subject2, html2, now):
                         email_sent += 1
-                elif email_row2:
-                    email_row2.status = "FAILED"
-                    db.commit()
 
         # Stage 3 (>= 24 h)
         if elapsed_hours >= STAGE3_HOURS:
@@ -440,9 +448,6 @@ def _enqueue_staged_reminders(
                 )
                 if _send_email(db, mail, email_row3, subject3, html3, now):
                     email_sent += 1
-            elif email_row3:
-                email_row3.status = "FAILED"
-                db.commit()
 
     return {"stage1": s1_count, "stage2": s2_count, "stage3": s3_count, "email_sent": email_sent}
 
@@ -474,7 +479,9 @@ def _retry_pending_emails(db: Session, mail: MailClient, policy: AttendancePolic
     settings = get_settings()
     retried = cancelled = 0
     for row in rows:
-        # Revalidate: session must still be open.
+        if not _claim_retry(db, row.id):
+            continue  # another job has it
+        # Revalidate: session must still be open. If not, the claim's FAILED status stands.
         session = db.scalar(
             select(AttendanceSession).where(
                 AttendanceSession.id == row.session_id,
@@ -482,8 +489,6 @@ def _retry_pending_emails(db: Session, mail: MailClient, policy: AttendancePolic
             )
         )
         if session is None:
-            row.status = "FAILED"
-            db.commit()
             cancelled += 1
             continue
         # Rebuild the email body from the still-open session state.

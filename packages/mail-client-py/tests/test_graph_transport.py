@@ -93,3 +93,36 @@ def test_credential_failure_reports_failed_not_an_unhandled_exception(mock_cred_
     assert result.outcome == MailOutcome.FAILED
     assert result.sent is False
     assert "managed identity" in (result.error or "").lower()
+    assert result.not_sent is True
+
+
+_REQUEST = httpx.Request("POST", "https://x")
+
+
+@pytest.mark.parametrize(
+    ("answer", "not_sent"),
+    [
+        (httpx.Response(400, request=_REQUEST), True),
+        (httpx.Response(404, request=_REQUEST), True),
+        (httpx.Response(429, request=_REQUEST), True),
+        (httpx.Response(408, request=_REQUEST), False),
+        (httpx.Response(500, headers={"request-id": "diag"}, request=_REQUEST), False),
+        (httpx.Response(503, request=_REQUEST), False),
+        (httpx.Response(202, request=_REQUEST), False),
+        (httpx.ConnectError("refused"), True),
+        (httpx.ConnectTimeout("timeout"), True),
+        (httpx.ReadTimeout("timeout"), False),
+        (httpx.WriteError("reset"), False),
+        (httpx.RemoteProtocolError("disconnected"), False),
+    ],
+)
+@patch("mail_client_py.graph_transport.DefaultAzureCredential")
+@patch("mail_client_py.graph_transport.httpx.post")
+def test_not_sent_is_true_only_for_a_definite_non_delivery(mock_post, mock_cred_cls, answer, not_sent):
+    mock_cred_cls.return_value = _fake_credential()
+    mock_post.side_effect = [answer]
+
+    transport = GraphMailTransport(sender_mailbox="appassistant@dijitalteam.com")
+    result = transport.send(to="a@b.com", subject="s", body="b", correlation_id="corr-4")
+
+    assert result.not_sent is not_sent

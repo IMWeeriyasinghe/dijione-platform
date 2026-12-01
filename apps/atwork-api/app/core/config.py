@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     mail_shared_mailbox: str = "appassistant@dijitalteam.com"
     mail_allowlist: str = ""  # comma-separated addresses or @domain entries for DEV
     mail_policy: str = "internal_allowlist"  # "internal_allowlist" | "production"
-    graph_base_url: str = "https://graph.microsoft.com"
+    graph_base_url: str = "https://graph.microsoft.com/v1.0"
     atwork_app_url: str = "http://localhost:3005"
 
     # The foundation has no external integrations.
