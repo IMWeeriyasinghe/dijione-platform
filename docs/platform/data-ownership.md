@@ -41,7 +41,7 @@ registry (Architecture Completion Plan §6.1).
 | Provider | Owner | Access mode | Notes |
 |---|---|---|---|
 | Lever | `recruitment-api` | **GET-only**, enforced by `LiveLeverClient`'s construction + `test_lever_client_safety.py` | Sole Lever credential in the platform. `talent-api` has zero Lever imports (`tests/test_no_direct_lever_dependency.py` guards an empty allowlist). |
-| BambooHR | `people-api` | GET (a "custom report" read) | Sole BambooHR credential. `birthday-api` has zero BambooHR imports (`tests/test_no_direct_bamboohr_dependency.py`). |
+| BambooHR | `people-api` | Read only: the "custom report" read (sent as a POST), the employee directory GET (photo links), and the operator-run discovery tool's fixed GETs (`app/tools/bamboohr_discovery.py`: metadata, schedules, shifts, holidays and one approved leave request; nothing stored, coarse output only). No writes | Sole BambooHR credential. `birthday-api` has zero BambooHR imports (`tests/test_no_direct_bamboohr_dependency.py`). |
 | Diji On-site attendance (Azure SQL `onsite.*`, ingestion plane owned outside DijiOne) | `onsite-api` *(planned)*, only inside `app/attendance_source/` | SELECT-only, Entra managed-identity token | No other DijiOne service reads it; a static guard will enforce that only `attendance_source` imports the SQL driver. |
 | HubSpot | `commercial-api` (skeleton; no live client yet) | none yet | Stub client + unauthenticated `/webhooks/hubspot` relocated here from `talent-api`; no credential requested. |
 | Microsoft Entra ID / Graph (auth) | `platform-api` | OIDC Auth Code + PKCE, JWKS | Identity boundary. |
