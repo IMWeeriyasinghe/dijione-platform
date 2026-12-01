@@ -313,8 +313,11 @@ def correction_queue(
     offset: int = Query(default=0, ge=0),
     ms: ManagementScope = Depends(bp_review),
     db: Session = Depends(get_db),
+    policy: AttendancePolicy = Depends(get_policy),
 ) -> CorrectionListOut:
     claims = ms.claims
+    if date_from is not None and date_to is not None:
+        checked_range(date_from, date_to)
     criteria = []
     if status:
         criteria.append(CorrectionRequest.status == status)
@@ -326,9 +329,9 @@ def correction_queue(
             return CorrectionListOut(total=0, limit=limit, offset=offset, items=[])
         criteria.append(CorrectionRequest.platform_user_id.in_(ms.scope))
     if date_from is not None:
-        criteria.append(CorrectionRequest.created_at >= date_from)
+        criteria.append(CorrectionRequest.created_at >= local_day_bounds(date_from, policy.zone)[0])
     if date_to is not None:
-        criteria.append(CorrectionRequest.created_at < date_to + timedelta(days=1))
+        criteria.append(CorrectionRequest.created_at < local_day_bounds(date_to, policy.zone)[1])
     all_items = db.scalars(
         select(CorrectionRequest).where(*criteria).order_by(CorrectionRequest.created_at.desc())
     ).all()
