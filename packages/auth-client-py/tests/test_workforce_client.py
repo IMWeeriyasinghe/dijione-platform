@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 
@@ -70,6 +72,38 @@ def test_admin_search_sends_q_parameter():
     assert seen["path"] == "/api/people/workforce-directory/admin-search"
     assert seen["q"] == "ahmed.thaha@dijitalteam.com"
     assert seen["token"] == "s3cr3t"
+
+
+LOOKUPS = [
+    (lambda c: c.enrich_emails(["a@example.com"]), "POST", "email-enrich", {"emails": ["a@example.com"]}),
+    (lambda c: c.client_counts(), "GET", "client-counts", None),
+    (lambda c: c.search("jane"), "POST", "search", {"emails": ["jane"]}),
+]
+
+
+@pytest.mark.parametrize(("call", "method", "path", "body"), LOOKUPS)
+def test_directory_lookups_send_the_internal_contract(call, method, path, body):
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["request"] = (request.method, request.url.path)
+        seen["auth"] = (request.headers.get("x-internal-token"), request.headers.get("x-internal-caller"))
+        seen["body"] = json.loads(request.content) if request.content else None
+        return httpx.Response(200, json=[{"row": 1}])
+
+    assert call(_client(handler)) == [{"row": 1}]
+    assert seen == {
+        "request": (method, f"/api/people/workforce-directory/{path}"),
+        "auth": ("s3cr3t", "consumer-api"),
+        "body": body,
+    }
+
+
+@pytest.mark.parametrize("status", [401, 503])
+@pytest.mark.parametrize("call", [row[0] for row in LOOKUPS])
+def test_directory_lookups_raise_instead_of_returning_no_rows(call, status):
+    with pytest.raises(httpx.HTTPStatusError):
+        call(_client(lambda r: httpx.Response(status)))
 
 
 def test_admin_search_raises_on_error():

@@ -45,6 +45,22 @@ class WorkforceDirectoryClient:
         resp = self._get("/api/people/workforce-directory/admin-search", params={"q": q})
         return resp.json()
 
+    def enrich_emails(self, emails: list[str]) -> list[dict]:
+        """``work_email`` (trimmed, lower case), ``department`` and ``employment_status`` for
+        each email on exactly one entry. Unmatched and ambiguous emails are omitted.
+        Raises on HTTP error, so an outage is never mistaken for "no match"."""
+        return self._post("/api/people/workforce-directory/email-enrich", json={"emails": emails})
+
+    def client_counts(self) -> list[dict]:
+        """``client`` and ``active_count`` rows. Raises on HTTP error."""
+        return self._get("/api/people/workforce-directory/client-counts").json()
+
+    def search(self, q: str) -> list[dict]:
+        """Up to 20 active entries by name or email fragment, including ``work_email``:
+        for server-side use only. Raises on HTTP error."""
+        # The endpoint shares its request shape with email-enrich: each item is a search term.
+        return self._post("/api/people/workforce-directory/search", json={"emails": [q]})
+
     def request_sync(self, *, requested_by_application: str, requested_by_user_id: int | None = None) -> dict:
         resp = self._request(
             "POST", "/api/people/internal/workforce-directory/sync",
@@ -60,6 +76,11 @@ class WorkforceDirectoryClient:
         resp = self._request("GET", path, params=params)
         resp.raise_for_status()
         return resp
+
+    def _post(self, path: str, *, json: dict) -> list[dict]:
+        resp = self._request("POST", path, json=json)
+        resp.raise_for_status()
+        return resp.json()
 
     def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
         from auth_client_py.correlation import CORRELATION_HEADER, get_correlation_id

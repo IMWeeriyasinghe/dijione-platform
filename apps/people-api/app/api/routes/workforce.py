@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_internal_service
@@ -157,27 +157,26 @@ def workforce_email_enrich(
 ) -> list[WorkforceEmailEnrichItem]:
     """Internal: resolve department (client) and status for a list of work emails.
 
-    Returns only entries where work_email matches; unmatched emails are silently
-    omitted. Callers should treat missing entries as Unassigned.
+    Matching ignores case and surrounding spaces, and ``work_email`` is returned in that
+    form. An email on more than one entry is ambiguous and is omitted, like an unmatched
+    one: inactive and absent entries count, because the address may have been reused.
+    Callers should treat missing entries as Unassigned.
     """
-    if not body.emails:
-        return []
-    normalised = [e.strip().lower() for e in body.emails if e.strip()]
+    normalised = {e.strip().lower() for e in body.emails if e.strip()}
     if not normalised:
         return []
-    rows = db.execute(
-        select(WorkforceDirectoryEntry).where(
-            WorkforceDirectoryEntry.work_email.in_(normalised)
-        )
-    ).scalars().all()
+    stored = func.lower(func.trim(WorkforceDirectoryEntry.work_email))
+    by_email: dict[str, list[WorkforceDirectoryEntry]] = {}
+    for email, entry in db.execute(select(stored, WorkforceDirectoryEntry).where(stored.in_(normalised))):
+        by_email.setdefault(email, []).append(entry)
     return [
         WorkforceEmailEnrichItem(
-            work_email=r.work_email,
-            department=r.department or "",
-            employment_status=r.employment_status or "",
+            work_email=email,
+            department=entries[0].department or "",
+            employment_status=entries[0].employment_status or "",
         )
-        for r in rows
-        if r.work_email
+        for email, entries in sorted(by_email.items())
+        if len(entries) == 1
     ]
 
 
@@ -188,7 +187,6 @@ def workforce_client_counts(db: Session = Depends(get_db)) -> list[WorkforceClie
     Active = employment_status == 'Active' AND present_in_source.
     Used for analytics adoption denominators.
     """
-    from sqlalchemy import func
     rows = db.execute(
         select(
             WorkforceDirectoryEntry.department,
