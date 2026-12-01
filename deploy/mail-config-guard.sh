@@ -19,11 +19,12 @@ set -euo pipefail
 RG="${1:?usage: mail-config-guard.sh <resource-group> <bicepparam>}"
 PARAMS="${2:?usage: mail-config-guard.sh <resource-group> <bicepparam>}"
 
-# service | MAIL_TRANSPORT param | MAIL_POLICY param | MAIL_SHARED_MAILBOX param
+# service | MAIL_TRANSPORT param | MAIL_POLICY param | MAIL_SHARED_MAILBOX param | MAIL_ALLOWLIST param
+# The last column is empty for services whose test recipients live in their database, not in env.
 SERVICES=(
-  "birthday-api|birthdayMailTransport|birthdayMailPolicy|birthdayMailSharedMailbox"
-  "platform-api|platformMailTransport|platformMailPolicy|platformMailSharedMailbox"
-  "atwork-api|atworkMailTransport|atworkMailPolicy|atworkMailSharedMailbox"
+  "birthday-api|birthdayMailTransport|birthdayMailPolicy|birthdayMailSharedMailbox|"
+  "platform-api|platformMailTransport|platformMailPolicy|platformMailSharedMailbox|"
+  "atwork-api|atworkMailTransport|atworkMailPolicy|atworkMailSharedMailbox|atworkMailAllowlist"
 )
 
 param_value() {  # value of `param <name> = '<value>'` in the .bicepparam ('' when absent)
@@ -60,7 +61,7 @@ live_env() {  # value of env var $2 on container app $1 ('' when unset); fails c
 
 drift=0
 for row in "${SERVICES[@]}"; do
-  IFS='|' read -r svc p_transport p_policy p_mailbox <<<"$row"
+  IFS='|' read -r svc p_transport p_policy p_mailbox p_allowlist <<<"$row"
   if ! err="$(az containerapp show -g "$RG" -n "$svc" --query name -o tsv 2>&1 >/dev/null)"; then
     if printf '%s' "$err" | grep -qiE 'ResourceNotFound|was not found|could not be found'; then
       echo "   $svc: not deployed yet — nothing to compare"
@@ -74,7 +75,13 @@ for row in "${SERVICES[@]}"; do
   # main.bicep emits no MAIL_* at all when the transport parameter is empty.
   if [ -z "$want_transport" ]; then want_policy=""; want_mailbox=""; else
     want_policy="$(param_value "$p_policy")"; want_mailbox="$(param_value "$p_mailbox")"; fi
-  for pair in "MAIL_TRANSPORT|$want_transport" "MAIL_POLICY|$want_policy" "MAIL_SHARED_MAILBOX|$want_mailbox"; do
+  pairs=("MAIL_TRANSPORT|$want_transport" "MAIL_POLICY|$want_policy" "MAIL_SHARED_MAILBOX|$want_mailbox")
+  if [ -n "$p_allowlist" ]; then  # an empty list is a real value: it blocks every recipient
+    want_allowlist=""
+    if [ -n "$want_transport" ]; then want_allowlist="$(param_value "$p_allowlist")"; fi
+    pairs+=("MAIL_ALLOWLIST|$want_allowlist")
+  fi
+  for pair in "${pairs[@]}"; do
     var="${pair%%|*}"; want="${pair#*|}"
     have="$(live_env "$svc" "$var")" || exit 1
     if [ "$have" != "$want" ]; then

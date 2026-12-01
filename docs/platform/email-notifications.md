@@ -238,7 +238,8 @@ no `MAIL_*` and runs the null transport. Settings: `apps/platform-api/.env.examp
 ## Mail configuration drift guard
 
 `deploy/mail-config-guard.sh` runs inside `deploy.sh` and `promote.sh` before the workload
-deployment. It compares, read-only, the live `MAIL_*` env of birthday-api and platform-api
+deployment. It compares, read-only, the live `MAIL_*` env of birthday-api, platform-api and
+atwork-api (including atwork-api's `MAIL_ALLOWLIST`, where empty blocks every recipient)
 with what the param file will produce and stops on any difference (override only with
 `ALLOW_MAIL_CONFIG_CHANGE=1` when that change is the approved intent). This closes the gap
 where a full redeploy silently reset birthday-api's mail settings. It fails **closed**: any
