@@ -147,13 +147,24 @@ def test_record_reads_are_small_and_dated():
     seen = []
     run(seen=seen)
     params = {path: p for _, _, path, p in seen if path in tool.RECORD_PATHS}
-    assert params["time-off/requests"] == {
-        "filter": "status eq 'approved' and startDate ge '2026-12-01' and endDate le '2026-12-31'",
-        "pageSize": "1",
+    assert params == {
+        "time-off/requests": {
+            "filter": "status eq 'approved' and startDate ge '1900-01-01' and endDate le '1900-01-01'",
+            "pageSize": "1",
+        },
+        "holidays": {
+            "select": "id,startDate,endDate,countryCodes,audience,deletedAt",
+            "filter": "startDate ge '2026-12-01'",
+            "pageSize": "50",
+        },
+        "scheduling/schedules": {"pageSize": "20"},
+        "scheduling/shifts": {
+            "start": "2026-12-01T09:00:00Z",
+            "end": "2026-12-08T09:00:00Z",
+            "scheduleIds": "schedule-1",
+            "pageSize": "50",
+        },
     }
-    assert params["holidays"]["select"] == "id,startDate,endDate,countryCodes,audience,deletedAt"
-    shifts = params["scheduling/shifts"]
-    assert (datetime.fromisoformat(shifts["end"]) - datetime.fromisoformat(shifts["start"])).days == 7
 
 
 @pytest.mark.parametrize("path", ["meta/users", "whos-out", "reports/custom", "../meta/fields", "meta/fields?x=", "meta/fields#"])
@@ -204,7 +215,7 @@ def test_the_report_is_useful_and_private():
     assert records["shifts"]["any_crossing_local_midnight"] is True
     assert records["shifts"]["complete"] is False
     assert records["holidays"]["country_codes"] == ["US"]
-    assert records["leave_requests"]["statuses"] == ["APPROVED"]
+    assert records["leave_requests"] == {"status": "OK"}
 
 
 def places(value, path=()):
@@ -232,7 +243,7 @@ def test_no_value_anywhere_can_print_private_text(path):
             assert_private(json.dumps(run(answers=answers)))
 
 
-@pytest.mark.parametrize("path", sorted(tool.RECORD_PATHS))
+@pytest.mark.parametrize("path", sorted(tool.RECORD_PATHS - {"time-off/requests"}))
 def test_an_unlisted_key_prints_as_other(path):
     answers = copy.deepcopy(ANSWERS)
     answers[path]["data"][0][PERSON] = 1
@@ -247,17 +258,62 @@ def test_unexpected_shapes_print_only_a_code(body):
         assert_private(json.dumps(run(answers={**ANSWERS, path: body})))
 
 
+ROW = ANSWERS["time-off/requests"]["data"][0]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"data": [], "meta": {"totalItems": 0}},
+        *({"data": [ROW], "meta": {"totalItems": total}} for total in (1, 2, 19, 100)),  # pageSize is 1
+        {"data": [{k: v for k, v in ROW.items() if k != "employeeNote"}], "meta": {"totalItems": 1}},
+        {"data": [{**ROW, "managerNote": PERSON}], "meta": {"totalItems": 1}},
+        {"data": [{**ROW, "unit": "HOURS", "dailyAmounts": []}], "meta": {"totalItems": 1}},
+        {"data": [{**ROW, "status": "DENIED"}], "meta": {}},
+        {"data": PERSON},
+        7,
+    ],
+)
+def test_leave_output_never_depends_on_what_is_returned(body):
+    """Not on how many requests match, or on any detail of one, including whether it has a note."""
+    report = run(answers={**ANSWERS, "time-off/requests": body})
+    assert report["records"]["leave_requests"] == {"status": "OK"}
+
+
+def test_a_leave_response_that_is_not_json_is_not_reported_as_readable():
+    for content in (b"", f"<html>{PERSON}</html>".encode()):
+        page = httpx.MockTransport(lambda _request, content=content: httpx.Response(200, content=content))
+        report = tool.read_records(tool.Reader("company", SUB, KEY, transport=page), NOW)
+        assert report["leave_requests"] == {"status": "NOT_JSON"}
+        assert_private(json.dumps(report))
+
+
 def test_different_small_groups_give_the_same_report():
-    """The proportions of a list never change the report, so no group size can be worked out."""
+    """How often each value occurs never changes the report, so no group size can be worked out."""
 
-    def report(denied: int) -> dict:
+    def report(planned: int) -> dict:
         answers = copy.deepcopy(ANSWERS)
-        row = answers["time-off/requests"]["data"][0]
-        rows = [{**row, "status": "DENIED"}] * denied + [row] * (100 - denied)
-        answers["time-off/requests"] = {"data": rows, "meta": {"totalItems": 100}}
-        return run(answers=answers)["records"]["leave_requests"]
+        row = answers["scheduling/shifts"]["data"][0]
+        rows = [{**row, "status": "planned"}] * planned + [row] * (50 - planned)
+        answers["scheduling/shifts"] = {"data": rows, "meta": {"totalItems": 50}}
+        return run(answers=answers)["records"]["shifts"]
 
-    assert report(1) == report(2) == report(50)
+    assert report(1) == report(2) == report(25)
+
+
+@pytest.mark.parametrize("path", sorted(tool.RECORD_PATHS - {"time-off/requests"}))
+def test_totals_of_1_2_and_19_give_the_same_report(path):
+    """With the page size honoured, one record looks the same as several identical ones."""
+
+    def report(total: int) -> dict:
+        answers = copy.deepcopy(ANSWERS)
+        seen = []
+        run(seen=seen)
+        size = next(int(params["pageSize"]) for _, _, p, params in seen if p == path)
+        answers[path] = {"data": answers[path]["data"] * min(total, size), "meta": {"totalItems": total}}
+        return run(answers=answers)
+
+    assert report(1) == report(2) == report(19)
 
 
 def test_counts_are_coarse_ranges():

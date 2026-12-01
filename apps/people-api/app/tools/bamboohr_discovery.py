@@ -7,7 +7,9 @@ from that host only, in the smallest useful page and date range.
 
 Everything from BambooHR is untrusted. Only values and key names on the fixed lists below are
 printed; anything else becomes OTHER. Names set by an administrator are only sorted into
-fixed categories. Counts are coarse ranges, so a hidden number cannot be worked out.
+fixed categories. Counts are coarse ranges, and how often a value occurs is never shown. For
+leave requests, only whether they can be read is printed. With few schedules, shifts or
+holidays, the values present can still describe a small group, so treat the report as internal.
 """
 
 from __future__ import annotations
@@ -38,8 +40,6 @@ LEAVE_SOURCES = frozenset({"internal", "remote", "external"})
 WEEKDAYS = frozenset({"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"})
 SHIFT_STATUSES = frozenset({"planned", "published", "cancelled", "deleted"})
 AUDIENCES = frozenset({"ALL_EMPLOYEES", "FILTERED", "SPECIFIC_EMPLOYEES"})
-REQUEST_UNITS = frozenset({"HOURS", "DAYS"})
-REQUEST_STATUSES = frozenset({"REQUESTED", "APPROVED", "DENIED", "CANCELED"})
 COUNTRIES = frozenset({"US", "GB", "AU", "LK", "NZ"})
 TIME_ZONES = frozenset(available_timezones())
 SCHEDULE_KEYS = frozenset({"id", "name", "locationId", "timezone", "startOfWeek", "employeeIds", "updatedAt", "deletedAt"})
@@ -48,10 +48,6 @@ SHIFT_KEYS = frozenset(
     | {"recurrenceDtstart", "recurrenceDtend", "recurrenceUntil", "employeeIds", "updatedAt", "deletedAt"}
 )
 HOLIDAY_KEYS = frozenset({"id", "startDate", "endDate", "countryCodes", "audience", "deletedAt"})
-REQUEST_KEYS = frozenset(
-    {"id", "employeeId", "categoryId", "startDate", "endDate", "amount", "unit", "status", "requestedAt"}
-    | {"dailyAmounts", "employeeNote", "managerNote", "statusUpdatedAt", "statusUpdatedBy"}
-)
 
 # Administrator-set names are matched against these, never printed.
 CATEGORIES = {
@@ -254,20 +250,14 @@ def holidays(reader: Reader, now: datetime) -> dict:
     }
 
 
-def leave_requests(reader: Reader, now: datetime) -> dict:
-    """One approved request in a 30-day window. It shows whether approved leave can be read and
-    in what shape, which the metadata does not. Note fields cannot be left out of the response."""
-    start, end = now.date().isoformat(), (now + timedelta(days=30)).date().isoformat()
-    params = {"filter": f"status eq 'approved' and startDate ge '{start}' and endDate le '{end}'", "pageSize": "1"}
-    body = reader.get("time-off/requests", params)
-    rows = _rows(body)
-    return {
-        **_page(body, rows),
-        "keys": keys(rows, REQUEST_KEYS),
-        "statuses": present((r.get("status") for r in rows), REQUEST_STATUSES),
-        "units": present((r.get("unit") for r in rows), REQUEST_UNITS),
-        "has_daily_amounts": any(_items(r.get("dailyAmounts")) for r in rows),
-    }
+def leave_requests(reader: Reader) -> dict:
+    """Whether leave requests can be read, and nothing else. No record is needed: the filter covers
+    one day in 1900, so none should match. The response must be JSON but is not inspected, so no
+    record, or whether one came back, can change the output. The shape comes from the docs."""
+    day = "1900-01-01"
+    params = {"filter": f"status eq 'approved' and startDate ge '{day}' and endDate le '{day}'", "pageSize": "1"}
+    reader.get("time-off/requests", params)
+    return {}
 
 
 def _run(checks: list[tuple[str, Callable[[], dict]]]) -> dict[str, dict]:
@@ -309,7 +299,7 @@ def read_records(reader: Reader, now: datetime) -> dict[str, dict]:
     return report | _run(
         [
             ("holidays", lambda: holidays(reader, now)),
-            ("leave_requests", lambda: leave_requests(reader, now)),
+            ("leave_requests", lambda: leave_requests(reader)),
         ]
     )
 
