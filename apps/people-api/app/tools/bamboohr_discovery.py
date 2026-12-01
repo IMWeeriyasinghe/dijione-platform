@@ -10,6 +10,9 @@ printed; anything else becomes OTHER. Names set by an administrator are only sor
 fixed categories. Counts are coarse ranges, and how often a value occurs is never shown. For
 leave requests, only whether they can be read is printed. With few schedules, shifts or
 holidays, the values present can still describe a small group, so treat the report as internal.
+
+``--setting-names`` is the one exception, approved by the owner on 2026-12-02. It reads metadata
+only and prints the names of matching settings (see ``setting_names``).
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import sys
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -31,6 +35,7 @@ COMPANY_TEMPLATE = "https://{subdomain}.bamboohr.com/api/v1"
 SUBDOMAIN = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
 METADATA_PATHS = frozenset({"meta/fields", "meta/tables", "meta/time_off/types"})
+SETTINGS_PATHS = frozenset({"meta/lists"})  # read only with --setting-names
 RECORD_PATHS = frozenset({"scheduling/schedules", "scheduling/shifts", "holidays", "time-off/requests"})
 
 # Documented values and record keys (BambooHR public API reference, read 2026-12-01).
@@ -110,7 +115,7 @@ class Reader:
         )
 
     def get(self, path: str, params: dict[str, str] | None = None) -> Any:
-        if path not in METADATA_PATHS | RECORD_PATHS:
+        if path not in METADATA_PATHS | SETTINGS_PATHS | RECORD_PATHS:
             raise DiscoveryError("REFUSED_PATH")
         try:
             response = self._http.get(f"{self._base}/{path}", params=params)
@@ -315,7 +320,95 @@ def discover(readers: dict[str, Reader], now: datetime) -> dict:
     }
 
 
-def main() -> int:
+# --- Setting names (owner-approved, 2026-12-02) --------------------------------------------
+# With --setting-names, and only then, the tool prints the names of matching company settings:
+# fields, table columns and list options. It reads metadata only, never employee records.
+
+SETTING_NAMES_FLAG = "--setting-names"
+NAME_LIMIT = 80
+
+
+def clean(value: Any) -> str:
+    """A setting name as plain, single-line text. Anything that is not a string or number is OTHER."""
+    if isinstance(value, bool) or not isinstance(value, str | int):
+        return "OTHER"
+    text = re.sub(r"[\x00-\x1f\x7f]", " ", str(value)).strip()
+    return text[:NAME_LIMIT] + ("…" if len(text) > NAME_LIMIT else "")
+
+
+def _setting(row: dict) -> dict:
+    return {k: clean(row.get(k)) for k in ("id", "name", "alias")} | {"type": listed(row.get("type"), FIELD_TYPES)}
+
+
+def setting_names(reader: Reader) -> dict:
+    """Names of the fields, table columns and list options in the shift, working-time, time zone
+    and holiday categories, and whether each matching table has a date column."""
+    report: dict[str, Any] = {}
+    list_fields: set[str] = set()
+
+    def checked(name: str, read: Callable[[], Any]) -> None:
+        try:
+            report[name] = read()
+        except DiscoveryError as exc:
+            report[name] = {"status": str(exc)}
+        except Exception:  # noqa: BLE001 - a message could hold a setting value
+            report[name] = {"status": "UNEXPECTED_ERROR"}
+
+    def fields_read() -> list[dict]:
+        found = []
+        for row in _rows(reader.get("meta/fields")):
+            labels = categories(row.get("name"), row.get("alias"))
+            if labels:
+                found.append(_setting(row) | {"categories": sorted(labels)})
+                if row.get("type") == "list":
+                    list_fields.add(clean(row.get("id")))
+        return found
+
+    def tables_read() -> list[dict]:
+        found = []
+        for row in _rows(reader.get("meta/tables")):
+            columns = [c for c in _items(row.get("fields")) if isinstance(c, dict)]
+            matched = [c for c in columns if categories(c.get("name"), c.get("alias"))]
+            if not matched and not categories(row.get("alias")):
+                continue
+            for column in matched:
+                if column.get("type") == "list":
+                    list_fields.add(clean(column.get("id")))
+            found.append(
+                {
+                    "table": clean(row.get("alias")),
+                    "has_date_column": any(c.get("type") == "date" for c in columns),
+                    "columns": [_setting(c) | {"categories": sorted(categories(c.get("name"), c.get("alias")))} for c in matched],
+                }
+            )
+        return found
+
+    def lists_read() -> list[dict]:
+        found = []
+        for row in _rows(reader.get("meta/lists")):
+            if clean(row.get("fieldId")) not in list_fields and not categories(row.get("name"), row.get("alias")):
+                continue
+            options = [o for o in _items(row.get("options")) if isinstance(o, dict)]
+            found.append(
+                {
+                    "field_id": clean(row.get("fieldId")),
+                    "name": clean(row.get("name")),
+                    "options": [{"name": clean(o.get("name")), "archived": o.get("archived") == "yes"} for o in options],
+                }
+            )
+        return found
+
+    checked("fields", fields_read)
+    checked("tables", tables_read)
+    checked("lists", lists_read)
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args not in ([], [SETTING_NAMES_FLAG]):
+        print(json.dumps({"status": "UNKNOWN_ARGUMENT"}))
+        return 2
     # httpx logs full request URLs, which would include the subdomain and schedule IDs.
     for name in ("httpx", "httpcore"):
         logging.getLogger(name).setLevel(logging.CRITICAL + 1)
@@ -327,8 +420,17 @@ def main() -> int:
             raise DiscoveryError("NOT_CONFIGURED")
         # The company host comes first: it is the one in BambooHR's current reference.
         hosts = ("company", "gateway")
-        readers = {h: Reader(h, settings.bamboohr_subdomain, settings.bamboohr_api_key) for h in hosts}
-        report = discover(readers, datetime.now(UTC))
+        if args == [SETTING_NAMES_FLAG]:
+            # Metadata only, from the first host that answers. No records are read in this mode.
+            report = {}
+            for host in hosts:
+                report = setting_names(Reader(host, settings.bamboohr_subdomain, settings.bamboohr_api_key))
+                if isinstance(report.get("fields"), list):
+                    report = {"host": host, **report}
+                    break
+        else:
+            readers = {h: Reader(h, settings.bamboohr_subdomain, settings.bamboohr_api_key) for h in hosts}
+            report = discover(readers, datetime.now(UTC))
     except DiscoveryError as exc:
         print(json.dumps({"status": str(exc)}))
         return 1
