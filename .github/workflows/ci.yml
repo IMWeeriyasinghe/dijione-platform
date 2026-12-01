@@ -174,7 +174,8 @@ jobs:
                   {"service": "recruitment-api", "db": "recruitment_dev"},
                   {"service": "people-api", "db": "people_dev"},
                   {"service": "commercial-api", "db": "commercial_dev"},
-                  {"service": "birthday-api", "db": "birthday_dev"}
+                  {"service": "birthday-api", "db": "birthday_dev"},
+                  {"service": "atwork-api", "db": "atwork_dev"}
                 ]
               },
               "removal-api": {
@@ -420,6 +421,9 @@ jobs:
       EMAIL_SENDING_MODE: mock
       # psycopg 3 dialect — the same URL shape deploy/README.md documents.
       DATABASE_URL: postgresql+psycopg://dijione:dijione@localhost:5432/${{ matrix.db }}
+      # atwork-api's tests drop every table, so they ignore DATABASE_URL and use PostgreSQL
+      # only when this is set. Without it, they would pass on SQLite. Other services ignore it.
+      ATWORK_TEST_DATABASE_URL: postgresql+psycopg://dijione:dijione@localhost:5432/${{ matrix.db }}
     steps:
       - uses: actions/checkout@v5
 
