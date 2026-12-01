@@ -360,7 +360,8 @@ def test_errors_print_only_a_fixed_code(error, code):
 
 
 def settings(**over) -> SimpleNamespace:
-    return SimpleNamespace(**{"integrations_mode": "live", "bamboohr_api_key": KEY, "bamboohr_subdomain": SUB, **over})
+    base = {"integrations_mode": "live", "app_env": "development", "bamboohr_api_key": KEY, "bamboohr_subdomain": SUB}
+    return SimpleNamespace(**{**base, **over})
 
 
 @pytest.fixture()
@@ -532,3 +533,54 @@ def test_the_command_with_the_flag_reads_no_records(monkeypatch, capsys, http_lo
     assert not {p for _, _, p, _ in seen} & tool.RECORD_PATHS
     for secret in (KEY, SUB, "bamboohr.com"):
         assert secret not in out.out + out.err
+
+
+def test_settings_outside_the_approved_categories_are_not_printed():
+    answers = copy.deepcopy(SETTINGS)
+    answers["meta/fields"].append({"id": 4003, "name": "Time Zone", "alias": "tz", "type": "list"})
+    answers["meta/tables"].append({"alias": "customShiftTable", "fields": [{"id": 7, "name": PERSON, "type": "text"}]})
+    answers["meta/lists"].append({"fieldId": 4003, "name": "Time Zone", "options": [{"name": PERSON, "archived": "no"}]})
+    answers["meta/lists"].append({"fieldId": 8, "name": "Shift Teams", "options": [{"name": PERSON, "archived": "no"}]})
+    report = tool.setting_names(settings_reader(answers=answers))
+    text = json.dumps(report)
+    assert PERSON not in text and "Time Zone" not in text and "customShiftTable" not in text and "Shift Teams" not in text
+    assert [f["id"] for f in report["fields"]] == ["4001", "4002"]
+
+
+@pytest.mark.parametrize("hidden", ["\u202e", "\u200b", "\x85", "\ufeff", "\u2066"])
+def test_hidden_characters_are_removed(hidden):
+    answers = copy.deepcopy(SETTINGS)
+    answers["meta/fields"][0]["name"] = f"Shi{hidden}ft"
+    name = tool.setting_names(settings_reader(answers=answers))["fields"][0]["name"]
+    assert hidden not in name and name == "Shi ft"
+
+
+@pytest.mark.parametrize("env", ["uat", "prod", "production", ""])
+def test_setting_names_runs_only_in_dev(monkeypatch, capsys, http_loggers, env):
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("no reader may be created outside DEV")
+
+    monkeypatch.setattr(tool, "get_settings", lambda: settings(app_env=env))
+    monkeypatch.setattr(tool, "Reader", refuse)
+    assert tool.main(["--setting-names"]) == 1
+    assert json.loads(capsys.readouterr().out) == {"status": "SETTING_NAMES_DEV_ONLY"}
+
+
+def test_the_default_report_still_runs_outside_dev(monkeypatch, capsys, http_loggers):
+    real = tool.Reader
+    monkeypatch.setattr(tool, "get_settings", lambda: settings(app_env="uat"))
+    monkeypatch.setattr(tool, "Reader", lambda h, s, k: real(h, s, k, transport=transport()))
+    assert tool.main([]) == 0
+    assert "records_host" in json.loads(capsys.readouterr().out)
+
+
+def test_setting_names_falls_back_to_the_gateway_host(monkeypatch, capsys, http_loggers):
+    seen = []
+    real = tool.Reader
+    fake = transport(seen=seen, answers={**ANSWERS, **SETTINGS}, refuse={"company": {"meta/fields"}})
+    monkeypatch.setattr(tool, "get_settings", settings)
+    monkeypatch.setattr(tool, "Reader", lambda h, s, k: real(h, s, k, transport=fake))
+    assert tool.main(["--setting-names"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["host"] == "gateway" and report["fields"][0]["name"] == "Shift"
+    assert not {p for _, _, p, _ in seen} & tool.RECORD_PATHS

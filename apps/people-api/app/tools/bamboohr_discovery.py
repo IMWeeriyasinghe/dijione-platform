@@ -11,8 +11,9 @@ fixed categories. Counts are coarse ranges, and how often a value occurs is neve
 leave requests, only whether they can be read is printed. With few schedules, shifts or
 holidays, the values present can still describe a small group, so treat the report as internal.
 
-``--setting-names`` is the one exception, approved by the owner on 2026-12-02. It reads metadata
-only and prints the names of matching settings (see ``setting_names``).
+``--setting-names`` is the one exception. The owner approved one run in DEV on 2026-12-02; any
+other run needs new approval. It works only when APP_ENV is "development", reads metadata only,
+and prints the names of shift, working-time and holiday settings (see ``setting_names``).
 """
 
 from __future__ import annotations
@@ -320,19 +321,27 @@ def discover(readers: dict[str, Reader], now: datetime) -> dict:
     }
 
 
-# --- Setting names (owner-approved, 2026-12-02) --------------------------------------------
-# With --setting-names, and only then, the tool prints the names of matching company settings:
-# fields, table columns and list options. It reads metadata only, never employee records.
+# --- Setting names ----------------------------------------------------------------------
+# Approved by the owner on 2026-12-02 for one run in DEV; any other run needs new approval.
+# With --setting-names, and only in DEV, the tool prints the names of shift, working-time and
+# holiday settings: fields, table columns and their list options. Metadata only, no records.
 
 SETTING_NAMES_FLAG = "--setting-names"
 NAME_LIMIT = 80
+SETTING_CATEGORIES = frozenset({"SHIFT_OR_SCHEDULE", "WORKING_TIME", "HOLIDAY_OR_CALENDAR"})
+# Control characters, and invisible format characters that can disguise text (such as U+202E).
+HIDDEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
+
+
+def setting_categories(*names: Any) -> set[str]:
+    return categories(*names) & SETTING_CATEGORIES
 
 
 def clean(value: Any) -> str:
     """A setting name as plain, single-line text. Anything that is not a string or number is OTHER."""
     if isinstance(value, bool) or not isinstance(value, str | int):
         return "OTHER"
-    text = re.sub(r"[\x00-\x1f\x7f]", " ", str(value)).strip()
+    text = re.sub(r"\s+", " ", HIDDEN.sub(" ", str(value))).strip()
     return text[:NAME_LIMIT] + ("…" if len(text) > NAME_LIMIT else "")
 
 
@@ -341,8 +350,8 @@ def _setting(row: dict) -> dict:
 
 
 def setting_names(reader: Reader) -> dict:
-    """Names of the fields, table columns and list options in the shift, working-time, time zone
-    and holiday categories, and whether each matching table has a date column."""
+    """Names of the shift, working-time and holiday fields and table columns, the options of those
+    that are list fields, and whether each table with a matching column has a date column."""
     report: dict[str, Any] = {}
     list_fields: set[str] = set()
 
@@ -357,7 +366,7 @@ def setting_names(reader: Reader) -> dict:
     def fields_read() -> list[dict]:
         found = []
         for row in _rows(reader.get("meta/fields")):
-            labels = categories(row.get("name"), row.get("alias"))
+            labels = setting_categories(row.get("name"), row.get("alias"))
             if labels:
                 found.append(_setting(row) | {"categories": sorted(labels)})
                 if row.get("type") == "list":
@@ -368,8 +377,8 @@ def setting_names(reader: Reader) -> dict:
         found = []
         for row in _rows(reader.get("meta/tables")):
             columns = [c for c in _items(row.get("fields")) if isinstance(c, dict)]
-            matched = [c for c in columns if categories(c.get("name"), c.get("alias"))]
-            if not matched and not categories(row.get("alias")):
+            matched = [c for c in columns if setting_categories(c.get("name"), c.get("alias"))]
+            if not matched:
                 continue
             for column in matched:
                 if column.get("type") == "list":
@@ -378,7 +387,10 @@ def setting_names(reader: Reader) -> dict:
                 {
                     "table": clean(row.get("alias")),
                     "has_date_column": any(c.get("type") == "date" for c in columns),
-                    "columns": [_setting(c) | {"categories": sorted(categories(c.get("name"), c.get("alias")))} for c in matched],
+                    "columns": [
+                        _setting(c) | {"categories": sorted(setting_categories(c.get("name"), c.get("alias")))}
+                        for c in matched
+                    ],
                 }
             )
         return found
@@ -386,7 +398,7 @@ def setting_names(reader: Reader) -> dict:
     def lists_read() -> list[dict]:
         found = []
         for row in _rows(reader.get("meta/lists")):
-            if clean(row.get("fieldId")) not in list_fields and not categories(row.get("name"), row.get("alias")):
+            if clean(row.get("fieldId")) not in list_fields:
                 continue
             options = [o for o in _items(row.get("options")) if isinstance(o, dict)]
             found.append(
@@ -421,6 +433,8 @@ def main(argv: list[str] | None = None) -> int:
         # The company host comes first: it is the one in BambooHR's current reference.
         hosts = ("company", "gateway")
         if args == [SETTING_NAMES_FLAG]:
+            if settings.app_env != "development":
+                raise DiscoveryError("SETTING_NAMES_DEV_ONLY")
             # Metadata only, from the first host that answers. No records are read in this mode.
             report = {}
             for host in hosts:
