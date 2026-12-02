@@ -56,6 +56,13 @@ class WorkforceDirectoryClient:
         email. Unmatched and ambiguous emails are omitted. At most 500 per call."""
         return self._post("/api/people/workforce-directory/work-schedules", json={"emails": emails})
 
+    def calendar(self, bamboohr_ids: list[str], date_from: str, date_to: str) -> list[dict]:
+        """Holiday coverage and the holiday / approved-leave days per employee (max 500, 62 days)."""
+        return self._post(
+            "/api/people/workforce-directory/calendar",
+            json={"bamboohr_ids": bamboohr_ids, "date_from": date_from, "date_to": date_to},
+        )
+
     def client_counts(self) -> list[dict]:
         """``client`` and ``active_count`` rows. Raises on HTTP error."""
         return self._get("/api/people/workforce-directory/client-counts").json()

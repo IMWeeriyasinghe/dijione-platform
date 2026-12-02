@@ -30,3 +30,14 @@ def get_bamboohr_workforce_client() -> BambooHRWorkforceClient:
     from app.integrations.bamboohr.workforce_http_client import BambooHRWorkforceHttpClient
 
     return BambooHRWorkforceHttpClient()  # raises WorkforceSourceNotConfiguredError if unconfigured
+
+
+def get_bamboohr_calendar_client():
+    """Holidays, list options and approved leave. Read-only; never writes to BambooHR."""
+    if get_settings().integrations_mode == "mock":
+        from app.integrations.bamboohr.calendar_mock_client import MockBambooHRCalendarClient
+
+        return MockBambooHRCalendarClient()
+    from app.integrations.bamboohr.calendar_http_client import BambooHRCalendarHttpClient
+
+    return BambooHRCalendarHttpClient()
