@@ -91,6 +91,7 @@ export type MissedCheckout = {
 export type Overview = {
   date: string; time_zone: string; server_time: string; working_count: number; on_break_count: number;
   completed_today: number; exception_count: number; pending_corrections: number | null; totals: Totals;
+  schedule_counts?: Record<string, number>; open_past_shift_end?: number;
   working: LiveEmployee[]; on_break: LiveEmployee[];
   completed: { platform_user_id: number; employee_name: string; session: Session }[];
   exceptions: MissedCheckout[];
@@ -117,8 +118,25 @@ export type ReportSummary = {
 };
 export type Settings = {
   enabled_work_modes: WorkMode[]; business_time_zone: string; missed_checkout_hours: number;
-  time_format: "24h" | "12h"; default_history_days: number; version: number;
+  time_format: "24h" | "12h"; default_history_days: number; grace_minutes?: number; version: number;
 };
+export type LateMissingItem = {
+  platform_user_id: number; employee_name: string; work_date: string; status: string; reason: string | null;
+  shift: string | null; time_zone: string | null; expected_start: string | null; expected_end: string | null;
+  check_in_at: string | null; late_minutes: number | null; grace_minutes: number; holiday_calendar: string | null;
+  session_id: string | null;
+};
+export type LateMissingReport = {
+  date_from: string; date_to: string; total: number; limit: number; offset: number;
+  by_status: Record<string, number>; items: LateMissingItem[];
+};
+export type MySchedule = {
+  available: boolean; status: string; reason: string | null; work_date: string | null; kind: string | null;
+  shift: string | null; time_zone: string | null; holiday_calendar: string | null; expected_start: string | null;
+  expected_end: string | null; ends_next_day: boolean; grace_minutes: number | null; check_in_at: string | null;
+  late_minutes: number | null; server_time: string;
+};
+export type LeaveOptions = { writes_enabled: boolean; message: string };
 export type ReportFilters = { date_from?: string; date_to?: string; user_id?: string; work_mode?: string; client?: string; q?: string };
 export type ReportSortParams = { sort_by?: string; sort_dir?: "asc" | "desc" };
 export type SessionReportItem = { platform_user_id: number; employee_name: string; session: Session; period_totals: Totals };
@@ -131,6 +149,10 @@ const M = "/api/atwork/management";
 
 export const attendance = {
   policy: () => json<Policy>(`${A}/policy`),
+  schedule: () => json<MySchedule>(`${A}/schedule`),
+  leaveOptions: () => json<LeaveOptions>(`${A}/leave/options`),
+  requestLeave: (body: { date_from: string; date_to: string; note?: string; client_request_id: string }) =>
+    post<unknown>(`${A}/leave-requests`, body),
   status: () => json<Status>(`${A}/status`),
   today: () => json<Today>(`${A}/today`),
   history: (p: RangeParams) => json<History>(`${A}/history${qs(p)}`),
@@ -162,6 +184,8 @@ export const management = {
   report: (p: ReportFilters & ReportSortParams & { limit?: number; offset?: number }) => json<ReportSummary>(`${M}/reports/summary${qs(p)}`),
   reportSessions: (p: ReportFilters & ReportSortParams & { limit?: number; offset?: number }) => json<SessionsReport>(`${M}/reports/sessions${qs(p)}`),
   missed: (p: ReportFilters) => json<{ threshold_hours: number; total: number; items: MissedCheckout[] }>(`${M}/reports/missed-checkouts${qs(p)}`),
+  lateMissing: (p: ReportFilters & { status?: string; limit?: number; offset?: number }) =>
+    json<LateMissingReport>(`${M}/reports/late-missing${qs(p)}`),
   correctionReport: (p: ReportFilters) => json<{ total: number; by_status: Record<string, number> }>(`${M}/reports/corrections${qs(p)}`),
   analytics: (p: { date_from?: string; date_to?: string }) => json<Analytics>(`${M}/analytics${qs(p)}`),
   bps: () => json<{ items: BPGrant[] }>(`${M}/bp`),
@@ -175,7 +199,7 @@ export const management = {
     send(`${M}/bp/${bp_user_id}/scope/${employee_user_id}`, { method: "DELETE" }),
   settings: () => json<Settings>(`${M}/settings`),
   saveSettings: (body: Settings) => json<Settings>(`${M}/settings`, { method: "PUT", body: JSON.stringify(body) }),
-  async download(report: string, format: "csv" | "xlsx", filters: ReportFilters & { q?: string }) {
+  async download(report: string, format: "csv" | "xlsx", filters: ReportFilters & { q?: string; status?: string }) {
     const res = await send(`${M}/reports/export${qs({ report, format, ...filters })}`);
     const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? `dijiatwork-${report}.${format}`;
     const url = URL.createObjectURL(await res.blob());
@@ -203,6 +227,7 @@ const MESSAGES: Record<string, string> = {
   SESSION_OVERLAP: "These times overlap another attendance session.",
   CORRECTION_STALE: "The session changed after this request was made. Reject it and ask the employee for a new one.",
   CORRECTION_NOT_PENDING: "This request has already been decided or withdrawn.",
+  LEAVE_WRITES_DISABLED: "Sending leave requests to BambooHR is turned off. Request leave in BambooHR as usual.",
   PREVIOUS_SESSION_UNRESOLVED: "Finish your previous workday first: send a new check-out request for it.",
   SELF_DECISION_FORBIDDEN: "You cannot decide a correction to your own attendance.",
   SETTINGS_CONFLICT: "Someone else changed the settings. Reload them and try again.",

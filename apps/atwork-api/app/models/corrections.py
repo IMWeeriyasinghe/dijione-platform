@@ -76,6 +76,8 @@ class AtworkSettings(Base):
     missed_checkout_hours: Mapped[int] = mapped_column(Integer)
     time_format: Mapped[str] = mapped_column(String(8))
     default_history_days: Mapped[int] = mapped_column(Integer)
+    # Minutes after a scheduled start before a check-in counts as late (exactly at grace is on time).
+    grace_minutes: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
     updated_by_user_id: Mapped[int] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
     version: Mapped[int] = mapped_column(Integer, nullable=False)

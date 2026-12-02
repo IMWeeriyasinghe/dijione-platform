@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     # Previous-day sessions: a check-out correction on an earlier day's open session frees the
     # next check-in. Off by default; turn on only once code that reads pending sessions is live.
     pending_sessions_enabled: bool = False
+    # Schedule-based reminders (late check-in, shift end). Empty = off. ISO 8601 UTC instant; only
+    # shifts starting at or after it qualify, so turning reminders on never sends a backlog.
+    schedule_reminders_start_at: str = ""
 
     @property
     def is_sqlite(self) -> bool:

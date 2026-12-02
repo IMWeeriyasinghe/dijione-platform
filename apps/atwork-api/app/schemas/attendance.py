@@ -107,3 +107,41 @@ class PolicyOut(BaseModel):
     time_format: str
     default_history_days: int
     server_time: datetime
+
+
+class MyScheduleOut(BaseModel):
+    """Today's Schedule. ``status`` is a report status or a live state (NOT_DUE,
+    NOT_CHECKED_IN_YET). No default shift is ever shown: no snapshot means ``available`` False."""
+
+    available: bool
+    status: str
+    reason: str | None = None
+    work_date: date | None = None
+    kind: str | None = None  # SCHEDULED | NON_WORKING | HOLIDAY | APPROVED_LEAVE | UNAVAILABLE
+    shift: str | None = None
+    time_zone: str | None = None
+    holiday_calendar: str | None = None
+    expected_start: datetime | None = None
+    expected_end: datetime | None = None
+    ends_next_day: bool = False
+    grace_minutes: int | None = None
+    check_in_at: datetime | None = None
+    late_minutes: int | None = None
+    server_time: datetime
+
+
+class LeaveOptionsOut(BaseModel):
+    writes_enabled: bool
+    message: str
+
+
+class LeaveRequestIn(BaseModel):
+    """The caller's own leave only: there is deliberately no employee field."""
+
+    model_config = {"extra": "forbid"}
+
+    date_from: date
+    date_to: date
+    part_of_day: Literal["FULL_DAY"] = "FULL_DAY"
+    note: str | None = Field(default=None, max_length=500)
+    client_request_id: str = Field(min_length=8, max_length=64)

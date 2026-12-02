@@ -19,9 +19,28 @@ def run_notifications(
     db: Session = Depends(get_db), policy: AttendancePolicy = Depends(get_policy), clock: Clock = Depends(get_clock)
 ) -> dict:
     now = clock()
+    schedules_result = _refresh_schedules(db, policy, now)
     mail = get_mail_client()
     queued = notifications.enqueue_scheduled(db, policy, now, mail)
-    return {"queued": queued, "delivery": notifications.deliver_pending(db, notifications.platform_client(), now)}
+    return {
+        "schedules": schedules_result,
+        "queued": queued,
+        "delivery": notifications.deliver_pending(db, notifications.platform_client(), now),
+    }
+
+
+def _refresh_schedules(db: Session, policy: AttendancePolicy, now) -> dict:
+    """People API down: keep every snapshot as it is, and still freeze shifts that started."""
+    from app.services import schedules
+    from app.services.workforce_client import WorkforceUnavailable
+
+    try:
+        return schedules.refresh(db, policy, now)
+    except WorkforceUnavailable:
+        db.rollback()
+        frozen = schedules.freeze_due(db, now)
+        db.commit()
+        return {"error": "PEOPLE_UNAVAILABLE", "frozen": frozen}
 
 
 @router.post("/notifications/retry-failed")

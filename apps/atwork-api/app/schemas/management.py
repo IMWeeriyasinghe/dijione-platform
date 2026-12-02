@@ -46,6 +46,10 @@ class OverviewOut(BaseModel):
     on_break: list[LiveEmployeeOut]
     completed: list[CompletedSessionOut]
     exceptions: list[MissedCheckoutOut]
+    # Today's scheduled occurrences by status, within the caller's scope (link: Late & Missing).
+    schedule_counts: dict[str, int] = {}
+    # Open sessions whose matched shift has ended.
+    open_past_shift_end: int = 0
 
 
 class EmployeeOut(BaseModel):
@@ -165,6 +169,7 @@ class SettingsOut(BaseModel):
     missed_checkout_hours: int
     time_format: Literal["24h", "12h"]
     default_history_days: int
+    grace_minutes: int = 5
     version: int
 
 
@@ -174,6 +179,8 @@ class SettingsIn(BaseModel):
     missed_checkout_hours: int = Field(ge=1, le=72)
     time_format: Literal["24h", "12h"]
     default_history_days: int = Field(ge=7, le=90)
+    # Optional: leaving it out keeps the current value.
+    grace_minutes: int | None = Field(default=None, ge=0, le=60)
     version: int = Field(ge=0)
 
 
@@ -234,3 +241,30 @@ class WorkforceSearchResultOut(BaseModel):
     display_name: str
     work_email: str
     department: str
+
+
+class LateMissingItemOut(BaseModel):
+    platform_user_id: int
+    employee_name: str
+    work_date: date
+    status: str
+    reason: str | None = None
+    shift: str | None = None
+    time_zone: str | None = None
+    expected_start: datetime | None = None
+    expected_end: datetime | None = None
+    check_in_at: datetime | None = None
+    late_minutes: int | None = None
+    grace_minutes: int
+    holiday_calendar: str | None = None
+    session_id: str | None = None
+
+
+class LateMissingReportOut(BaseModel):
+    date_from: date
+    date_to: date
+    total: int
+    limit: int
+    offset: int
+    by_status: dict[str, int]
+    items: list[LateMissingItemOut]

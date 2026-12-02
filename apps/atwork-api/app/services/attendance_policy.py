@@ -20,6 +20,7 @@ from app.models.corrections import AtworkSettings
 DEFAULT_MISSED_CHECKOUT_HOURS = 12
 DEFAULT_TIME_FORMAT = "24h"
 DEFAULT_HISTORY_DAYS = 30
+DEFAULT_GRACE_MINUTES = 5
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class AttendancePolicy:
     time_format: str = DEFAULT_TIME_FORMAT
     default_history_days: int = DEFAULT_HISTORY_DAYS
     settings_version: int = 0
+    grace_minutes: int = DEFAULT_GRACE_MINUTES
 
     @property
     def zone(self) -> ZoneInfo:
@@ -61,4 +63,5 @@ def get_policy(db: Session = Depends(get_db)) -> AttendancePolicy:
         time_format=row.time_format,
         default_history_days=row.default_history_days,
         settings_version=row.version,
+        grace_minutes=row.grace_minutes if row.grace_minutes is not None else DEFAULT_GRACE_MINUTES,
     )

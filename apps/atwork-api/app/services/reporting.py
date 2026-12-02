@@ -4,6 +4,7 @@ import csv
 import io
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
@@ -182,7 +183,9 @@ class Reporting:
     def local_iso(self, value: str | None) -> datetime | None:
         return self.local(datetime.fromisoformat(value)) if value else None
 
-    def table(self, report: str, flt: ReportFilter, *, name_filter: str | None = None) -> tuple[list[str], list[list]]:
+    def table(
+        self, report: str, flt: ReportFilter, *, name_filter: str | None = None, status: str | None = None
+    ) -> tuple[list[str], list[list]]:
         if report == "employee_summary":
             head = [
                 "Employee",
@@ -303,6 +306,40 @@ class Reporting:
                 for i in items
             ]
             return head, rows
+        if report == "late_missing":
+            from app.services import schedules
+
+            items = schedules.report_rows(self.db, flt, self.now, status)
+            names = employee_names(self.db, {r["platform_user_id"] for r in items})
+            if name_filter:
+                nf = name_filter.strip().lower()
+                items = [r for r in items if nf in display_name(names, r["platform_user_id"]).lower()]
+            items = schedules.sort_rows(items, lambda uid: display_name(names, uid))
+            head = ["Employee", "User ID", "Work date", "Status", "Shift", "Shift time zone", "Expected start",
+                    "Expected end", "Check-in", "Late minutes", "Grace minutes", "Holiday calendar", "Reason"]
+
+            def shift_local(value, zone):
+                return value.astimezone(ZoneInfo(zone)).replace(tzinfo=None) if value and zone else None
+
+            rows = [
+                [
+                    display_name(names, r["platform_user_id"]),
+                    r["platform_user_id"],
+                    r["work_date"],
+                    STATUS_LABELS.get(r["status"], r["status"]),
+                    r["shift"] or "",
+                    r["time_zone"] or "",
+                    shift_local(r["expected_start"], r["time_zone"]),
+                    shift_local(r["expected_end"], r["time_zone"]),
+                    shift_local(r["check_in_at"], r["time_zone"]),
+                    r["late_minutes"] if r["late_minutes"] is not None else "",
+                    r["grace_minutes"],
+                    r["holiday_calendar"] or "",
+                    r["reason"] or "",
+                ]
+                for r in items
+            ]
+            return head, rows
         raise AttendanceError("INVALID_REPORT", "Unknown report.", 422)
 
 
@@ -322,6 +359,18 @@ _REPORTS = {
     "employee_summary": ("Employee Summary Report", "Employee_Summary"),
     "missed_checkouts": ("Missed Check-out Report", "Missed_Checkout"),
     "corrections": ("Correction Report", "Correction"),
+    "late_missing": ("Late & Missing Check-ins", "Late_Missing_Checkins"),
+}
+
+STATUS_LABELS = {
+    "ON_TIME": "On Time",
+    "LATE": "Late",
+    "MISSING": "Missing Check-in",
+    "APPROVED_LEAVE": "Approved Leave",
+    "HOLIDAY_OR_NON_WORKING": "Holiday / Non-working Day",
+    "SCHEDULE_UNAVAILABLE": "Schedule Unavailable",
+    "NOT_CHECKED_IN_YET": "Not Checked In Yet",
+    "NOT_DUE": "Not Due Yet",
 }
 _XLSX_DATE = "yyyy-mm-dd"
 _XLSX_DATETIME = "yyyy-mm-dd hh:mm:ss"

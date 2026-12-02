@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Card, EmptyState, LoadingState, MetricCard, PageHeader, StatusBadge } from "@dijione/design-system";
-import { AlertTriangle, CheckCircle2, ClipboardCheck, Coffee, Users } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardCheck, Coffee, Users, CalendarClock, Plane, Clock } from "lucide-react";
 import { OfflineBanner, Page, QueryError } from "@/components/ui";
 import { management, type LiveEmployee } from "@/lib/api";
 import { longDate, shortDuration, time, WORK_MODE_LABEL } from "@/lib/format";
@@ -49,6 +49,25 @@ function Screen() {
         {d.pending_corrections !== null ? <MetricCard label="Pending corrections" value={d.pending_corrections} icon={ClipboardCheck} href="/management/corrections" /> : <MetricCard label="Exceptions" value={d.exception_count} icon={AlertTriangle} />}
       </div>
       <p className="mt-4 text-sm text-dt-text-secondary">Today so far: gross {shortDuration(d.totals.gross_seconds)} · break {shortDuration(d.totals.break_seconds)} · net {shortDuration(d.totals.net_seconds)}{(d.totals.provisional_seconds ?? 0) > 0 && <span className="text-dt-warning"> · unverified {shortDuration(d.totals.provisional_seconds ?? 0)}, not included</span>}</p>
+      {d.schedule_counts && Object.keys(d.schedule_counts).length > 0 && (() => {
+        const c = d.schedule_counts;
+        const scheduled = (c.ON_TIME ?? 0) + (c.LATE ?? 0) + (c.MISSING ?? 0) + (c.NOT_CHECKED_IN_YET ?? 0) + (c.NOT_DUE ?? 0);
+        const link = (status?: string) => `/management/reports?tab=late_missing${status ? `&status=${status}` : ""}`;
+        return (
+          <section aria-label="Today's schedule" className="mt-6">
+            <h2 className="mb-3 text-sm font-semibold">Today&apos;s schedule</h2>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+              <MetricCard label="Scheduled" value={scheduled} icon={CalendarClock} href={link()} />
+              <MetricCard label="On time" value={c.ON_TIME ?? 0} icon={CheckCircle2} href={link("ON_TIME")} />
+              <MetricCard label="Late" value={c.LATE ?? 0} icon={AlertTriangle} href={link("LATE")} />
+              <MetricCard label="Not checked in" value={(c.MISSING ?? 0) + (c.NOT_CHECKED_IN_YET ?? 0)} icon={AlertTriangle} href={link("NOT_CHECKED_IN_YET")} />
+              <MetricCard label="On leave" value={c.APPROVED_LEAVE ?? 0} icon={Plane} href={link("APPROVED_LEAVE")} />
+              <MetricCard label="Open past shift end" value={d.open_past_shift_end ?? 0} icon={Clock} />
+            </div>
+            {(c.SCHEDULE_UNAVAILABLE ?? 0) > 0 && <p className="mt-2 text-xs text-dt-text-secondary">{c.SCHEDULE_UNAVAILABLE} with schedule unavailable are not counted as late or missing.</p>}
+          </section>
+        );
+      })()}
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <People title="Currently working" people={d.working} zone={d.time_zone} empty="Nobody is checked in right now." />
         <People title="On break" people={d.on_break} zone={d.time_zone} empty="Nobody is on a break right now." />

@@ -8,7 +8,8 @@ AtworkReminderEmailSent table for at-most-once per session+stage+channel.
 
 import logging
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from auth_client_py import PlatformClient
 from mail_client_py import MailClient, MailOutcome
@@ -324,6 +325,8 @@ def _enqueue_staged_reminders(
     names_map = employee_names(db, user_ids)
 
     s1_count = s2_count = s3_count = email_sent = 0
+    start_at = schedule_reminders_start(now)
+    shift_matched = _sessions_with_frozen_shift(db, sessions, start_at) if start_at else set()
 
     for session in sessions:
         sid = session.id
@@ -352,31 +355,33 @@ def _enqueue_staged_reminders(
         else:
             max_email_stage = 1
 
-        # Stage 1 (>= 10 h)
-        inapp_key1 = f"atwork:reminder:stage1:inapp:{sid}"
-        inapp_added = _enqueue_once(
-            db,
-            inapp_key1,
-            "ATWORK_REMINDER_STAGE1",
-            "Your work session is still active",
-            f"You have been checked in for over {STAGE1_HOURS} hours. If you have finished working, please check out.",
-            link,
-            user_id=uid,
-        )
-        s1_count += int(inapp_added)
+        # Stage 1 is replaced by the shift-end reminder when the session matches a frozen shift.
+        if sid not in shift_matched:
+            # Stage 1 (>= 10 h)
+            inapp_key1 = f"atwork:reminder:stage1:inapp:{sid}"
+            inapp_added = _enqueue_once(
+                db,
+                inapp_key1,
+                "ATWORK_REMINDER_STAGE1",
+                "Your work session is still active",
+                f"You have been checked in for over {STAGE1_HOURS} hours. If you have finished working, please check out.",
+                link,
+                user_id=uid,
+            )
+            s1_count += int(inapp_added)
 
-        if max_email_stage == 1:
-            email_row = _claim_email(db, sid, 1, recipient or "")
-            if email_row and email_row.recipient_email:
-                subject, html = render_stage1_email(
-                    employee_name=full_name,
-                    check_in_at=check_in,
-                    zone=zone,
-                    zone_name=zone_name,
-                    app_url=settings.atwork_app_url,
-                )
-                if _send_email(db, mail, email_row, subject, html, now):
-                    email_sent += 1
+            if max_email_stage == 1:
+                email_row = _claim_email(db, sid, 1, recipient or "")
+                if email_row and email_row.recipient_email:
+                    subject, html = render_stage1_email(
+                        employee_name=full_name,
+                        check_in_at=check_in,
+                        zone=zone,
+                        zone_name=zone_name,
+                        app_url=settings.atwork_app_url,
+                    )
+                    if _send_email(db, mail, email_row, subject, html, now):
+                        email_sent += 1
 
         # Stage 2 (>= policy.missed_checkout_hours)
         if elapsed_hours >= stage2_hours:
@@ -554,6 +559,8 @@ def enqueue_scheduled(db: Session, policy: AttendancePolicy, now: datetime, mail
             watermark,
         )
 
+    scheduled = _enqueue_schedule_reminders(db, now)
+
     # Pending-correction daily reminder.
     reminders = 0
     local = now.astimezone(policy.zone)
@@ -585,6 +592,7 @@ def enqueue_scheduled(db: Session, policy: AttendancePolicy, now: datetime, mail
         email_retry = _retry_pending_emails(db, mail, policy, now)
 
     return {
+        **scheduled,
         "missed_checkout": int(missed),
         "pending_reminder": int(reminders),
         **staged,
@@ -710,3 +718,83 @@ def deliver_after_response() -> None:
         db.rollback()
     finally:
         db.close()
+
+
+# ---------------------------------------------------------------------------
+# Schedule reminders (late check-in, shift end). In-app only. Nothing checks anyone out.
+# ---------------------------------------------------------------------------
+
+LATE_REMINDER_WINDOW = timedelta(hours=2)
+SHIFT_END_WINDOW = timedelta(hours=2)
+
+
+def schedule_reminders_start(now: datetime) -> datetime | None:
+    raw = get_settings().schedule_reminders_start_at.strip()
+    if not raw:
+        return None
+    try:
+        start = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        logger.warning("SCHEDULE_REMINDERS_START_AT is not a valid timestamp; schedule reminders stay off")
+        return None
+    return start if start.tzinfo else start.replace(tzinfo=UTC)
+
+
+def _enqueue_schedule_reminders(db: Session, now: datetime) -> dict:
+    from app.models.schedules import WorkdaySchedule
+    from app.services import schedules
+
+    result = {"late_checkin": 0, "shift_end": 0}
+    start_at = schedule_reminders_start(now)
+    if start_at is None:
+        return result
+    rows = list(db.scalars(select(WorkdaySchedule).where(
+        WorkdaySchedule.kind == "SCHEDULED",
+        WorkdaySchedule.frozen_at.is_not(None),
+        WorkdaySchedule.expected_start >= start_at,
+        WorkdaySchedule.expected_start <= now,
+        WorkdaySchedule.expected_end >= now - SHIFT_END_WINDOW,
+    )))
+    sessions = schedules.sessions_near(db, rows)
+    for row in rows:
+        start, end = schedules._aware(row.expected_start), schedules._aware(row.expected_end)
+        matched = schedules.first_check_in(row, sessions)
+        grace_end = start + timedelta(minutes=row.grace_minutes)
+        if matched is None and grace_end < now < min(start + LATE_REMINDER_WINDOW, end):
+            result["late_checkin"] += _enqueue_once(
+                db, f"atwork:sched:late:{row.id}", "ATWORK_LATE_CHECKIN",
+                "You haven't checked in yet",
+                f"Your shift started at {start.astimezone(ZoneInfo(row.time_zone)):%H:%M} ({row.time_zone}). "
+                "If you are working, please check in. If you're on leave, you can ignore this.",
+                "/atwork", user_id=row.platform_user_id,
+            )
+        elif (matched is not None and matched.status == STATUS_OPEN and end <= now < end + SHIFT_END_WINDOW
+              and not _stage_claimed(db, matched.id)):
+            result["shift_end"] += _enqueue_once(
+                db, f"atwork:sched:end:{row.id}", "ATWORK_SHIFT_END",
+                "Your shift has ended",
+                "Your scheduled shift has ended and you're still checked in. If you've finished, please check out.",
+                "/atwork", user_id=row.platform_user_id,
+            )
+    return result
+
+
+def _stage_claimed(db: Session, session_id: str) -> bool:
+    """Shift-end never duplicates a stage 2 or 3 missed check-out reminder."""
+    keys = [f"atwork:reminder:stage{n}:inapp:{session_id}" for n in (2, 3)]
+    return bool(db.scalar(select(NotificationOutbox.id).where(NotificationOutbox.dedupe_key.in_(keys))))
+
+
+def _sessions_with_frozen_shift(db: Session, sessions: list[AttendanceSession], start_at: datetime) -> set[str]:
+    """Sessions that will get a shift-end reminder instead of stage 1 (shift eligible for reminders)."""
+    from app.models.schedules import WorkdaySchedule
+    from app.services import schedules
+
+    users = {s.platform_user_id for s in sessions}
+    if not users:
+        return set()
+    rows = list(db.scalars(select(WorkdaySchedule).where(
+        WorkdaySchedule.platform_user_id.in_(users), WorkdaySchedule.kind == "SCHEDULED",
+        WorkdaySchedule.frozen_at.is_not(None), WorkdaySchedule.expected_start >= start_at)))
+    matched = {schedules.first_check_in(r, sessions) for r in rows}
+    return {m.id for m in matched if m is not None}

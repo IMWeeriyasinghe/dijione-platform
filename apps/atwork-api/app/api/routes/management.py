@@ -50,6 +50,8 @@ from app.schemas.management import (
     EmployeeListOut,
     EmployeeOut,
     EmployeeSummaryOut,
+    LateMissingItemOut,
+    LateMissingReportOut,
     LiveEmployeeOut,
     ManagedSessionOut,
     MissedCheckoutOut,
@@ -195,7 +197,19 @@ def overview(ms: ManagementScope = Depends(bp_read), service: AttendanceService 
             for s in completed
         ],
         exceptions=exceptions,
+        **_schedule_overview(db, day, scope, now),
     )
+
+
+def _schedule_overview(db: Session, day, scope, now) -> dict:
+    from app.services import schedules
+
+    rows = schedules.report_rows(db, ReportFilter(day, day, user_ids=scope), now)
+    sched = [r for r in rows if r["expected_end"] is not None]
+    open_ids = {s.id for s in db.scalars(select(AttendanceSession).where(
+        AttendanceSession.status == STATUS_OPEN, AttendanceSession.id.in_([r["session_id"] for r in sched if r["session_id"]])))}
+    past_end = sum(1 for r in sched if r["session_id"] in open_ids and r["expected_end"] <= now)
+    return {"schedule_counts": schedules.status_counts(rows), "open_past_shift_end": past_end}
 
 
 @router.get("/employees", response_model=EmployeeListOut)
@@ -642,7 +656,7 @@ _MEDIA = {"csv": "text/csv; charset=utf-8", "xlsx": "application/vnd.openxmlform
 
 @router.get("/reports/export")
 def report_export(
-    report: str = Query(pattern="^(employee_summary|sessions|missed_checkouts|corrections)$"),
+    report: str = Query(pattern="^(employee_summary|sessions|missed_checkouts|corrections|late_missing)$"),
     format: str = Query(pattern="^(csv|xlsx)$"),  # noqa: A002
     date_from: date | None = None,
     date_to: date | None = None,
@@ -650,13 +664,14 @@ def report_export(
     work_mode: str | None = None,
     client: str | None = None,
     q: str | None = None,
+    status: str | None = Query(default=None, pattern="^[A-Z_]{3,32}$"),
     ms: ManagementScope = Depends(bp_export),
     service: AttendanceService = Depends(_service),
 ) -> Response:
     claims = ms.claims
     flt = _filter(service, date_from, date_to, user_id, work_mode, ms.scope, client)
     now = service.now()
-    head, rows = Reporting(service.db, service.policy, now).table(report, flt, name_filter=q or None)
+    head, rows = Reporting(service.db, service.policy, now).table(report, flt, name_filter=q or None, status=status)
     info = ExportInfo(
         report,
         flt.date_from,
@@ -682,6 +697,7 @@ def report_export(
                 "date_to": flt.date_to.isoformat(),
                 "user_id": user_id,
                 "work_mode": work_mode,
+                "status": status,
                 "rows": len(rows),
             },
         )
@@ -698,7 +714,47 @@ def _settings_out(policy: AttendancePolicy) -> SettingsOut:
         missed_checkout_hours=policy.missed_checkout_hours,
         time_format=policy.time_format,
         default_history_days=policy.default_history_days,
+        grace_minutes=policy.grace_minutes,
         version=policy.settings_version,
+    )
+
+
+@router.get("/reports/late-missing", response_model=LateMissingReportOut)
+def late_missing_report(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    user_id: int | None = None,
+    status: str | None = Query(default=None, pattern="^[A-Z_]{3,32}$"),
+    client: str | None = None,
+    q: str | None = None,
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    ms: ManagementScope = Depends(bp_report),
+    service: AttendanceService = Depends(_service),
+) -> LateMissingReportOut:
+    """One builder for screen and export: scope, filter, total, sort, then page."""
+    from app.services import schedules
+
+    flt = _filter(service, date_from, date_to, user_id, None, ms.scope, client)
+    now = service.now()
+    rows = schedules.report_rows(service.db, flt, now)
+    names = employee_names(service.db, {r["platform_user_id"] for r in rows})
+    if q:
+        needle = q.strip().lower()
+        rows = [r for r in rows if needle in display_name(names, r["platform_user_id"]).lower()]
+    counts = schedules.status_counts(rows)
+    if status:
+        rows = [r for r in rows if r["status"] == status]
+    rows = schedules.sort_rows(rows, lambda uid: display_name(names, uid))
+    page = rows[offset : offset + limit]
+    return LateMissingReportOut(
+        date_from=flt.date_from,
+        date_to=flt.date_to,
+        total=len(rows),
+        limit=limit,
+        offset=offset,
+        by_status=counts,
+        items=[LateMissingItemOut(employee_name=display_name(names, r["platform_user_id"]), **r) for r in page],
     )
 
 
@@ -722,6 +778,8 @@ def update_settings(
         raise AttendanceError("INVALID_TIME_ZONE", "Enter a valid IANA time zone, such as Asia/Colombo.", 422) from exc
     before = _settings_out(policy).model_dump()
     values = body.model_dump(exclude={"version"})
+    if values.get("grace_minutes") is None:
+        values["grace_minutes"] = policy.grace_minutes
     values["enabled_work_modes"] = list(dict.fromkeys(body.enabled_work_modes))
     try:
         # Compared with the row read here, not the earlier policy snapshot.

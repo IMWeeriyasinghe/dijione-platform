@@ -17,14 +17,33 @@ import { useDisplay } from "@/lib/hooks";
 
 const LIMIT = 25;
 
-type ReportType = "employee_summary" | "sessions" | "missed_checkouts" | "corrections";
+type ReportType = "employee_summary" | "sessions" | "missed_checkouts" | "corrections" | "late_missing";
 
 const REPORT_TABS: { key: ReportType; label: string; description: string }[] = [
   { key: "employee_summary", label: "Employee Summary", description: "Review employee attendance, verified working hours and unverified sessions for the selected period." },
   { key: "sessions", label: "Sessions", description: "Inspect individual attendance sessions, work modes and durations for the selected period." },
   { key: "missed_checkouts", label: "Missed Check-outs", description: "Open sessions that have exceeded the missed check-out threshold and may need attention." },
   { key: "corrections", label: "Corrections", description: "Review correction requests submitted by employees during the selected period." },
+  { key: "late_missing", label: "Late & Missing Check-ins", description: "Each scheduled workday with its result. Days whose schedule, holidays or leave could not be confirmed show as Schedule unavailable and are never counted as late or missing." },
 ];
+
+const SCHEDULE_STATUS_LABEL: Record<string, string> = {
+  ON_TIME: "On Time", LATE: "Late", MISSING: "Missing Check-in", APPROVED_LEAVE: "Approved Leave",
+  HOLIDAY_OR_NON_WORKING: "Holiday / Non-working Day", SCHEDULE_UNAVAILABLE: "Schedule Unavailable",
+  NOT_CHECKED_IN_YET: "Not Checked In Yet", NOT_DUE: "Not Due Yet",
+};
+const SCHEDULE_STATUS_BADGE: Record<string, "COMPLETED" | "ACTIVE" | "PENDING" | "REJECTED" | "NOT_STARTED" | "ON_HOLD"> = {
+  ON_TIME: "COMPLETED", LATE: "PENDING", MISSING: "REJECTED", APPROVED_LEAVE: "ON_HOLD",
+  HOLIDAY_OR_NON_WORKING: "NOT_STARTED", SCHEDULE_UNAVAILABLE: "NOT_STARTED", NOT_CHECKED_IN_YET: "PENDING", NOT_DUE: "NOT_STARTED",
+};
+const REASON_LABEL: Record<string, string> = {
+  IDENTITY_UNMAPPED: "No matching BambooHR record", NOT_EMPLOYED: "Not employed on this date",
+  NO_PATTERN: "No Work Pattern in BambooHR", MULTIPLE_PATTERNS: "Several Work Patterns in BambooHR",
+  PATTERN_UNREADABLE: "Work Pattern could not be read", NO_ZONE: "Holiday calendar has no time zone",
+  ZONE_MISMATCH: "Work Pattern time zone does not match the calendar", NO_HOLIDAY_CALENDAR: "Holiday calendar unknown",
+  HOLIDAYS_STALE: "Holidays not synced recently", LEAVE_STALE: "Leave not synced recently",
+  HOLIDAY_UNKNOWN: "A holiday may apply", PARTIAL_LEAVE: "Part-day leave", DST_AMBIGUOUS: "Daylight-saving change",
+};
 
 // ─── Inline SVG bar chart ─────────────────────────────────────────────────────
 
@@ -407,6 +426,74 @@ function MissedCheckoutsTab({ filters }: { filters: ReportFilters }) {
   );
 }
 
+// ─── Late & missing tab ───────────────────────────────────────────────────────
+
+function LateMissingTab({ filters, offset, onOffset, status, setStatus }: {
+  filters: ReportFilters; offset: number; onOffset: (n: number) => void; status: string; setStatus: (s: string) => void;
+}) {
+  const { format } = useDisplay();
+  const limit = 50;
+  const query = useQuery({
+    queryKey: ["atwork", "report-late-missing", filters, status, offset],
+    queryFn: () => management.lateMissing({ ...filters, status: status || undefined, limit, offset }),
+  });
+  const d = query.data;
+  if (query.isLoading) return <LoadingState />;
+  if (!d) return <QueryError error={query.error} retry={() => query.refetch()} />;
+  const order = ["LATE", "MISSING", "ON_TIME", "APPROVED_LEAVE", "HOLIDAY_OR_NON_WORKING", "SCHEDULE_UNAVAILABLE", "NOT_CHECKED_IN_YET"];
+  const at = (v: string | null, zone: string | null) => (v && zone ? dateTime(v, zone, format) : "—");
+
+  return (
+    <div className="space-y-6">
+      <Card className="p-5">
+        <h3 className="text-sm font-semibold">Results in this period</h3>
+        <div className="mt-3 flex flex-wrap gap-6">
+          {order.map((k) => <Stat key={k} label={SCHEDULE_STATUS_LABEL[k]} value={d.by_status[k] ?? 0} tone={k === "LATE" || k === "MISSING" ? "warn" : k === "ON_TIME" ? "ok" : undefined} />)}
+        </div>
+        <BarChart bars={order.slice(0, 6).map((k) => ({ label: SCHEDULE_STATUS_LABEL[k], value: d.by_status[k] ?? 0, tone: k === "LATE" || k === "MISSING" ? "warn" : k === "ON_TIME" ? "brand" : "muted" }))} />
+      </Card>
+      <div className="max-w-xs">
+        <FormField label="Result" htmlFor="lm-status">
+          <Select id="lm-status" value={status} onChange={(e) => { setStatus(e.target.value); onOffset(0); }}>
+            <option value="">All results</option>
+            {order.map((k) => <option key={k} value={k}>{SCHEDULE_STATUS_LABEL[k]}</option>)}
+          </Select>
+        </FormField>
+      </div>
+      {d.total === 0 ? (
+        <EmptyState title="No scheduled days match" description="Schedules appear here once they have been synced from BambooHR." />
+      ) : (
+        <section>
+          <Table>
+            <Thead><Tr><Th>Employee</Th><Th>Date</Th><Th>Result</Th><Th>Shift</Th><Th>Expected start</Th><Th>Check-in</Th><Th>Late by</Th><Th>Note</Th></Tr></Thead>
+            <tbody>
+              {d.items.map((r) => (
+                <Tr key={`${r.platform_user_id}-${r.work_date}`}>
+                  <Td className="font-medium">{r.employee_name}</Td>
+                  <Td>{r.work_date}</Td>
+                  <Td><StatusBadge status={SCHEDULE_STATUS_BADGE[r.status] ?? "NOT_STARTED"} label={SCHEDULE_STATUS_LABEL[r.status] ?? r.status} /></Td>
+                  <Td>{r.shift ? `${r.shift}${r.time_zone ? ` (${r.time_zone})` : ""}` : "—"}</Td>
+                  <Td>{at(r.expected_start, r.time_zone)}</Td>
+                  <Td>{at(r.check_in_at, r.time_zone)}</Td>
+                  <Td>{r.status === "LATE" && r.late_minutes != null ? `${r.late_minutes} min` : "—"}</Td>
+                  <Td className="text-xs text-dt-text-secondary">{r.reason ? REASON_LABEL[r.reason] ?? r.reason : ""}</Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+          <div className="mt-3 flex items-center justify-between text-sm">
+            <span className="text-dt-text-secondary">{d.offset + 1}–{Math.min(d.offset + limit, d.total)} of {d.total}</span>
+            <div className="flex gap-2">
+              <button type="button" className="rounded border border-dt-border px-3 py-1 disabled:opacity-50" disabled={offset === 0} onClick={() => onOffset(Math.max(0, offset - limit))}>Previous</button>
+              <button type="button" className="rounded border border-dt-border px-3 py-1 disabled:opacity-50" disabled={offset + limit >= d.total} onClick={() => onOffset(offset + limit)}>Next</button>
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
 // ─── Corrections tab ──────────────────────────────────────────────────────────
 
 function CorrectionsTab({ filters, offset, onOffset }: { filters: ReportFilters; offset: number; onOffset: (n: number) => void }) {
@@ -507,7 +594,11 @@ function CorrectionsTab({ filters, offset, onOffset }: { filters: ReportFilters;
 function Screen() {
   const { scope } = useAtworkScope();
   const { zone } = useDisplay();
-  const [activeTab, setActiveTab] = useState<ReportType>("employee_summary");
+  // Deep links from the Overview: ?tab=late_missing&status=LATE
+  const [activeTab, setActiveTab] = useState<ReportType>(() => {
+    const tab = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("tab");
+    return tab && REPORT_TABS.some((t) => t.key === tab) ? (tab as ReportType) : "employee_summary";
+  });
   const [range, setRange] = useState(() => {
     const to = localDate(Date.now(), zone);
     return { from: addDays(to, -29), to };
@@ -538,7 +629,13 @@ function Screen() {
     q: debouncedQ || undefined,
   };
 
-  const download = useMutation({ mutationFn: (f: "csv" | "xlsx") => management.download(activeTab, f, filters) });
+  // The Late & Missing result filter also applies to its downloads, so they match the screen.
+  const [lmStatus, setLmStatus] = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("status") ?? "");
+  const download = useMutation({
+    mutationFn: (f: "csv" | "xlsx") =>
+      management.download(activeTab, f, activeTab === "late_missing" && lmStatus ? { ...filters, status: lmStatus } : filters),
+  });
 
   const activeTabInfo = REPORT_TABS.find((t) => t.key === activeTab)!;
 
@@ -654,6 +751,9 @@ function Screen() {
         )}
         {activeTab === "missed_checkouts" && (
           <MissedCheckoutsTab filters={filters} />
+        )}
+        {activeTab === "late_missing" && (
+          <LateMissingTab filters={filters} offset={offset} onOffset={setOffset} status={lmStatus} setStatus={setLmStatus} />
         )}
         {activeTab === "corrections" && (
           <CorrectionsTab filters={filters} offset={offset} onOffset={setOffset} />

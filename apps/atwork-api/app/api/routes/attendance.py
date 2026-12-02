@@ -19,6 +19,9 @@ from app.schemas.attendance import (
     CheckInIn,
     DayTotalsOut,
     HistoryOut,
+    LeaveOptionsOut,
+    LeaveRequestIn,
+    MyScheduleOut,
     PendingSessionOut,
     PolicyOut,
     SessionOut,
@@ -224,3 +227,55 @@ def session_detail(
     session_id: str, claims: AuthClaims = Depends(can_read), service: AttendanceService = Depends(get_service)
 ) -> SessionOut:
     return _session(service.owned_session(claims.user_id, session_id), service.now(), service.policy.unverified_after_seconds)
+
+
+@router.get("/schedule", response_model=MyScheduleOut)
+def my_schedule(claims: AuthClaims = Depends(can_read), service: AttendanceService = Depends(get_service)) -> MyScheduleOut:
+    """Reads the local snapshot only; never calls People API."""
+    from zoneinfo import ZoneInfo
+
+    from app.services import schedules
+
+    now = service.now()
+    row, result = schedules.my_day(service.db, claims.user_id, now)
+    if row is None:
+        return MyScheduleOut(available=False, status=result.status, reason="NOT_SYNCED", server_time=now)
+    start, end = schedules._aware(row.expected_start), schedules._aware(row.expected_end)
+    zone = ZoneInfo(row.time_zone) if row.time_zone else None
+    return MyScheduleOut(
+        available=row.kind != "UNAVAILABLE",
+        status=result.status,
+        reason=row.reason,
+        work_date=row.work_date,
+        kind=row.kind,
+        shift=row.shift_label,
+        time_zone=row.time_zone,
+        holiday_calendar=row.holiday_calendar,
+        expected_start=start,
+        expected_end=end,
+        ends_next_day=bool(start and end and zone and end.astimezone(zone).date() > start.astimezone(zone).date()),
+        grace_minutes=row.grace_minutes,
+        check_in_at=result.check_in_at,
+        late_minutes=result.late_minutes,
+        server_time=now,
+    )
+
+
+_LEAVE_DISABLED = (
+    "Sending leave requests to BambooHR is turned off. Request leave in BambooHR as usual; "
+    "approved leave appears here automatically."
+)
+
+
+@router.get("/leave/options", response_model=LeaveOptionsOut)
+def leave_options(_claims: AuthClaims = Depends(can_read)) -> LeaveOptionsOut:
+    return LeaveOptionsOut(writes_enabled=False, message=_LEAVE_DISABLED)
+
+
+@router.post("/leave-requests", status_code=503)
+def submit_leave(body: LeaveRequestIn, _claims: AuthClaims = Depends(can_record)) -> dict:
+    """BambooHR leave writes are not authorized. Validates, then always refuses; nothing is sent
+    or stored, so no HR record can be created from here."""
+    if body.date_to < body.date_from:
+        raise AttendanceError("INVALID_DATE_RANGE", "The end date must not be before the start date.", 422)
+    raise AttendanceError("LEAVE_WRITES_DISABLED", _LEAVE_DISABLED, 503)
