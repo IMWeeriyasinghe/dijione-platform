@@ -17,6 +17,8 @@ from app.db.session import get_db
 from app.models.workforce import WorkforceDirectoryEntry
 from app.schemas.workforce import (
     WorkforceAdminSearchOut,
+    WorkforceCalendarIn,
+    WorkforceCalendarItem,
     WorkforceClientCountItem,
     WorkforceEmailEnrichIn,
     WorkforceEmailEnrichItem,
@@ -220,6 +222,25 @@ def workforce_work_schedules(
         )
         for email, e in sorted(_unique_by_email(db, body.emails).items())
     ]
+
+
+@router.post("/workforce-directory/calendar", response_model=list[WorkforceCalendarItem])
+def workforce_calendar(body: WorkforceCalendarIn, db: Session = Depends(get_db)) -> list[WorkforceCalendarItem]:
+    """Internal: per employee, whether holidays can be checked, and the days with a holiday or
+    approved leave. Unknown employees are omitted. Coverage other than OK means the caller must
+    not treat a missing day as an ordinary working day."""
+    from datetime import UTC, datetime
+
+    from app.services.calendar_sync import employee_days
+
+    if len(body.bamboohr_ids) > 500:
+        raise HTTPException(status_code=422, detail="At most 500 employees per request.")
+    if body.date_to < body.date_from or (body.date_to - body.date_from).days > 62:
+        raise HTTPException(status_code=422, detail="Use a date range of at most 62 days.")
+    entries = list(db.execute(
+        select(WorkforceDirectoryEntry).where(WorkforceDirectoryEntry.bamboohr_id.in_(set(body.bamboohr_ids)))
+    ).scalars())
+    return [WorkforceCalendarItem(**item) for item in employee_days(db, entries, body.date_from, body.date_to, datetime.now(UTC))]
 
 
 @router.get("/workforce-directory/client-counts", response_model=list[WorkforceClientCountItem])

@@ -92,14 +92,26 @@ class WorkforceDirectoryService:
 
         self.db.flush()
         patterns = self._apply_work_patterns(client, now)
+        calendar = self._apply_calendar(now)
         logger.info(
             "Workforce directory sync: created=%s updated=%s unchanged=%s absent=%s total=%s patterns=%s",
             created, updated, unchanged, absent, len(records), patterns,
         )
         return {
             "total": len(records), "created": created, "updated": updated,
-            "unchanged": unchanged, "absent": absent, "patterns": patterns,
+            "unchanged": unchanged, "absent": absent, "patterns": patterns, "calendar": calendar,
         }
+
+    def _apply_calendar(self, now: datetime) -> str:
+        from app.integrations.bamboohr.calendar_client import CalendarSourceError
+        from app.integrations.factory import get_bamboohr_calendar_client
+        from app.services.calendar_sync import sync_calendar
+
+        try:
+            client = get_bamboohr_calendar_client()
+        except CalendarSourceError:
+            return "FAILED"
+        return sync_calendar(self.db, client, now)
 
     def _apply_work_patterns(self, client, now: datetime) -> str:
         """Work Pattern table -> entries. Returns OK, FAILED or EMPTY_KEPT.
@@ -225,9 +237,12 @@ class WorkforceSyncService:
             run.error_summary = error
             if error:
                 run.status = SyncStatus.FAILED.value
-            elif result.get("patterns", "OK") != "OK":
+            elif result.get("patterns", "OK") != "OK" or result.get("calendar", "OK") != "OK":
                 run.status = SyncStatus.PARTIAL.value
-                run.error_summary = f"Work patterns not updated ({result['patterns']}); previous values kept."
+                run.error_summary = (
+                    f"Not updated: work patterns {result.get('patterns', 'OK')}, holidays and leave "
+                    f"{result.get('calendar', 'OK')}; previous values kept."
+                )
             else:
                 run.status = SyncStatus.SUCCEEDED.value
             db.commit()
