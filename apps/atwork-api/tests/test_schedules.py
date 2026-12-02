@@ -30,6 +30,9 @@ SL = ("Mon - Fri, 08:30 AM - 5:30 PM | IST", "Sri Lankan")
     ("Mon - Fri, 8:30 AM - 5:30 PM | IST", "Sri Lankan", ("Asia/Colombo", time(8, 30), time(17, 30))),
     ("Mon - Fri, 09:00 AM - 06:00 PM | AEDT", "Australian | NSW", ("Australia/Sydney", time(9), time(18))),
     ("mon-fri,09:00am-05:00pm|aest", "australian|vic", ("Australia/Melbourne", time(9), time(17))),
+    # En dash / em dash between the times (as typed in BambooHR) mean the same as a hyphen.
+    ("Mon - Fri, 08:00 AM \u2013 05:00 PM | AEST", "Australian | QLD", ("Australia/Brisbane", time(8), time(17))),
+    ("Mon \u2014 Fri, 11:00 AM \u2013 08:00 PM | AEST", "Australian | QLD", ("Australia/Brisbane", time(11), time(20))),
 ])
 def test_parse_readable_patterns(pattern, calendar, expected):
     p = work_patterns.parse(pattern, calendar)
@@ -39,6 +42,9 @@ def test_parse_readable_patterns(pattern, calendar, expected):
 @pytest.mark.parametrize(("pattern", "calendar", "reason"), [
     (None, "Sri Lankan", "NO_PATTERN"),
     ("Flexible", "Sri Lankan", "PATTERN_UNREADABLE"),
+    # Non-contiguous days are not a range: refused, never guessed.
+    ("Mon - Thu & Sat, 02:30 AM - 11:30 AM | IST", "Sri Lankan", "PATTERN_UNREADABLE"),
+    ("Mon - Fri, 08:00 AM ~ 05:00 PM | AEST", "Australian | QLD", "PATTERN_UNREADABLE"),  # only dashes mean "to"
     ("Mon - Fri, 13:00 PM - 05:00 PM | IST", "Sri Lankan", "PATTERN_UNREADABLE"),
     ("Mon - Fri, 08:30 AM - 5:30 PM | IST", "Ireland", "ZONE_MISMATCH"),  # IST only with Sri Lankan
     ("Mon - Fri, 09:00 AM - 05:00 PM | AEST", "Australian | National", "NO_ZONE"),
