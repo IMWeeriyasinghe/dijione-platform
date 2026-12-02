@@ -7,6 +7,8 @@ import { Notice, Page, QueryError, RequirePermission } from "@/components/ui";
 import { attendance, errorMessage, newRequestId, type LeaveSubmission } from "@/lib/api";
 import { PERM } from "@/lib/atwork-scope";
 import { blockReason, defaultAmounts, round, unitLabel } from "@/lib/leave";
+import { localDate } from "@/lib/format";
+import { usePolicy } from "@/lib/hooks";
 
 const NOTE: Record<string, string> = {
   NOT_A_WORKING_DAY: "Not a working day",
@@ -172,10 +174,14 @@ function MyLeaveList({ refreshKey }: { refreshKey: number }) {
 }
 
 function Balances() {
-  const today = new Date().toLocaleDateString("en-CA");
-  const q = useQuery({ queryKey: ["atwork", "leave-options", today, today], queryFn: () => attendance.leaveOptions(today, today) });
-  if (q.isLoading) return <LoadingState label="Loading your balances from BambooHR…" />;
-  if (!q.data) return <QueryError error={q.error} retry={() => q.refetch()} />;
+  const policy = usePolicy();
+  // "Today" in the business time zone, not the browser's.
+  const today = policy.data ? localDate(policy.data.server_time, policy.data.business_time_zone) : "";
+  const q = useQuery({ queryKey: ["atwork", "leave-options", today, today], queryFn: () => attendance.leaveOptions(today, today), enabled: Boolean(today) });
+  if (policy.isLoading || q.isLoading) return <LoadingState label="Loading your balances from BambooHR…" />;
+  if (!q.data) return (
+    <div className="mb-6"><Notice tone="info" action={<Button size="sm" variant="secondary" onClick={() => (policy.data ? q.refetch() : policy.refetch())}>Try again</Button>}>Your balances couldn&apos;t be loaded right now. You can still request time off below.</Notice></div>
+  );
   const cats = q.data.categories;
   return (
     <section aria-labelledby="balances-title" className="mb-6">

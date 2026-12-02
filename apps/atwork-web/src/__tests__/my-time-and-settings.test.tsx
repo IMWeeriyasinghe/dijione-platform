@@ -8,7 +8,7 @@ vi.mock("@/lib/atwork-scope", async (orig) => {
   const actual = await orig<typeof import("@/lib/atwork-scope")>();
   return { ...actual, useAtworkScope: () => ({ loading: false, failed: false, scope: scopeMock.value, retry: vi.fn() }) };
 });
-const att = vi.hoisted(() => ({ policy: vi.fn(), history: vi.fn(), workdays: vi.fn() }));
+const att = vi.hoisted(() => ({ policy: vi.fn(), history: vi.fn(), workdays: vi.fn(), leaveOptions: vi.fn(), myLeave: vi.fn() }));
 const mgmt = vi.hoisted(() => ({ settings: vi.fn(), saveSettings: vi.fn() }));
 vi.mock("@/lib/api", async (orig) => {
   const actual = await orig<typeof import("@/lib/api")>();
@@ -18,6 +18,7 @@ vi.mock("@/app/management/bp/page", () => ({ BPAccessContent: () => <p>BP access
 
 import AttendancePage from "@/app/attendance/page";
 import SettingsPage from "@/app/management/settings/page";
+import LeavePage from "@/app/leave/page";
 
 const wrap = (ui: React.ReactNode) =>
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
@@ -83,5 +84,38 @@ describe("Settings access tab", () => {
     wrap(<SettingsPage />);
     expect(screen.getByText("Settings access required")).toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  });
+});
+
+describe("partial totals and business dates", () => {
+  beforeEach(() => { scopeMock.value = { role: "ATWORK_USER", permissions: [PERM.ACCESS, PERM.READ_OWN, PERM.RECORD_OWN] }; });
+
+  it("labels both Required and Remaining as partial when some days have unknown hours", async () => {
+    att.history.mockResolvedValue({ total: 0, limit: 50, offset: 0, time_zone: "Asia/Colombo", daily_totals: [], sessions: [] });
+    att.workdays.mockResolvedValue([
+      { work_date: "2026-12-01", kind: "SCHEDULED", status: "ON_TIME", required_minutes: 480, remaining_minutes: 60, approved_leave_minutes: 0 },
+      { work_date: "2026-12-02", kind: "SCHEDULED", status: "ON_TIME", required_minutes: null, remaining_minutes: null, approved_leave_minutes: 0 },
+    ]);
+    wrap(<AttendancePage />);
+    const summary = await screen.findByRole("region", { name: "Summary" });
+    expect(within(summary).getAllByText("Days with known hours only")).toHaveLength(2);
+  });
+
+  it("loads leave balances for today in the business time zone, not the browser's", async () => {
+    // 20:00 UTC on 2 December is already 3 December in Colombo (UTC+5:30).
+    att.policy.mockResolvedValue({ server_time: "2026-12-02T20:00:00Z", business_time_zone: "Asia/Colombo", time_format: "24h", enabled_work_modes: ["OFFICE"], default_history_days: 30 });
+    att.leaveOptions.mockResolvedValue({ as_of: "2026-12-03", categories: [], days: [], writes_enabled: false, work_pattern: null, holiday_calendar: null });
+    att.myLeave.mockResolvedValue({ requests: [], submissions: [] });
+    wrap(<LeavePage />);
+    expect(await screen.findByText("Your balances")).toBeInTheDocument();
+    expect(att.leaveOptions).toHaveBeenCalledWith("2026-12-03", "2026-12-03");
+  });
+
+  it("keeps the leave form usable when balances fail to load", async () => {
+    att.leaveOptions.mockRejectedValue(new Error("down"));
+    att.myLeave.mockResolvedValue({ requests: [], submissions: [] });
+    wrap(<LeavePage />);
+    expect(await screen.findByText(/You can still request time off below/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Request time off" })).toBeInTheDocument();
   });
 });

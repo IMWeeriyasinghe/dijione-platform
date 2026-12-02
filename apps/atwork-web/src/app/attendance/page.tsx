@@ -54,7 +54,7 @@ function MyTime({ today }: { today: string }) {
             <StatTile label="Worked" value={shortDuration(s.worked)} hint="Breaks excluded" tone="brand" />
             <StatTile label="Required" value={hm(s.required)} hint={scheduleNote ?? (s.required == null ? "No schedule with known hours" : s.partial ? "Days with known hours only" : "Scheduled minus approved leave")} />
             <StatTile label="Approved leave" value={workdays.isError ? "—" : hm(s.leave)} hint={scheduleNote ?? undefined} />
-            <StatTile label="Remaining" value={hm(s.remaining)} tone={(s.remaining ?? 0) > 0 ? "warn" : undefined} hint={scheduleNote ?? (s.remaining == null ? "Not known" : undefined)} />
+            <StatTile label="Remaining" value={hm(s.remaining)} tone={(s.remaining ?? 0) > 0 ? "warn" : undefined} hint={scheduleNote ?? (s.remaining == null ? "Not known" : s.partial ? "Days with known hours only" : undefined)} />
             <StatTile label="Needs attention" value={s.exceptionsComplete ? String(s.exceptions) : `${s.exceptions}+`} tone={s.exceptions ? "warn" : "ok"} hint={!s.exceptionsComplete ? "At least; load all sessions for the full count" : s.unverified ? `${shortDuration(s.unverified)} unverified` : "Late, missing, unverified or pending"} />
           </section>
           {days.length === 0 ? (
