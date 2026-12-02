@@ -428,3 +428,30 @@ def test_holiday_today_with_next_shift_shown_separately(api_client, db, clock):
     assert body["kind"] == "HOLIDAY" and body["work_date"] == MON.isoformat()
     assert body["next_work_date"] == (MON + timedelta(days=1)).isoformat()
     assert body["next_expected_start"].startswith("2026-12-08T03:30")
+
+
+@pytest.mark.parametrize("reason", ["NO_PATTERN", "PATTERN_UNREADABLE", "MULTIPLE_PATTERNS", "ZONE_MISMATCH"])
+def test_unavailable_snapshot_without_zone_keeps_its_reason_after_local_midnight(db, reason):
+    # 19:00 UTC Monday = 00:30 Tuesday in Colombo. The snapshot has no zone of its own, so
+    # "today" must come from the business zone, not UTC (which is still Monday).
+    tue = MON + timedelta(days=1)
+    db.add(WorkdaySchedule(platform_user_id=7, work_date=tue, kind="UNAVAILABLE", reason=reason,
+                           time_zone=None, grace_minutes=5, refreshed_at=START))
+    db.commit()
+    now = datetime(2026, 12, 7, 19, 0, tzinfo=UTC)
+    row_, result = schedules.my_day(db, 7, now, "Asia/Colombo")
+    assert row_ is not None and row_.work_date == tue and row_.reason == reason
+    assert result.status == schedules.UNAVAILABLE and result.late_minutes is None
+    # Without the business zone it would fall back to UTC Monday and lose the reason.
+    assert schedules.my_day(db, 7, now)[0] is None
+
+
+def test_today_api_reports_the_real_unavailable_reason_around_midnight(api_client, db, clock):
+    tue = MON + timedelta(days=1)
+    db.add(WorkdaySchedule(platform_user_id=7, work_date=tue, kind="UNAVAILABLE", reason="ZONE_MISMATCH",
+                           time_zone=None, grace_minutes=5, refreshed_at=START))
+    db.commit()
+    clock.value = datetime(2026, 12, 7, 19, 0, tzinfo=UTC)
+    body = api_client.get(f"{A}/schedule", headers=hdr()).json()
+    assert body["available"] is False and body["reason"] == "ZONE_MISMATCH" and body["work_date"] == tue.isoformat()
+    assert body["expected_start"] is None and body["late_minutes"] is None  # no guessed shift, no lateness

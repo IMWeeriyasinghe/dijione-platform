@@ -1,8 +1,8 @@
-# DijiAtWork Web 0.11 — DEV user acceptance checklist
+# DijiAtWork 0.12 — user acceptance checklist (DEV, UAT, Production)
 
-Scope: DijiAtWork Web 0.11.x in **DEV only**. These are manual browser checks that automated tests can't cover. For each line, record Pass or Fail, the tester, the date, the browser or device, and a screenshot of any failure.
+Scope: DijiAtWork Web 0.12.x and its atwork-api, in DEV, then UAT, then Production. These are manual browser checks that automated tests can't cover. For each line, record Pass or Fail, the tester, the date, the browser or device, and a screenshot of any failure.
 
-**BambooHR is live production HR data, even from DEV.** Do not submit, approve, change or cancel leave. Leave writes are disabled in DEV, so the form should say so.
+**BambooHR is live production HR data, even from DEV.** Do not submit, approve, change or cancel leave. Leave writes are disabled in every environment, so the form should say so.
 
 ## Accounts needed
 
@@ -14,7 +14,22 @@ Scope: DijiAtWork Web 0.11.x in **DEV only**. These are manual browser checks th
 | User without DijiAtWork access | Access is refused |
 
 ## Today (`/atwork`)
-- [ ] The Today's Schedule card shows the shift, start and end ("next day" if it crosses midnight), time zone and next workday. If there is no schedule, a friendly empty state appears and no default shift is shown.
+**Schedule facts card.** Each fact is on its own labelled line:
+- [ ] **Scheduled shift** shows the start and end in the user's 12h/24h setting, with "(next day)" if the shift crosses midnight, and the time zone.
+- [ ] **Work Pattern** shows the pattern name, labelled "Synced from BambooHR".
+- [ ] **Holiday calendar** is labelled "BambooHR".
+- [ ] **Grace period** shows the value from Management → Settings, labelled "DijiAtWork policy". Nothing says the grace period comes from BambooHR.
+- [ ] **Latest on-time check-in** equals shift start + grace. For example, a 08:30 shift with a 5-minute grace shows 08:35, or 08:35 AM in 12h. A check-in at 08:35 is on time and 08:36 is late.
+- [ ] After a grace change in Settings, a shift that has already started keeps its old grace. The next unstarted shift uses the new one.
+- [ ] With approved part-day leave of unknown timing, Latest on-time check-in reads "Not judged today", and lateness isn't shown.
+
+**Which day is "today".**
+- [ ] After today's shift ends, the card still shows **today**, not tomorrow. Tomorrow appears only under **Next scheduled shift**.
+- [ ] An overnight shift stays current after midnight until it ends.
+- [ ] On a holiday or non-working day, the card says so. If there's a next shift, it appears separately.
+- [ ] Without a usable schedule, the card shows the real reason, such as "BambooHR has no Work Pattern for you" or "Your Work Pattern's time zone doesn't match your holiday calendar". This holds just after midnight too. No shift is guessed and no lateness is shown.
+
+**Workday actions.**
 - [ ] Check in, start and end a break, and check out all work, and the progress figures update.
 - [ ] If yesterday's session is still open, "Finish your previous workday" offers Review, Check Out Previous Session and Request Correction.
 - [ ] Nothing is ever checked out automatically.

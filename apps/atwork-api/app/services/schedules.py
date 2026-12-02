@@ -348,11 +348,13 @@ def _my_rows(db: Session, user_id: int, now: datetime) -> list[WorkdaySchedule]:
     ).order_by(WorkdaySchedule.work_date)))
 
 
-def _local_today(r: WorkdaySchedule, now: datetime) -> date:
-    return now.astimezone(ZoneInfo(r.time_zone or "UTC")).date()
+def _local_today(r: WorkdaySchedule, now: datetime, fallback_zone: str = "UTC") -> date:
+    # An UNAVAILABLE snapshot has no zone of its own (that is often *why* it is unavailable),
+    # so "today" for it is the business day in DijiAtWork's time zone, never UTC's.
+    return now.astimezone(ZoneInfo(r.time_zone or fallback_zone)).date()
 
 
-def my_day(db: Session, user_id: int, now: datetime) -> tuple[WorkdaySchedule | None, DayResult]:
+def my_day(db: Session, user_id: int, now: datetime, fallback_zone: str = "UTC") -> tuple[WorkdaySchedule | None, DayResult]:
     """The shift in progress (from 4h before its start until it ends, so an overnight shift stays
     current after midnight), else today's row in the employee's own time zone.
 
@@ -365,7 +367,7 @@ def my_day(db: Session, user_id: int, now: datetime) -> tuple[WorkdaySchedule | 
         start, end = _aware(r.expected_start), _aware(r.expected_end)
         if start and end and start - MATCH_BEFORE <= now <= end:
             return r, evaluate(r, sessions, now)
-    today = [r for r in rows if r.work_date == _local_today(r, now)]
+    today = [r for r in rows if r.work_date == _local_today(r, now, fallback_zone)]
     if today:
         return today[0], evaluate(today[0], sessions, now)
     return None, DayResult(UNAVAILABLE)
