@@ -42,7 +42,7 @@ Tests force writes off and never reach the network.
    BambooHR's own validation.
 7. No REQUESTED or APPROVED request may overlap (`OVERLAPPING_REQUEST`).
 8. The attempt is committed as `SUBMITTING`, then **one** POST:
-   `201` → `ACCEPTED` with BambooHR's id and status; `4xx` → `REJECTED`; timeout, connection loss,
+   `201` → `ACCEPTED` with BambooHR's id and status; `400`, `401`, `403`, `404`, `422` → `REJECTED`; `409`, timeout, connection loss,
    `5xx` or an unreadable reply → `OUTCOME_UNKNOWN`.
 
 Every attempt is kept in `time_off_write_attempts`: caller and user id, BambooHR id, category,

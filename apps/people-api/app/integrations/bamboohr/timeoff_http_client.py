@@ -150,7 +150,9 @@ class BambooHRTimeOffHttpClient(BambooHRTimeOffClient):
             response = self._http.post("/time-off/requests", json=body)
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             raise TimeOffOutcomeUnknown("no reply") from exc
-        if response.status_code in (400, 401, 403, 404, 409, 422):
+        # 409 is not a definite refusal: BambooHR might mean the request already exists. Treat it as
+        # unknown so it is reconciled, never retried into a duplicate.
+        if response.status_code in (400, 401, 403, 404, 422):
             raise TimeOffRejected(response.status_code, f"HTTP_{response.status_code}")
         if response.status_code != 201:
             raise TimeOffOutcomeUnknown(f"HTTP_{response.status_code}")
