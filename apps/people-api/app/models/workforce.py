@@ -37,6 +37,14 @@ class WorkforceDirectoryEntry(TimestampMixin, Base):
     # BambooHR photo link (https only). Internal: served via the photo proxy.
     photo_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     work_email: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    # From BambooHR's custom table customWorkPattern (no effective dates). Free text as
+    # BambooHR holds it, e.g. "Mon - Fri, 09:00 AM - 05:00 PM | AEST". State: OK (one
+    # distinct row), NONE (no row), MULTIPLE (several distinct rows; values left empty).
+    work_pattern: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    holiday_calendar: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    work_pattern_state: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # Last time the table was read successfully for this entry; stale or absent means unknown.
+    work_pattern_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     present_in_source: Mapped[bool] = mapped_column(Boolean, default=True)
     first_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

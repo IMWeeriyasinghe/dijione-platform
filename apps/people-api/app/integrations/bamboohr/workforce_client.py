@@ -16,6 +16,12 @@ class BambooHRWorkforceClient(ABC):
         ...
 
 
+    def list_work_patterns(self) -> dict[str, list[tuple[str | None, str | None]]]:
+        """Rows of the Work Pattern table per BambooHR id: (work pattern, holiday calendar).
+        Raises ``WorkforceSourceFetchError`` when the table cannot be read."""
+        raise WorkforceSourceFetchError("Work patterns are not available from this source")
+
+
 class WorkforceSourceNotConfiguredError(Exception):
     """Raised by the live workforce client when no BambooHR credential is
     configured."""

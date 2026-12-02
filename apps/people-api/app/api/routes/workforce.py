@@ -26,6 +26,7 @@ from app.schemas.workforce import (
     WorkforceSyncAcceptedOut,
     WorkforceSyncRequestIn,
     WorkforceSyncRunOut,
+    WorkforceWorkScheduleItem,
 )
 from app.services import workforce_photo
 from app.services.workforce_sync_service import WorkforceDirectoryService, WorkforceSyncService, run_dto
@@ -177,6 +178,47 @@ def workforce_email_enrich(
         )
         for email, entries in sorted(by_email.items())
         if len(entries) == 1
+    ]
+
+
+def _unique_by_email(db: Session, emails: list[str]) -> dict[str, WorkforceDirectoryEntry]:
+    """Normalised email -> entry, only where exactly one entry (any status) holds it."""
+    normalised = {e.strip().lower() for e in emails if e.strip()}
+    if not normalised:
+        return {}
+    stored = func.lower(func.trim(WorkforceDirectoryEntry.work_email))
+    by_email: dict[str, list[WorkforceDirectoryEntry]] = {}
+    for email, entry in db.execute(select(stored, WorkforceDirectoryEntry).where(stored.in_(normalised))):
+        by_email.setdefault(email, []).append(entry)
+    return {email: entries[0] for email, entries in by_email.items() if len(entries) == 1}
+
+
+@router.post("/workforce-directory/work-schedules", response_model=list[WorkforceWorkScheduleItem])
+def workforce_work_schedules(
+    body: WorkforceEmailEnrichIn, db: Session = Depends(get_db)
+) -> list[WorkforceWorkScheduleItem]:
+    """Internal: work pattern and holiday calendar for a list of work emails.
+
+    Same matching as ``email-enrich``: case and surrounding spaces are ignored, and an email on
+    more than one entry is ambiguous and omitted, like an unmatched one. Returns BambooHR's text
+    unparsed; interpreting it is the consumer's job.
+    """
+    if len(body.emails) > 500:
+        raise HTTPException(status_code=422, detail="At most 500 emails per request.")
+    return [
+        WorkforceWorkScheduleItem(
+            work_email=email,
+            bamboohr_id=e.bamboohr_id,
+            employment_status=e.employment_status or "",
+            present_in_source=e.present_in_source,
+            hire_date=_iso(e.hire_date),
+            termination_date=_iso(e.termination_date),
+            work_pattern=e.work_pattern,
+            holiday_calendar=e.holiday_calendar,
+            state=e.work_pattern_state,
+            synced_at=_iso(e.work_pattern_synced_at),
+        )
+        for email, e in sorted(_unique_by_email(db, body.emails).items())
     ]
 
 

@@ -47,6 +47,24 @@ class WorkforceEmailEnrichItem(BaseModel):
     employment_status: str
 
 
+class WorkforceWorkScheduleItem(BaseModel):
+    """Internal: the work-schedule facts for one uniquely matched work email.
+
+    ``work_pattern`` and ``holiday_calendar`` are BambooHR's free text, unparsed. ``state`` is OK,
+    NONE (no row) or MULTIPLE (several rows with no effective dates, values empty), or null if
+    the table has never been read. ``synced_at`` is when it was last read successfully."""
+    work_email: str
+    bamboohr_id: str
+    employment_status: str
+    present_in_source: bool
+    hire_date: str | None = None
+    termination_date: str | None = None
+    work_pattern: str | None = None
+    holiday_calendar: str | None = None
+    state: str | None = None
+    synced_at: str | None = None
+
+
 class WorkforceClientCountItem(BaseModel):
     """Internal: active employee count per client (BambooHR department)."""
     client: str

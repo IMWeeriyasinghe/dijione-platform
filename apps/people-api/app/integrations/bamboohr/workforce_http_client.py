@@ -11,6 +11,7 @@ Never writes to BambooHR.
 from __future__ import annotations
 
 import logging
+import re
 
 import httpx
 
@@ -40,6 +41,24 @@ _WORKFORCE_REPORT_FIELDS = [
     # WorkforceEntryOut (minimum-data policy, CLAUDE.md rule 9).
     "workEmail",
 ]
+
+
+# BambooHR custom table customWorkPattern (owner-approved DEV discovery, 2026-12-02).
+# Rows are keyed by alias or field id depending on the account, so both are accepted.
+_PATTERN_TABLE = "employees/all/tables/customWorkPattern"
+_PATTERN_KEYS = ("customWorkPattern1", "4590")
+_CALENDAR_KEYS = ("customPublicHolidayCalendar", "4591")
+_HIDDEN = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]")
+
+
+def _text(row: dict, keys: tuple[str, ...], limit: int) -> str | None:
+    """Plain single-line text, or None. Never guesses: anything unexpected is None."""
+    for key in keys:
+        value = row.get(key)
+        if isinstance(value, str):
+            text = re.sub(r"\s+", " ", _HIDDEN.sub(" ", value)).strip()
+            return text[:limit] or None
+    return None
 
 
 def _employee_number(raw) -> str | None:
@@ -101,6 +120,32 @@ class BambooHRWorkforceHttpClient(BambooHRWorkforceClient):
                 )
             )
         return records
+
+    def list_work_patterns(self) -> dict[str, list[tuple[str | None, str | None]]]:
+        """GET only. Raises ``WorkforceSourceFetchError`` on any failure or unexpected shape."""
+        try:
+            response = httpx.get(
+                f"{self._base_url}/{_PATTERN_TABLE}",
+                auth=(self._api_key, "x"),
+                headers={"Accept": "application/json"},
+                timeout=15.0,
+                follow_redirects=False,
+            )
+            response.raise_for_status()
+            body = response.json()
+        except Exception as exc:  # noqa: BLE001 - any network/auth/parse failure -> typed error
+            raise WorkforceSourceFetchError("Failed to read work patterns from BambooHR") from exc
+        rows = body.get("data") if isinstance(body, dict) else body
+        if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+            raise WorkforceSourceFetchError("Unexpected work pattern response")
+        result: dict[str, list[tuple[str | None, str | None]]] = {}
+        for row in rows:
+            employee = row.get("employeeId")
+            if employee is None or str(employee).strip() == "":
+                continue  # cannot be attributed to anyone
+            pair = (_text(row, _PATTERN_KEYS, 160), _text(row, _CALENDAR_KEYS, 120))
+            result.setdefault(str(employee).strip(), []).append(pair)
+        return result
 
     def _directory_photos(self) -> dict[str, str]:
         """``photoUrl`` per BambooHR id from GET /employees/directory.
