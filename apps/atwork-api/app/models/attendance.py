@@ -31,7 +31,11 @@ class AttendanceSession(TimestampMixin, Base):
     __tablename__ = "attendance_sessions"
     __table_args__ = (
         CheckConstraint(f"work_mode IN ({_MODES_SQL})", name="ck_attendance_sessions_work_mode"),
-        CheckConstraint("status IN ('OPEN', 'COMPLETED')", name="ck_attendance_sessions_status"),
+        CheckConstraint("status IN ('OPEN', 'PENDING_CORRECTION', 'COMPLETED')", name="ck_attendance_sessions_status"),
+        CheckConstraint(
+            "status <> 'PENDING_CORRECTION' OR (check_out_at IS NULL AND pending_correction_at IS NOT NULL)",
+            name="ck_attendance_sessions_pending_no_checkout",
+        ),
         CheckConstraint("check_out_at IS NULL OR check_out_at >= check_in_at", name="ck_attendance_sessions_order"),
         CheckConstraint("status <> 'OPEN' OR check_out_at IS NULL", name="ck_attendance_sessions_open_no_checkout"),
         CheckConstraint("status <> 'COMPLETED' OR check_out_at IS NOT NULL", name="ck_attendance_sessions_completed_checkout"),
@@ -54,6 +58,8 @@ class AttendanceSession(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(16))
     check_in_at: Mapped[datetime] = mapped_column(UTCDateTime())
     check_out_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # When the session stopped being OPEN while its check-out awaits a correction.
+    pending_correction_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     time_zone: Mapped[str] = mapped_column(String(64))
     check_in_request_id: Mapped[str] = mapped_column(String(64))
     check_out_request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)

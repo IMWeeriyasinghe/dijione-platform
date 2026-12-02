@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.core.config import get_settings
 from app.core.constants import (
     CORRECTION_AMEND,
     CORRECTION_APPROVED,
@@ -22,6 +23,7 @@ from app.core.constants import (
     CORRECTION_WITHDRAWN,
     STATUS_COMPLETED,
     STATUS_OPEN,
+    STATUS_PENDING_CORRECTION,
 )
 from app.core.errors import AttendanceError
 from app.models.attendance import AttendanceBreak, AttendanceEvent, AttendanceSession
@@ -30,6 +32,7 @@ from app.schemas.corrections import CorrectionIn
 from app.services import notifications
 from app.services.attendance_policy import AttendancePolicy
 from app.services.attendance_service import Clock, system_clock
+from app.services.pending_sessions import is_previous_workday, pending_sessions
 from app.services.time_accounting import is_unverified
 
 T = TypeVar("T")
@@ -147,6 +150,7 @@ class CorrectionService:
             .select_from(AttendanceSession)
             .where(
                 AttendanceSession.platform_user_id == user_id,
+                AttendanceSession.status != STATUS_PENDING_CORRECTION,
                 AttendanceSession.check_in_at < end,
                 or_(AttendanceSession.check_out_at.is_(None), AttendanceSession.check_out_at > check_in),
             )
@@ -155,6 +159,14 @@ class CorrectionService:
             stmt = stmt.where(AttendanceSession.id != exclude_session)
         if self.db.scalar(stmt):
             raise AttendanceError("SESSION_OVERLAP", "These times overlap another attendance session.")
+        # A session awaiting a correction holds its reserved time, even after a rejection.
+        for item in pending_sessions(self.db, user_id):
+            if item.session.id == exclude_session:
+                continue
+            if item.reserved_from < end and item.reserved_until > check_in:
+                raise AttendanceError(
+                    "SESSION_OVERLAP", "These times overlap a previous session that is awaiting a correction."
+                )
 
     def submit(self, user_id: int, body: CorrectionIn) -> tuple[CorrectionRequest, bool]:
         def work() -> tuple[CorrectionRequest, bool]:
@@ -181,6 +193,8 @@ class CorrectionService:
                 ):
                     raise AttendanceError("CORRECTION_ALREADY_PENDING", "This session already has a pending correction request.")
                 proposed = self._merge_amend(session, body, breaks)
+                if session.status == STATUS_PENDING_CORRECTION and proposed["check_out_at"] is None:
+                    raise _invalid("Add the time you finished work on this session.")
                 self._validate(
                     user_id,
                     _parse(proposed["check_in_at"]),
@@ -191,6 +205,7 @@ class CorrectionService:
                 )
                 if proposed["work_mode"] != session.work_mode:
                     self.policy.ensure_mode_enabled(proposed["work_mode"])
+                self._maybe_mark_pending(session, proposed, user_id, now)
                 original = snapshot(session)
                 # An unchanged request is how a long but genuine completed session gets
                 # Management's confirmation; anything else with no changes is refused.
@@ -232,6 +247,33 @@ class CorrectionService:
             return item, False
 
         return self._retrying(work)
+
+    def _maybe_mark_pending(self, session: AttendanceSession, proposed: dict, user_id: int, now: datetime) -> None:
+        """A check-out request for a previous workday's open session frees the next check-in.
+
+        The official check-out stays empty until approval. Runs before the request records
+        ``base_session_version``, so the version it saves already includes this change."""
+        if not get_settings().pending_sessions_enabled:
+            return
+        if session.status != STATUS_OPEN or proposed["check_out_at"] is None:
+            return
+        if not is_previous_workday(session, now.astimezone(self.policy.zone).date(), self.policy.zone):
+            return
+        self._serialize_employee(user_id, now)
+        locked = self.db.scalars(
+            select(AttendanceSession).where(AttendanceSession.id == session.id).with_for_update()
+        ).first()
+        if locked is None or locked.status != STATUS_OPEN:
+            raise AttendanceError("CONCURRENT_UPDATE", "This session changed. Please refresh and try again.")
+        before = snapshot(locked)
+        locked.status = STATUS_PENDING_CORRECTION
+        locked.pending_correction_at = now
+        locked.updated_by_user_id = user_id
+        self.db.flush()
+        self._event(
+            user_id, user_id, "SESSION_PENDING_CORRECTION", "AttendanceSession", locked.id, locked.id, now, before,
+            snapshot(locked),
+        )
 
     def _ensure_no_pending_overlap(self, user_id: int, start: datetime, end: datetime) -> None:
         pending = self.db.scalars(
@@ -349,7 +391,9 @@ class CorrectionService:
         session.work_mode = item.proposed["work_mode"]
         session.check_in_at = check_in
         session.check_out_at = check_out
-        if check_out is not None and session.status == STATUS_OPEN:
+        if session.status == STATUS_PENDING_CORRECTION and check_out is None:
+            raise _invalid("A session awaiting a correction needs a check-out time.")
+        if check_out is not None and session.status in (STATUS_OPEN, STATUS_PENDING_CORRECTION):
             session.status = STATUS_COMPLETED
             session.check_out_request_id = f"corr-{item.id}"
         session.correction_count += 1

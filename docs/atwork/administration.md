@@ -62,3 +62,32 @@ exports and Analytics) for their assigned employees only. `atwork-api` requires 
 
 Platform Core does not define `atwork.bp.access` yet, so it can't be assigned through
 the normal role setup. Don't assign it in an environment until these rules are live there.
+
+## Previous-day sessions awaiting a correction
+
+When someone forgets to check out, their next workday must not be blocked. With
+`PENDING_SESSIONS_ENABLED=true` on `atwork-api` (off by default), asking for a check-out
+time on an **earlier day's** open session moves it to **Awaiting correction**
+(`PENDING_CORRECTION`, migration `0006_atwork_pending_sessions`). Today, without
+schedules, "earlier day" means the session started before today in the business time zone.
+
+- The official check-out stays empty until Management approves the request. Nothing
+  is ever checked out automatically, and no break end is ever invented.
+- The employee can check in again straight away. The new check-in must come after the
+  latest check-out any request for that session proposed.
+- Its time counts as neither confirmed nor unverified. Missed Check-outs lists it with
+  its real status, and its open time stops when it became pending. Reminders skip it.
+- Approval completes it. Rejection or withdrawal **never reopens** it: the employee
+  must send a new check-out request before their next check-in. A session they already
+  started is unaffected.
+- Its reserved time (earliest proposed check-in to latest proposed check-out, including
+  rejected requests) stops other sessions or requests overlapping it.
+- Today shows **Finish your previous workday** with Review Previous Session, Check Out
+  Previous Session (records the current time, after a confirmation) and Request
+  Correction.
+
+**Rollout and rollback.** Deploy code that reads pending sessions with the setting off,
+record that `atwork-api` image as the rollback floor, then turn the setting on. Once any
+pending session exists, never deploy `atwork-api` older than that floor (it would count
+pending time as worked), and never edit those rows to allow a rollback. The migration's
+downgrade refuses while pending sessions exist.

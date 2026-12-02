@@ -53,8 +53,16 @@ def split_seconds_by_local_day(start: datetime, end: datetime, zone: ZoneInfo) -
     return result
 
 
+def is_pending(session: SessionLike) -> bool:
+    return getattr(session, "status", None) == "PENDING_CORRECTION"
+
+
 def _session_end(session: SessionLike, now: datetime) -> datetime:
-    return session.check_out_at or now
+    """A session awaiting a correction stops counting when it became pending."""
+    if session.check_out_at is not None:
+        return session.check_out_at
+    frozen = getattr(session, "pending_correction_at", None) if is_pending(session) else None
+    return frozen or now
 
 
 def _break_interval(item: BreakLike, session_end: datetime) -> tuple[datetime, datetime]:
@@ -86,11 +94,15 @@ def is_unverified(session: SessionLike, now: datetime, threshold_seconds: int | 
 def daily_totals(
     sessions: Iterable[SessionLike], zone: ZoneInfo, now: datetime, threshold_seconds: int | None = None
 ) -> dict[date, Totals]:
-    """Unverified sessions add to ``provisional_seconds`` only, never to confirmed time."""
+    """Unverified sessions add to ``provisional_seconds`` only, never to confirmed time.
+    Sessions awaiting a correction add nothing."""
     gross: dict[date, int] = {}
     breaks: dict[date, int] = {}
     provisional: dict[date, int] = {}
     for session in sessions:
+        if is_pending(session):
+            # Neither confirmed nor provisional until a correction gives it a check-out.
+            continue
         end = _session_end(session, now)
         own_gross = split_seconds_by_local_day(session.check_in_at, end, zone)
         own_breaks: dict[date, int] = {}

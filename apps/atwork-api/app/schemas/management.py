@@ -22,6 +22,8 @@ class MissedCheckoutOut(BaseModel):
     check_in_at: datetime
     open_seconds: int
     break_open: bool
+    # OPEN, or PENDING_CORRECTION when a check-out correction is waiting (time frozen then).
+    status: str = "OPEN"
 
 
 class CompletedSessionOut(BaseModel):

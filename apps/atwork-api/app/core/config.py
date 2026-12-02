@@ -36,6 +36,9 @@ class Settings(BaseSettings):
 
     # The foundation has no external integrations.
     integrations_mode: str = "mock"
+    # Previous-day sessions: a check-out correction on an earlier day's open session frees the
+    # next check-in. Off by default; turn on only once code that reads pending sessions is live.
+    pending_sessions_enabled: bool = False
 
     @property
     def is_sqlite(self) -> bool:

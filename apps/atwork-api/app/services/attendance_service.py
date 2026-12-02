@@ -18,6 +18,7 @@ from app.core.errors import AttendanceError
 from app.models.attendance import AttendanceBreak, AttendanceEvent, AttendanceSession
 from app.repositories.attendance_repository import AttendanceRepository
 from app.services.attendance_policy import AttendancePolicy
+from app.services.pending_sessions import pending_sessions
 from app.services.time_accounting import Totals, daily_totals, local_day_bounds
 
 Clock = Callable[[], datetime]
@@ -152,7 +153,14 @@ class AttendanceService:
             if self.repo.open_session(user_id) is not None:
                 raise AttendanceError("ALREADY_CHECKED_IN", "You are already checked in.")
             now = self.now()
-            self._ensure_not_before(now, self.repo.latest_check_out(user_id))
+            pending = pending_sessions(self.db, user_id)
+            if any(item.needs_resubmit for item in pending):
+                raise AttendanceError(
+                    "PREVIOUS_SESSION_UNRESOLVED",
+                    "Finish your previous workday first: submit a new check-out request for it.",
+                )
+            floors = [self.repo.latest_check_out(user_id), *(item.reserved_until for item in pending)]
+            self._ensure_not_before(now, max((f for f in floors if f is not None), default=None))
             session = AttendanceSession(
                 platform_user_id=user_id,
                 work_mode=work_mode,
