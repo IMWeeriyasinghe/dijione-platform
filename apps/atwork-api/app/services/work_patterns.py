@@ -16,7 +16,9 @@ from zoneinfo import ZoneInfo
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 _DAY = r"(mon|tue|wed|thu|fri|sat|sun)[a-z]*"
 _TIME = r"(\d{1,2}):(\d{2})\s*([ap])\.?m\.?"
-_PATTERN = re.compile(rf"^\s*{_DAY}\s*-\s*{_DAY}\s*,\s*{_TIME}\s*-\s*{_TIME}\s*\|\s*([a-z]{{2,5}})\s*$", re.I)
+# BambooHR text may use a hyphen, en dash or em dash between days and times; all mean "to".
+_DASH = r"[-\u2013\u2014]"
+_PATTERN = re.compile(rf"^\s*{_DAY}\s*{_DASH}\s*{_DAY}\s*,\s*{_TIME}\s*{_DASH}\s*{_TIME}\s*\|\s*([a-z]{{2,5}})\s*$", re.I)
 
 # Public Holiday Calendar -> IANA zone. "Australian | National" names no state, so no zone.
 CALENDAR_ZONES = {

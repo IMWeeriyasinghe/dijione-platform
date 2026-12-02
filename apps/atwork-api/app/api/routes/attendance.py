@@ -237,7 +237,7 @@ def my_schedule(claims: AuthClaims = Depends(can_read), service: AttendanceServi
     from app.services import schedules
 
     now = service.now()
-    row, result = schedules.my_day(service.db, claims.user_id, now)
+    row, result = schedules.my_day(service.db, claims.user_id, now, service.policy.business_time_zone)
     nxt = schedules.next_shift(service.db, claims.user_id, now, row)
     upcoming = {
         "next_work_date": nxt.work_date if nxt else None,

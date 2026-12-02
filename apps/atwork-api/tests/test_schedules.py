@@ -30,6 +30,9 @@ SL = ("Mon - Fri, 08:30 AM - 5:30 PM | IST", "Sri Lankan")
     ("Mon - Fri, 8:30 AM - 5:30 PM | IST", "Sri Lankan", ("Asia/Colombo", time(8, 30), time(17, 30))),
     ("Mon - Fri, 09:00 AM - 06:00 PM | AEDT", "Australian | NSW", ("Australia/Sydney", time(9), time(18))),
     ("mon-fri,09:00am-05:00pm|aest", "australian|vic", ("Australia/Melbourne", time(9), time(17))),
+    # En dash / em dash between the times (as typed in BambooHR) mean the same as a hyphen.
+    ("Mon - Fri, 08:00 AM \u2013 05:00 PM | AEST", "Australian | QLD", ("Australia/Brisbane", time(8), time(17))),
+    ("Mon \u2014 Fri, 11:00 AM \u2013 08:00 PM | AEST", "Australian | QLD", ("Australia/Brisbane", time(11), time(20))),
 ])
 def test_parse_readable_patterns(pattern, calendar, expected):
     p = work_patterns.parse(pattern, calendar)
@@ -39,6 +42,9 @@ def test_parse_readable_patterns(pattern, calendar, expected):
 @pytest.mark.parametrize(("pattern", "calendar", "reason"), [
     (None, "Sri Lankan", "NO_PATTERN"),
     ("Flexible", "Sri Lankan", "PATTERN_UNREADABLE"),
+    # Non-contiguous days are not a range: refused, never guessed.
+    ("Mon - Thu & Sat, 02:30 AM - 11:30 AM | IST", "Sri Lankan", "PATTERN_UNREADABLE"),
+    ("Mon - Fri, 08:00 AM ~ 05:00 PM | AEST", "Australian | QLD", "PATTERN_UNREADABLE"),  # only dashes mean "to"
     ("Mon - Fri, 13:00 PM - 05:00 PM | IST", "Sri Lankan", "PATTERN_UNREADABLE"),
     ("Mon - Fri, 08:30 AM - 5:30 PM | IST", "Ireland", "ZONE_MISMATCH"),  # IST only with Sri Lankan
     ("Mon - Fri, 09:00 AM - 05:00 PM | AEST", "Australian | National", "NO_ZONE"),
@@ -428,3 +434,30 @@ def test_holiday_today_with_next_shift_shown_separately(api_client, db, clock):
     assert body["kind"] == "HOLIDAY" and body["work_date"] == MON.isoformat()
     assert body["next_work_date"] == (MON + timedelta(days=1)).isoformat()
     assert body["next_expected_start"].startswith("2026-12-08T03:30")
+
+
+@pytest.mark.parametrize("reason", ["NO_PATTERN", "PATTERN_UNREADABLE", "MULTIPLE_PATTERNS", "ZONE_MISMATCH"])
+def test_unavailable_snapshot_without_zone_keeps_its_reason_after_local_midnight(db, reason):
+    # 19:00 UTC Monday = 00:30 Tuesday in Colombo. The snapshot has no zone of its own, so
+    # "today" must come from the business zone, not UTC (which is still Monday).
+    tue = MON + timedelta(days=1)
+    db.add(WorkdaySchedule(platform_user_id=7, work_date=tue, kind="UNAVAILABLE", reason=reason,
+                           time_zone=None, grace_minutes=5, refreshed_at=START))
+    db.commit()
+    now = datetime(2026, 12, 7, 19, 0, tzinfo=UTC)
+    row_, result = schedules.my_day(db, 7, now, "Asia/Colombo")
+    assert row_ is not None and row_.work_date == tue and row_.reason == reason
+    assert result.status == schedules.UNAVAILABLE and result.late_minutes is None
+    # Without the business zone it would fall back to UTC Monday and lose the reason.
+    assert schedules.my_day(db, 7, now)[0] is None
+
+
+def test_today_api_reports_the_real_unavailable_reason_around_midnight(api_client, db, clock):
+    tue = MON + timedelta(days=1)
+    db.add(WorkdaySchedule(platform_user_id=7, work_date=tue, kind="UNAVAILABLE", reason="ZONE_MISMATCH",
+                           time_zone=None, grace_minutes=5, refreshed_at=START))
+    db.commit()
+    clock.value = datetime(2026, 12, 7, 19, 0, tzinfo=UTC)
+    body = api_client.get(f"{A}/schedule", headers=hdr()).json()
+    assert body["available"] is False and body["reason"] == "ZONE_MISMATCH" and body["work_date"] == tue.isoformat()
+    assert body["expected_start"] is None and body["late_minutes"] is None  # no guessed shift, no lateness
