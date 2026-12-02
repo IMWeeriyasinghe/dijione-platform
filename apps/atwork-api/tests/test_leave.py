@@ -278,3 +278,23 @@ def test_without_default_hours_the_whole_shift_must_be_covered():
 
     out = schedules._classify(fact(), base_cal([{"date": "2026-12-07", "holiday": "NO", "leave": FULL}]), MON, POLICY)
     assert (out["kind"], out.get("reason")) == ("UNAVAILABLE", "PARTIAL_LEAVE")
+
+
+def test_leave_approved_after_the_start_also_stops_reminders(db, bamboo, monkeypatch):
+    """Gatekeeper finding on #232: report and reminders must agree on late-approved leave."""
+    from app.core.config import get_settings
+    from app.services import notifications
+
+    employee(db)
+    row = _snapshot_for(db, None, datetime(2026, 12, 7, 1, 0, tzinfo=UTC))
+    start = row.expected_start.replace(tzinfo=UTC)
+    schedules.freeze_due(db, start + timedelta(minutes=1))
+    db.commit()
+    bamboo["calendar_days"] = [{"date": "2026-12-07", "holiday": "NO", "leave": FULL}]
+    schedules.refresh(db, POLICY, start + timedelta(minutes=2))  # approved just after the start
+    db.refresh(row)
+    assert row.leave_override == "APPROVED"
+    monkeypatch.setattr(get_settings(), "schedule_reminders_start_at", "2026-12-06T00:00:00+00:00")
+    assert notifications._enqueue_schedule_reminders(db, start + timedelta(minutes=30)) == {"late_checkin": 0,
+                                                                                           "shift_end": 0}
+    assert schedules.evaluate(row, [], start + timedelta(minutes=30)).status == "APPROVED_LEAVE"
