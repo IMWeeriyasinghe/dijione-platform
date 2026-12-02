@@ -48,6 +48,13 @@ class BirthdayDetectionConfig(TimestampMixin, Base):
     clean_start_excluded_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     clean_start_first_eligible: Mapped[date | None] = mapped_column(Date, nullable=True)
 
+    # Supplier release timing gate (Planning & Release settings). A verified
+    # order that is still more than supplier_release_window_days from the
+    # birthday is held in REQUIRES_REVIEW (PREPARED_EARLY) rather than
+    # auto-released to the supplier. The daily scan re-evaluates those orders
+    # and auto-releases them once they enter the window.
+    supplier_release_window_days: Mapped[int] = mapped_column(Integer, default=14, server_default="14")
+
     # Internal P&C email alerts for supplier activity (messages, issues,
     # cannot-fulfil): comma/newline separated addresses, admin-managed in
     # Operational Settings. Empty = no email alerts (in-app ones still go).

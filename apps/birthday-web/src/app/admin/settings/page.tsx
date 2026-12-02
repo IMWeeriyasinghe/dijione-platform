@@ -15,7 +15,15 @@ import {
 } from "@dijione/design-system";
 import { AlertRecipientsSection } from "./alert-recipients";
 import { applyCleanStart, getCleanStartPreview, getConfig, updateConfig } from "@/lib/api";
-import { addDaysIso, formatIsoDate, validateLeadTime, validateOrderCreationWindow, validateStartDate } from "@/lib/operational-settings";
+import {
+  addDaysIso,
+  formatIsoDate,
+  validateLeadTime,
+  validateOrderCreationWindow,
+  validatePreparationVsRelease,
+  validateStartDate,
+  validateSupplierReleaseWindow,
+} from "@/lib/operational-settings";
 
 // Operational settings (DIJI Birthday V1 go-live).
 //
@@ -60,14 +68,19 @@ export default function OperationalSettingsPage() {
   const [startDraft, setStartDate] = useState<string | null>(null);
   const [leadDraft, setLeadTime] = useState<string | null>(null);
   const [windowDraft, setWindowDraft] = useState<string | null>(null);
+  const [releaseDraft, setReleaseDraft] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const startDate = startDraft ?? configQuery.data?.operational_start_date ?? "";
   const leadTime = leadDraft ?? String(configQuery.data?.supplier_lead_time_days ?? 7);
-  const windowDays = windowDraft ?? String(configQuery.data?.window_lookahead_days ?? 14);
+  const windowDays = windowDraft ?? String(configQuery.data?.window_lookahead_days ?? 45);
+  const releaseDays = releaseDraft ?? String(configQuery.data?.supplier_release_window_days ?? 14);
 
   const startError = validateStartDate(startDate);
   const leadError = validateLeadTime(leadTime);
   const windowError = validateOrderCreationWindow(windowDays);
+  const releaseError = validateSupplierReleaseWindow(releaseDays);
+  const crossFieldError =
+    !windowError && !releaseError ? validatePreparationVsRelease(windowDays, releaseDays) : null;
   const firstEligible = useMemo(
     () => (startDate && !startError && !leadError ? addDaysIso(startDate, Number(leadTime)) : null),
     [startDate, leadTime, startError, leadError],
@@ -78,7 +91,8 @@ export default function OperationalSettingsPage() {
     !!saved &&
     ((saved.operational_start_date ?? "") !== startDate ||
       String(saved.supplier_lead_time_days) !== leadTime ||
-      String(saved.window_lookahead_days) !== windowDays);
+      String(saved.window_lookahead_days) !== windowDays ||
+      String(saved.supplier_release_window_days) !== releaseDays);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["birthday-config"] });
@@ -91,11 +105,13 @@ export default function OperationalSettingsPage() {
         operational_start_date: startDate || null,
         supplier_lead_time_days: Number(leadTime),
         window_lookahead_days: Number(windowDays),
+        supplier_release_window_days: Number(releaseDays),
       }),
     onSuccess: () => {
       setStartDate(null);
       setLeadTime(null);
       setWindowDraft(null);
+      setReleaseDraft(null);
       refresh();
     },
   });
@@ -179,14 +195,32 @@ export default function OperationalSettingsPage() {
           is processed normally next year. Per-supplier lead times still apply to each order as before.
         </p>
 
-        <div className="mt-4">
+        {saveMutation.isError && <p className="mt-3 text-sm text-dt-danger">{errorText(saveMutation.error)}</p>}
+        <div className="mt-4 flex justify-end">
+          <Button
+            size="sm"
+            disabled={!dirty || !!startError || !!leadError || !!windowError || !!releaseError || !!crossFieldError}
+            loading={saveMutation.isPending}
+            onClick={() => saveMutation.mutate()}
+          >
+            Save settings
+          </Button>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-dt-border bg-dt-surface p-5">
+        <h2 className="text-base font-semibold text-dt-text-primary">Birthday Planning &amp; Release</h2>
+        <p className="mt-1 text-sm text-dt-text-secondary">
+          Controls how early P&amp;C can prepare orders and when verified orders may be sent to the supplier.
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <FormField
-            label="Order Creation Window (days)"
-            htmlFor="order-creation-window"
-            hint={windowError ?? "Create birthday orders this many days before the team member's birthday."}
+            label="Order Preparation Window (days)"
+            htmlFor="order-preparation-window"
+            hint={windowError ?? "Determines how early Birthday orders are created for P&C preparation."}
           >
             <Input
-              id="order-creation-window"
+              id="order-preparation-window"
               type="number"
               min={1}
               max={90}
@@ -195,19 +229,27 @@ export default function OperationalSettingsPage() {
               onChange={(e) => setWindowDraft(e.target.value)}
             />
           </FormField>
-        </div>
-
-        {saveMutation.isError && <p className="mt-3 text-sm text-dt-danger">{errorText(saveMutation.error)}</p>}
-        <div className="mt-4 flex justify-end">
-          <Button
-            size="sm"
-            disabled={!dirty || !!startError || !!leadError || !!windowError}
-            loading={saveMutation.isPending}
-            onClick={() => saveMutation.mutate()}
+          <FormField
+            label="Supplier Release Window (days)"
+            htmlFor="supplier-release-window"
+            hint={releaseError ?? crossFieldError ?? "Determines how early a verified and prepared order may be released to the supplier."}
           >
-            Save settings
-          </Button>
+            <Input
+              id="supplier-release-window"
+              type="number"
+              min={1}
+              max={60}
+              value={releaseDays}
+              aria-invalid={!!releaseError || !!crossFieldError}
+              onChange={(e) => setReleaseDraft(e.target.value)}
+            />
+          </FormField>
         </div>
+        <p className="mt-3 text-xs text-dt-text-secondary">
+          Orders verified while the birthday is still outside the Supplier Release Window are held in review
+          (&ldquo;Prepared — awaiting supplier release window&rdquo;) and auto-released by the nightly scan once the
+          window opens. The Order Preparation Window must be greater than or equal to the Supplier Release Window.
+        </p>
       </section>
 
       <AlertRecipientsSection saved={configQuery.data.ops_alert_recipients ?? null} />

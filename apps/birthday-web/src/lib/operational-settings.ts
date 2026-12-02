@@ -6,6 +6,8 @@ export const OPERATIONAL_START_WINDOW_DAYS = 365;
 export const MAX_SUPPLIER_LEAD_TIME_DAYS = 60;
 export const MIN_ORDER_CREATION_WINDOW_DAYS = 1;
 export const MAX_ORDER_CREATION_WINDOW_DAYS = 90;
+export const MIN_SUPPLIER_RELEASE_WINDOW_DAYS = 1;
+export const MAX_SUPPLIER_RELEASE_WINDOW_DAYS = 60;
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -50,6 +52,25 @@ export function validateOrderCreationWindow(value: string): string | null {
   const n = Number(value);
   if (!Number.isInteger(n) || n < MIN_ORDER_CREATION_WINDOW_DAYS || n > MAX_ORDER_CREATION_WINDOW_DAYS) {
     return `Must be between ${MIN_ORDER_CREATION_WINDOW_DAYS} and ${MAX_ORDER_CREATION_WINDOW_DAYS}.`;
+  }
+  return null;
+}
+
+export function validateSupplierReleaseWindow(value: string): string | null {
+  if (value.trim() === "" || !/^-?\d+$/.test(value.trim())) return "Enter a whole number of days.";
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < MIN_SUPPLIER_RELEASE_WINDOW_DAYS || n > MAX_SUPPLIER_RELEASE_WINDOW_DAYS) {
+    return `Must be between ${MIN_SUPPLIER_RELEASE_WINDOW_DAYS} and ${MAX_SUPPLIER_RELEASE_WINDOW_DAYS}.`;
+  }
+  return null;
+}
+
+export function validatePreparationVsRelease(preparation: string, release: string): string | null {
+  const p = Number(preparation);
+  const r = Number(release);
+  if (!Number.isFinite(p) || !Number.isFinite(r)) return null;
+  if (p < r) {
+    return `Order Preparation Window (${p} days) must be ≥ Supplier Release Window (${r} days).`;
   }
   return null;
 }

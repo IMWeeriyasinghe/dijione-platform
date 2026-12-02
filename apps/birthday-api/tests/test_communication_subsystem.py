@@ -26,7 +26,7 @@ def _released_order(api_client, db):
     payload = {
         "employee_id": "comms-1", "employee_number": "7100", "employee_name": "Comms Person",
         "employee_email": "comms.person@example.com",
-        "birthday_date": str(date.today() + timedelta(days=15)),
+        "birthday_date": str(date.today() + timedelta(days=10)),
         "office_location": "Colombo",
     }
     order = api_client.post("/api/birthday/orders", json=payload, headers=admin).json()

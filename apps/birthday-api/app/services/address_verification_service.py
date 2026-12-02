@@ -10,6 +10,7 @@ delivery), unlike the supplier-fulfilment status machine's stricter rules.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
@@ -174,12 +175,21 @@ class VerifyOutcome:
     flagged_reasons: list[str] = field(default_factory=list)
 
 
-def _classify_flags(order: BirthdayOrder, *, corrected: bool, config) -> list[str]:
+def _classify_flags(order: BirthdayOrder, *, corrected: bool, config, today=None) -> list[str]:
     """Which exception triggers does this order carry right now (plan §K)?
     Any one of these routes a verified order to REQUIRES_REVIEW instead of
     auto-releasing it. Thresholds live on config so the business can widen
-    or narrow the auto-release envelope without a deploy."""
+    or narrow the auto-release envelope without a deploy.
+
+    PREPARED_EARLY is listed first so the status text is immediately
+    meaningful ("awaiting release window") rather than a secondary flag.
+    It is re-evaluated at verification time, not frozen at detection time,
+    so the daily scan can clear it automatically when the window opens."""
+    today = today or datetime.now(UTC).date()
     reasons: list[str] = []
+    days_until = (order.birthday_date - today).days
+    if days_until > config.supplier_release_window_days:
+        reasons.append(ExceptionReason.PREPARED_EARLY.value)
     if corrected or order.delivery_address_source == "MANUAL_CORRECTION":
         reasons.append(ExceptionReason.ADDRESS_MANUALLY_CORRECTED.value)
     if order.lead_time_class in (LeadTimeClass.SHORT_NOTICE.value, LeadTimeClass.URGENT.value):

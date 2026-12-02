@@ -80,6 +80,11 @@ class ExceptionReason(StrEnum):
     # Set by the one-time clean start: birthday before the operational
     # start boundary, cancelled (history kept, reopenable).
     PRE_LAUNCH_EXCLUDED = "PRE_LAUNCH_EXCLUDED"
+    # Set by verify_and_release when the birthday is still outside the
+    # configured Supplier Release Window. The order is fully prepared
+    # internally; the daily scan re-evaluates it and auto-releases once
+    # the window opens (unless other blocking flags remain).
+    PREPARED_EARLY = "PREPARED_EARLY"
 
 
 class OrderIssueType(StrEnum):

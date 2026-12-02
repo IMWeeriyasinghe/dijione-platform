@@ -57,7 +57,8 @@ const plus7 = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
 function config(overrides = {}) {
   return {
     id: 1, normal_threshold_days: 10, short_notice_threshold_days: 5, urgent_threshold_days: 2,
-    window_lookback_days: 1, window_lookahead_days: 14, default_quantity: 1, verify_buffer_days: 2,
+    window_lookback_days: 1, window_lookahead_days: 45, supplier_release_window_days: 14,
+    default_quantity: 1, verify_buffer_days: 2,
     acknowledgement_sla_hours: 24, auto_release_enabled: true,
     operational_start_date: null, supplier_lead_time_days: 7, first_eligible_birthday: null,
     clean_start_applied_at: null, clean_start_applied_by: null, clean_start_excluded_count: null,
@@ -99,25 +100,30 @@ describe("Operational Settings page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
     await waitFor(() =>
       expect(updateConfig).toHaveBeenCalledWith(
-        expect.objectContaining({ operational_start_date: today, supplier_lead_time_days: 7, window_lookahead_days: 14 }),
+        expect.objectContaining({
+          operational_start_date: today,
+          supplier_lead_time_days: 7,
+          window_lookahead_days: 45,
+          supplier_release_window_days: 14,
+        }),
       ),
     );
     expect(applyCleanStart).not.toHaveBeenCalled();
   });
 
-  it("displays the order creation window field with the saved value", async () => {
+  it("displays the order preparation window field with the saved value", async () => {
     getConfig.mockResolvedValue(config({ window_lookahead_days: 21 }));
     getCleanStartPreview.mockResolvedValue({ ...PREVIEW, first_eligible_birthday: null, total: 0, by_status: {}, released_to_supplier: 0 });
     wrap(<OperationalSettingsPage />);
-    const input = await screen.findByLabelText(/Order Creation Window/);
+    const input = await screen.findByLabelText(/Order Preparation Window/);
     expect(input).toHaveValue(21);
   });
 
-  it("shows a validation error when order creation window is out of range and disables Save", async () => {
+  it("shows a validation error when order preparation window is out of range and disables Save", async () => {
     getConfig.mockResolvedValue(config());
     getCleanStartPreview.mockResolvedValue({ ...PREVIEW, first_eligible_birthday: null, total: 0, by_status: {}, released_to_supplier: 0 });
     wrap(<OperationalSettingsPage />);
-    const input = await screen.findByLabelText(/Order Creation Window/);
+    const input = await screen.findByLabelText(/Order Preparation Window/);
     await userEvent.clear(input);
     await userEvent.type(input, "0");
     expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
@@ -126,15 +132,15 @@ describe("Operational Settings page", () => {
   it("includes window_lookahead_days in the PATCH payload when changed", async () => {
     getConfig.mockResolvedValue(config());
     getCleanStartPreview.mockResolvedValue({ ...PREVIEW, first_eligible_birthday: null, total: 0, by_status: {}, released_to_supplier: 0 });
-    updateConfig.mockResolvedValue(config({ window_lookahead_days: 30 }));
+    updateConfig.mockResolvedValue(config({ window_lookahead_days: 60 }));
     wrap(<OperationalSettingsPage />);
-    const input = await screen.findByLabelText(/Order Creation Window/);
+    const input = await screen.findByLabelText(/Order Preparation Window/);
     await userEvent.clear(input);
-    await userEvent.type(input, "30");
+    await userEvent.type(input, "60");
     await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
     await waitFor(() =>
       expect(updateConfig).toHaveBeenCalledWith(
-        expect.objectContaining({ window_lookahead_days: 30 }),
+        expect.objectContaining({ window_lookahead_days: 60 }),
       ),
     );
   });
