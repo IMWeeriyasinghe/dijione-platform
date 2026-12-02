@@ -78,6 +78,7 @@ class WorkforceCalendarDay(BaseModel):
     date: str
     holiday: str  # YES | UNKNOWN (audience could not be resolved) | NO
     leave: list[dict]  # [{"amount": float, "unit": "DAYS" | "HOURS"}], approved only
+    pending_leave: list[dict] = []  # requested and awaiting a decision in BambooHR; not leave yet
 
 
 class WorkforceCalendarItem(BaseModel):
@@ -86,6 +87,7 @@ class WorkforceCalendarItem(BaseModel):
     holiday_coverage: str  # OK | STALE | NO_CALENDAR | UNKNOWN_CALENDAR
     leave_coverage: str  # OK | STALE
     days: list[WorkforceCalendarDay]
+    default_hours: dict[str, float] = {}  # BambooHR company default hours per weekday name
 
 
 class WorkforceClientCountItem(BaseModel):

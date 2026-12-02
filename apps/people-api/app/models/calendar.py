@@ -54,3 +54,5 @@ class WorkforceCalendarState(Base):
     leave_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     leave_from: Mapped[date | None] = mapped_column(Date, nullable=True)
     leave_to: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # BambooHR's company default hours per weekday name (what a full day of leave means).
+    default_hours: Mapped[dict | None] = mapped_column(JSON, nullable=True)
