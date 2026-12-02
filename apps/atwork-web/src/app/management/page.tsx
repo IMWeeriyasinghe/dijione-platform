@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Card, EmptyState, LoadingState, MetricCard, PageHeader, StatusBadge } from "@dijione/design-system";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Coffee, Users } from "lucide-react";
-import { OfflineBanner, Page, QueryError, RequirePermission } from "@/components/ui";
+import { OfflineBanner, Page, QueryError } from "@/components/ui";
 import { management, type LiveEmployee } from "@/lib/api";
 import { longDate, shortDuration, time, WORK_MODE_LABEL } from "@/lib/format";
-import { hasPermission, PERM, useAtworkScope } from "@/lib/atwork-scope";
+import { canManage, hasPermission, PERM, useAtworkScope } from "@/lib/atwork-scope";
 import { useDisplay } from "@/lib/hooks";
 
 function People({ title, people, zone, empty }: { title: string; people: LiveEmployee[]; zone: string; empty: string }) {
@@ -69,19 +69,21 @@ function Screen() {
           )}
         </Card>
       </div>
-      <Card className="mt-4 p-5">
-        <h2 className="text-base font-semibold">Access</h2>
-        <p className="mt-1 text-sm text-dt-text-secondary">Employee access is automatic. Manager access is granted by DijiOne administrators, individually or through an Access Group.</p>
-        <a className="mt-2 inline-block text-sm font-medium text-dt-burnt-orange underline underline-offset-2" href="/admin/applications/atwork">Open DijiOne Admin Center</a>
-      </Card>
+      {hasPermission(scope, PERM.MANAGEMENT) && (
+        <Card className="mt-4 p-5">
+          <h2 className="text-base font-semibold">Access</h2>
+          <p className="mt-1 text-sm text-dt-text-secondary">Employee access is automatic. Manager access is granted by DijiOne administrators, individually or through an Access Group.</p>
+          <a className="mt-2 inline-block text-sm font-medium text-dt-burnt-orange underline underline-offset-2" href="/admin/applications/atwork">Open DijiOne Admin Center</a>
+        </Card>
+      )}
     </>
   );
 }
 
 export default function ManagementPage() {
   const { scope } = useAtworkScope();
-  if (!hasPermission(scope, PERM.MANAGEMENT)) {
-    return <EmptyState title="Management access required" description="This area is limited to DijiAtWork managers." />;
+  if (!hasPermission(scope, PERM.MANAGEMENT) && !canManage(scope, PERM.READ_ALL)) {
+    return <EmptyState title="Management access required" description="This area is limited to DijiAtWork managers and Business Partners." />;
   }
-  return <Page><RequirePermission permission={PERM.MANAGEMENT} title="Management access required"><Screen /></RequirePermission></Page>;
+  return <Page><Screen /></Page>;
 }

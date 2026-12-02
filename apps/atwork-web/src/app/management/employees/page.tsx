@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, EmptyState, FormField, Input, LoadingState, PageHeader, StatusBadge, Table, Td, Th, Thead, Tr } from "@dijione/design-system";
-import { Page, Pager, QueryError, RequirePermission } from "@/components/ui";
+import { Page, Pager, QueryError, RequireManagement } from "@/components/ui";
 import { management } from "@/lib/api";
 import { PERM } from "@/lib/atwork-scope";
 
@@ -61,7 +61,7 @@ function Screen() {
                     </Link>
                   </Td>
                   <Td>{e.email}</Td>
-                  <Td>{e.client || <span className="text-muted-foreground">—</span>}</Td>
+                  <Td>{e.client || <span className="text-dt-text-secondary">—</span>}</Td>
                   <Td><StatusBadge status={TONE[e.state]} label={LABEL[e.state]} /></Td>
                 </Tr>
               ))}
@@ -77,9 +77,9 @@ function Screen() {
 export default function EmployeesPage() {
   return (
     <Page>
-      <RequirePermission permission={[PERM.MANAGEMENT, PERM.READ_ALL, PERM.BP_ACCESS]} title="Attendance visibility required">
+      <RequireManagement permission={PERM.READ_ALL} title="Attendance visibility required">
         <Screen />
-      </RequirePermission>
+      </RequireManagement>
     </Page>
   );
 }

@@ -66,6 +66,7 @@ class GraphMailTransport(MailTransport):
             return MailResult(
                 correlation_id=correlation_id, outcome=MailOutcome.FAILED, sent=False,
                 error=f"managed identity token acquisition failed: {exc}",
+                not_sent=True,
             )
 
         payload = {
@@ -90,6 +91,8 @@ class GraphMailTransport(MailTransport):
             return MailResult(
                 correlation_id=correlation_id, outcome=MailOutcome.FAILED, sent=False,
                 error=f"Graph request failed: {exc}",
+                # No connection means no request. Any later failure may follow acceptance.
+                not_sent=isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)),
             )
 
         # Optional diagnostic metadata only — never depended on as a
@@ -106,4 +109,6 @@ class GraphMailTransport(MailTransport):
             correlation_id=correlation_id, outcome=MailOutcome.FAILED, sent=False,
             graph_request_id=graph_request_id,
             error=f"Graph sendMail returned {response.status_code}: {response.text[:500]}",
+            # A 4xx is a refusal, except 408 (timeout). Like a 5xx, that proves nothing.
+            not_sent=400 <= response.status_code < 500 and response.status_code != 408,
         )

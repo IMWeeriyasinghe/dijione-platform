@@ -96,8 +96,8 @@ export type AuditEvent = {
   occurred_at: string; before_state: Record<string, unknown> | null; after_state: Record<string, unknown> | null;
 };
 export type EmployeeSummaryItem = { platform_user_id: number; employee_name: string; client?: string; session_count: number; totals: Totals };
-export type ClientAdoption = { client: string; eligible_employees: number; adopted_employees: number; adoption_pct: number; office_sessions: number; remote_sessions: number; net_hours: number; unverified_hours: number };
-export type Analytics = { date_from: string; date_to: string; time_zone: string; by_client: ClientAdoption[] };
+export type ClientAdoption = { client: string; eligible_employees: number | null; adopted_employees: number; adoption_pct: number | null; office_sessions: number; remote_sessions: number; net_hours: number; unverified_hours: number };
+export type Analytics = { date_from: string; date_to: string; time_zone: string; directory_available: boolean; by_client: ClientAdoption[] };
 export type BPGrant = { platform_user_id: number; full_name: string; work_email: string | null; employee_count: number; granted_at: string; granted_by: number };
 export type BPScopeEmployee = { platform_user_id: number; employee_name: string; work_email: string | null; client: string };
 export type WorkforceSearchResult = { platform_user_id: number | null; display_name: string; work_email: string; department: string };

@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, EmptyState, LoadingState, PageHeader, Table, Td, Th, Thead, Tr } from "@dijione/design-system";
-import { DateRange, Page, QueryError, RequirePermission } from "@/components/ui";
+import { DateRange, Page, QueryError, RequireManagement } from "@/components/ui";
 import { management, type ClientAdoption } from "@/lib/api";
 import { addDays, localDate } from "@/lib/format";
 import { PERM } from "@/lib/atwork-scope";
 import { useDisplay } from "@/lib/hooks";
 
-function AdoptionBar({ pct }: { pct: number }) {
+function AdoptionBar({ pct }: { pct: number | null }) {
+  if (pct === null) return <span className="text-xs text-dt-text-secondary">Not available</span>;
   return (
     <div className="flex items-center gap-2">
       <div className="h-2 w-32 overflow-hidden rounded-full bg-dt-surface-warm">
@@ -59,6 +60,13 @@ function Screen() {
         <DateRange from={range.from} to={range.to} onApply={(from, to) => setRange({ from, to })} />
       </Card>
 
+      {query.data?.directory_available === false && (
+        <p role="status" className="mb-4 rounded-lg border border-dt-border bg-dt-surface-warm p-3 text-sm text-dt-text-secondary">
+          Employee directory information is temporarily unavailable, so client names and adoption can&apos;t be shown.
+          Attendance totals are not affected.
+        </p>
+      )}
+
       {query.isLoading ? (
         <LoadingState />
       ) : !query.data ? (
@@ -92,9 +100,9 @@ function Screen() {
 export default function AnalyticsPage() {
   return (
     <Page>
-      <RequirePermission permission={[PERM.MANAGEMENT, PERM.READ_ALL, PERM.BP_ACCESS]} title="Attendance visibility required">
+      <RequireManagement permission={PERM.READ_ALL} title="Attendance visibility required">
         <Screen />
-      </RequirePermission>
+      </RequireManagement>
     </Page>
   );
 }

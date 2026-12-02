@@ -7,7 +7,7 @@ import { Button, Card, EmptyState, ErrorState, FormField, Input, MetricCard, Sta
 import { Clock3, Coffee, Timer } from "lucide-react";
 import { errorMessage, type Correction, type CorrectionValues, type Session, type Totals } from "@/lib/api";
 import { dateTime, duration, longDate, rangeError, shortDuration, time, WORK_MODE_LABEL, type TimeFormat } from "@/lib/format";
-import { hasPermission, useAtworkScope } from "@/lib/atwork-scope";
+import { canManage, hasPermission, useAtworkScope } from "@/lib/atwork-scope";
 import { useOnline } from "@/lib/hooks";
 
 export function Page({ children }: { children: React.ReactNode }) {
@@ -19,6 +19,15 @@ export function RequirePermission({ permission, title, description, children }: 
   const needed = Array.isArray(permission) ? permission : [permission];
   if (!needed.every((p) => hasPermission(scope, p))) {
     return <EmptyState title={title} description={description ?? "Your DijiAtWork role does not include this area."} />;
+  }
+  return <>{children}</>;
+}
+
+/** For Management areas that full managers and Business Partners share (see `canManage`). */
+export function RequireManagement({ permission, title, children }: { permission: string; title: string; children: React.ReactNode }) {
+  const { scope } = useAtworkScope();
+  if (!canManage(scope, permission)) {
+    return <EmptyState title={title} description="Your DijiAtWork role does not include this area." />;
   }
   return <>{children}</>;
 }

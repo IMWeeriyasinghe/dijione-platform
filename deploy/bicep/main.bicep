@@ -485,6 +485,8 @@ func _perServiceEnv(svc string, authMode string, entraTenantId string, entraClie
   : svc == 'atwork-api' ? [
       { name: 'INTEGRATIONS_MODE', value: 'mock' }
       { name: 'PLATFORM_API_URL', value: 'http://platform-api' }
+      { name: 'PEOPLE_API_URL', value: 'http://people-api' }
+      { name: 'PEOPLE_API_TIMEOUT_SECONDS', value: '30' }
       { name: 'REVOCATION_ENABLED', value: 'true' }
     ]
   : svc == 'atwork-web' ? [

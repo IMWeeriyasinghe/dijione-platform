@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { EmptyState, FormField, LoadingState, PageHeader, Select, StatusBadge, Table, Td, Th, Thead, Tr } from "@dijione/design-system";
-import { CORRECTION_TITLE, Page, Pager, QueryError, RequirePermission } from "@/components/ui";
+import { CORRECTION_TITLE, Page, Pager, QueryError, RequireManagement } from "@/components/ui";
 import { management } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { PERM } from "@/lib/atwork-scope";
@@ -35,5 +35,5 @@ function Screen() {
 }
 
 export default function CorrectionsPage() {
-  return <Page><RequirePermission permission={[PERM.MANAGEMENT, PERM.REVIEW]} title="Correction review access required"><Screen /></RequirePermission></Page>;
+  return <Page><RequireManagement permission={PERM.REVIEW} title="Correction review access required"><Screen /></RequireManagement></Page>;
 }

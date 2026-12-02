@@ -1,17 +1,23 @@
-"""Read-only client for people-api's Workforce Directory.
+"""Read-only access to people-api's Workforce Directory, through the shared client.
 
-Resolves Client (= BambooHR department) for a set of work emails.
-Results are cached in-process for CACHE_TTL_SECONDS.
+Client = BambooHR department, matched by work email. Every lookup raises
+``WorkforceUnavailable`` when people-api cannot answer, so an outage is never
+mistaken for "no match". Callers decide whether the page can do without it.
 """
+
 from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 
 import httpx
+from auth_client_py import WorkforceDirectoryClient
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.constants import SERVICE_NAME
+from app.core.errors import AttendanceError
 from app.services.employee_directory import employee_names
 
 logger = logging.getLogger("atwork-api.workforce_client")
@@ -19,108 +25,67 @@ logger = logging.getLogger("atwork-api.workforce_client")
 CACHE_TTL_SECONDS = 300  # 5 minutes
 UNASSIGNED = ""
 
-_cache: tuple[float, dict[str, str]] | None = None  # (expires, email->department)
+# email -> (expires, client). Answers only: "no match" is cached, a failure never is.
+_cache: dict[str, tuple[float, str]] = {}
 
 
-def _fetch_email_to_dept(emails: list[str]) -> dict[str, str]:
-    if not emails:
-        return {}
-    settings = get_settings()
-    try:
-        resp = httpx.post(
-            f"{settings.people_api_url}/api/people/workforce-directory/email-enrich",
-            json={"emails": emails},
-            headers={"X-Internal-Service-Secret": settings.internal_service_secret},
-            timeout=settings.people_api_timeout_seconds,
+class WorkforceUnavailable(AttendanceError):
+    def __init__(self) -> None:
+        super().__init__(
+            "WORKFORCE_UNAVAILABLE", "Employee directory information is temporarily unavailable. Please try again.", 503
         )
-        resp.raise_for_status()
-        return {row["work_email"].lower(): row["department"] for row in resp.json() if row.get("work_email")}
-    except Exception:
-        logger.warning("Workforce email-enrich failed — client fields unavailable", exc_info=False)
-        return {}
 
 
-def _get_cache() -> dict[str, str] | None:
-    global _cache
-    if _cache and time.monotonic() < _cache[0]:
-        return _cache[1]
-    return None
+def _now() -> float:
+    return time.monotonic()
 
 
-def _set_cache(data: dict[str, str]) -> None:
-    global _cache
-    _cache = (time.monotonic() + CACHE_TTL_SECONDS, data)
+def clear_cache() -> None:
+    _cache.clear()
+
+
+def _read[T](what: str, call: Callable[[WorkforceDirectoryClient], T]) -> T:
+    settings = get_settings()
+    client = WorkforceDirectoryClient(
+        settings.people_api_url,
+        settings.internal_service_secret,
+        timeout=settings.people_api_timeout_seconds,
+        caller=SERVICE_NAME,
+    )
+    try:
+        return call(client)
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:  # unreachable, refused or malformed
+        logger.warning("Workforce %s unavailable: %s", what, type(exc).__name__)
+        raise WorkforceUnavailable from exc
+
+
+def _clients_by_email(emails: set[str]) -> dict[str, str]:
+    now = _now()
+    found = {email: hit[1] for email in emails if (hit := _cache.get(email)) and hit[0] > now}
+    missing = sorted(emails - found.keys())
+    if missing:
+        rows = _read(
+            "client lookup", lambda c: {r["work_email"].strip().lower(): r["department"] for r in c.enrich_emails(missing)}
+        )
+        fresh = {email: rows.get(email) or UNASSIGNED for email in missing}
+        _cache.update({email: (now + CACHE_TTL_SECONDS, client) for email, client in fresh.items()})
+        found |= fresh
+    return found
 
 
 def get_client_counts() -> dict[str, int]:
-    """Return eligible active employee count per client from people-api.
-
-    Uses a separate short-TTL in-process cache.
-    Returns {} on any failure (caller treats as unknown denominator).
-    """
-    settings = get_settings()
-    try:
-        resp = httpx.get(
-            f"{settings.people_api_url}/api/people/workforce-directory/client-counts",
-            headers={"X-Internal-Service-Secret": settings.internal_service_secret},
-            timeout=settings.people_api_timeout_seconds,
-        )
-        resp.raise_for_status()
-        return {row["client"]: row["active_count"] for row in resp.json()}
-    except Exception:
-        logger.warning("Workforce client-counts failed — adoption denominators unavailable", exc_info=False)
-        return {}
+    """Active employees per client, from the whole directory."""
+    return _read("client counts", lambda c: {r["client"]: r["active_count"] for r in c.client_counts()})
 
 
 def search_workforce(query: str) -> list[dict]:
-    """Search active employees by name/email fragment via people-api.
-
-    The people-api /search endpoint treats each item in ``emails`` as a
-    name-or-email fragment query term.  Returns list of
-    {work_email, display_name, department, employment_status} dicts.
-    """
-    settings = get_settings()
-    try:
-        resp = httpx.post(
-            f"{settings.people_api_url}/api/people/workforce-directory/search",
-            json={"emails": [query]},  # "emails" is the shared input field name
-            headers={"X-Internal-Service-Secret": settings.internal_service_secret},
-            timeout=settings.people_api_timeout_seconds,
-        )
-        resp.raise_for_status()
-        return resp.json()
-    except Exception:
-        logger.warning("Workforce search failed", exc_info=False)
-        return []
+    """Active employees by name or email fragment:
+    {work_email, display_name, department, employment_status}."""
+    return _read("search", lambda c: c.search(query))
 
 
 def resolve_client_for_users(db: Session, user_ids: set[int]) -> dict[int, str]:
-    """platform_user_id → client name (= BambooHR department).
-
-    Returns empty string for employees with no directory match.
-    """
-    if not user_ids:
-        return {}
-
-    names = employee_names(db, user_ids)
-    emails = {(emp.email or "").strip().lower() for emp in names.values() if emp.email}
-
-    if not emails:
-        return {uid: UNASSIGNED for uid in user_ids}
-
-    cached = _get_cache()
-    if cached is not None:
-        email_to_dept = cached
-    else:
-        email_to_dept = _fetch_email_to_dept(list(emails))
-        _set_cache(email_to_dept)
-
-    result: dict[int, str] = {}
-    for uid, emp in names.items():
-        if uid in user_ids:
-            email = (emp.email or "").strip().lower()
-            result[uid] = email_to_dept.get(email, UNASSIGNED)
-    for uid in user_ids:
-        if uid not in result:
-            result[uid] = UNASSIGNED
-    return result
+    """platform_user_id → client name, or "" for an employee with no single directory match."""
+    emails = {uid: (row.email or "").strip().lower() for uid, row in employee_names(db, set(user_ids)).items()}
+    clients = _clients_by_email({email for email in emails.values() if email})
+    return {uid: clients.get(emails.get(uid, ""), UNASSIGNED) for uid in user_ids}

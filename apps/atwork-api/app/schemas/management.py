@@ -179,9 +179,9 @@ class SettingsIn(BaseModel):
 
 class ClientAdoptionOut(BaseModel):
     client: str
-    eligible_employees: int
+    eligible_employees: int | None  # None: the directory could not answer
     adopted_employees: int
-    adoption_pct: float
+    adoption_pct: float | None  # None: no eligible count to divide by
     office_sessions: int
     remote_sessions: int
     net_hours: float
@@ -192,6 +192,7 @@ class AnalyticsOut(BaseModel):
     date_from: date
     date_to: date
     time_zone: str
+    directory_available: bool
     by_client: list[ClientAdoptionOut]
 
 

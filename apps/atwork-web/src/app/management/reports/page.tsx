@@ -7,12 +7,12 @@ import {
   Button, Card, EmptyState, FormField, Input, LoadingState, PageHeader, Select, StatusBadge,
   Table, Td, Th, Thead, Tr,
 } from "@dijione/design-system";
-import { DateRange, Notice, Page, Pager, QueryError, RequirePermission, TotalsCards } from "@/components/ui";
+import { DateRange, Notice, Page, Pager, QueryError, RequireManagement, TotalsCards } from "@/components/ui";
 import { errorMessage, management, type ReportFilters, type ReportSortParams } from "@/lib/api";
 import {
   addDays, ALL_WORK_MODES, dateTime, localDate, longDate, shortDuration, WORK_MODE_LABEL,
 } from "@/lib/format";
-import { hasPermission, PERM, useAtworkScope } from "@/lib/atwork-scope";
+import { canManage, hasPermission, PERM, useAtworkScope } from "@/lib/atwork-scope";
 import { useDisplay } from "@/lib/hooks";
 
 const LIMIT = 25;
@@ -595,7 +595,8 @@ function Screen() {
 
       {/* Tab navigation */}
       <div className="mb-6 flex flex-wrap gap-1 rounded-xl bg-dt-surface-warm p-1" role="tablist">
-        {REPORT_TABS.map((tab) => (
+        {/* The Corrections rows come from the review queue, which needs its own permission. */}
+        {REPORT_TABS.filter((tab) => tab.key !== "corrections" || canManage(scope, PERM.REVIEW)).map((tab) => (
           <button
             key={tab.key}
             role="tab"
@@ -665,9 +666,9 @@ function Screen() {
 export default function ReportsPage() {
   return (
     <Page>
-      <RequirePermission permission={[PERM.MANAGEMENT, PERM.REPORTS]} title="Report access required">
+      <RequireManagement permission={PERM.REPORTS} title="Report access required">
         <Screen />
-      </RequirePermission>
+      </RequireManagement>
     </Page>
   );
 }

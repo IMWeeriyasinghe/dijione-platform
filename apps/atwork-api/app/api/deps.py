@@ -80,13 +80,23 @@ def require_management_permission(permission_key: str):
     return _dependency
 
 
-def management_scope(permission_key: str):
+def management_scope(*permission_keys: str):
     """Combined auth + scope dependency for management endpoints that BPs can also access.
+
+    Full managers and BPs both need every listed permission. Access counts only when the
+    token and the live answer agree, so a mismatch can never widen what the caller sees.
 
     Returns a ManagementScope:
       .scope = None → caller is a full manager (unrestricted)
       .scope = frozenset → caller is a BP scoped to those employee IDs
     """
+
+    def _require(has) -> None:
+        if not has(PERM_MANAGEMENT_ACCESS) and not has(PERM_BP_ACCESS):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Management or BP access required")
+        for key in permission_keys:
+            if not has(key):
+                raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing required permission: {key}")
 
     def _dependency(
         claims: AuthClaims = Depends(get_claims),
@@ -95,29 +105,20 @@ def management_scope(permission_key: str):
         module_claim = claims.module(MODULE_ATWORK)
         if module_claim is None:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "No DijiAtWork access")
-
-        has_full = module_claim.has(PERM_MANAGEMENT_ACCESS)
-        has_bp = module_claim.has(PERM_BP_ACCESS)
-
-        if not has_full and not has_bp:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Management or BP access required")
-        if has_full and not module_claim.has(permission_key):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing required permission: {permission_key}")
+        _require(module_claim.has)
+        has = module_claim.has
 
         if _live_check_enabled():
             live = _live_permissions(claims.user_id)
             if live is None:
                 raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Access could not be confirmed.")
-            live_full = PERM_MANAGEMENT_ACCESS in live
-            live_bp = PERM_BP_ACCESS in live
-            if not live_full and not live_bp:
-                raise HTTPException(status.HTTP_403_FORBIDDEN, "Management or BP access required")
-            if live_full and permission_key not in live:
-                raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing required permission: {permission_key}")
-            has_full = live_full
-            has_bp = live_bp
 
-        scope = None if has_full else _resolve_bp_scope(db, claims.user_id)
+            def has(key: str) -> bool:
+                return module_claim.has(key) and key in live
+
+            _require(has)
+
+        scope = None if has(PERM_MANAGEMENT_ACCESS) else _resolve_bp_scope(db, claims.user_id)
         return ManagementScope(claims=claims, scope=scope)
 
     return _dependency
@@ -157,39 +158,3 @@ class ManagementScope:
 def _resolve_bp_scope(db: Session, user_id: int) -> frozenset[int]:
     from app.services.bp_service import get_bp_employee_scope
     return get_bp_employee_scope(db, user_id)
-
-
-def require_bp_or_management(permission_key: str):
-    """Management routes accessible to both full managers and BPs.
-
-    Returns claims. Callers must use bp_service.resolve_employee_scope
-    to enforce data scoping for BP users.
-    """
-
-    def _dependency(claims: AuthClaims = Depends(get_claims)) -> AuthClaims:
-        module_claim = claims.module(MODULE_ATWORK)
-        if module_claim is None:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "No DijiAtWork access")
-
-        has_full = module_claim.has(PERM_MANAGEMENT_ACCESS)
-        has_bp = module_claim.has(PERM_BP_ACCESS)
-
-        if not has_full and not has_bp:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Management or BP access required")
-        if has_full and not module_claim.has(permission_key):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing required permission: {permission_key}")
-
-        if _live_check_enabled():
-            live = _live_permissions(claims.user_id)
-            if live is None:
-                raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Access could not be confirmed. Please try again.")
-            live_full = PERM_MANAGEMENT_ACCESS in live
-            live_bp = PERM_BP_ACCESS in live
-            if not live_full and not live_bp:
-                raise HTTPException(status.HTTP_403_FORBIDDEN, "Management or BP access required")
-            if live_full and permission_key not in live:
-                raise HTTPException(status.HTTP_403_FORBIDDEN, f"Missing required permission: {permission_key}")
-
-        return claims
-
-    return _dependency

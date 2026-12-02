@@ -18,6 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db.session import SessionLocal
+from app.services.workforce_client import WorkforceUnavailable
 from tests.conftest import bearer, issue_token
 
 A = "/api/atwork/attendance"
@@ -42,7 +43,15 @@ FULL_ADMIN_PERMS = [
     PERM_ACCESS_MANAGE,
 ]
 
-BP_PERMS = ["atwork.access", PERM_BP_ACCESS]
+BP_PERMS = [
+    "atwork.access",
+    PERM_BP_ACCESS,
+    PERM_READ_ALL,
+    PERM_REPORTS,
+    "atwork.reports.export",
+    "atwork.corrections.review",
+    "atwork.corrections.approve",
+]
 ACCESS_MANAGE_PERMS = ["atwork.access", PERM_ACCESS_MANAGE]
 
 
@@ -115,9 +124,11 @@ def _register_employee(api_client, user_id: int, email: str, name: str = "Test E
 class TestEmployeeSearchIdentityMapping:
     def test_requires_access_manage_permission(self, api_client):
         """Route must reject non-access-manage tokens."""
-        resp = api_client.get(M + "/bp/employee-search?q=test", headers=_full_admin_hdr())
-        # Full admin does have access_manage in FULL_ADMIN_PERMS
-        assert resp.status_code in (200, 404)
+        without = _hdr(1, [p for p in FULL_ADMIN_PERMS if p != PERM_ACCESS_MANAGE])
+        with patch("app.api.routes.management.search_workforce", return_value=[]) as search:
+            assert api_client.get(M + "/bp/employee-search?q=test", headers=without).status_code == 403
+            search.assert_not_called()
+            assert api_client.get(M + "/bp/employee-search?q=test", headers=_full_admin_hdr()).status_code == 200
 
     def test_bp_token_cannot_reach_search(self, api_client):
         """A pure BP token (no access.manage) must be denied."""
@@ -132,12 +143,12 @@ class TestEmployeeSearchIdentityMapping:
         resp = api_client.get(M + "/bp/employee-search?q=a", headers=_access_manage_hdr())
         assert resp.status_code == 422
 
-    def test_workforce_unavailable_returns_empty_list(self, api_client):
-        """When people-api is down, search returns [] (fail-safe)."""
-        with patch("app.services.workforce_client.search_workforce", return_value=[]):
+    def test_workforce_unavailable_is_reported(self, api_client):
+        """When people-api is down, search says so: an empty list would mean "no such employee"."""
+        with patch("app.api.routes.management.search_workforce", side_effect=WorkforceUnavailable()):
             resp = api_client.get(M + "/bp/employee-search?q=alice", headers=_access_manage_hdr())
-        assert resp.status_code == 200
-        assert resp.json() == []
+        assert resp.status_code == 503
+        assert resp.json()["code"] == "WORKFORCE_UNAVAILABLE"
 
     def test_unregistered_employee_has_null_platform_user_id(self, api_client):
         """Employees in workforce directory but not in AttendanceEmployee get platform_user_id=null."""
@@ -211,17 +222,13 @@ class TestBPScopeIsolation:
         _grant_bp(api_client, admin, 52)
         _assign_scope(api_client, admin, 52, 102)
 
-        # BP1 can call their own employee's history endpoint
-        # (may be 404 when no sessions, but must NOT be 403 — that would mean even own scope is blocked)
-        resp_own = api_client.get(M + "/employees/101/history", headers=_bp_hdr(51))
-        assert resp_own.status_code in (200, 404)  # 404 OK — no sessions in test DB
+        # BP1 can open their own employee's history.
+        resp_own = api_client.get(M + "/employees/101/attendance", headers=_bp_hdr(51))
+        assert resp_own.status_code == 200
 
-        # BP1 must NOT see employee 102 (BP2's scope):
-        # - 403: explicitly denied (authorization failure)
-        # - 404: not found in BP1's scope (also acceptable — no data leaked)
-        # - anything other than 200/201 is acceptable; 200 would be a bug
-        resp_other = api_client.get(M + "/employees/102/history", headers=_bp_hdr(51))
-        assert resp_other.status_code != 200, (
+        # Employee 102 (BP2's scope) looks the same to BP1 as an employee who does not exist.
+        resp_other = api_client.get(M + "/employees/102/attendance", headers=_bp_hdr(51))
+        assert resp_other.status_code == 404, (
             f"BP1 (user 51) should NOT be able to read employee 102 (BP2's scope), "
             f"but got {resp_other.status_code}: {resp_other.text[:200]}"
         )

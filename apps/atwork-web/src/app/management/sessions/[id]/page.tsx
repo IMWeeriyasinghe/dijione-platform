@@ -4,9 +4,9 @@ import Link from "next/link";
 import { use } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LoadingState, PageHeader } from "@dijione/design-system";
-import { Page, QueryError, RequirePermission, SessionBadge, SessionDetails } from "@/components/ui";
+import { Page, QueryError, RequireManagement, SessionBadge, SessionDetails } from "@/components/ui";
 import { management } from "@/lib/api";
-import { hasPermission, PERM, useAtworkScope } from "@/lib/atwork-scope";
+import { canFullyManage, PERM, useAtworkScope } from "@/lib/atwork-scope";
 import { useDisplay } from "@/lib/hooks";
 
 function Screen({ id }: { id: string }) {
@@ -23,7 +23,7 @@ function Screen({ id }: { id: string }) {
       <SessionDetails session={session} zone={session.time_zone} format={format} />
       <p className="mt-6 flex flex-wrap gap-4 text-sm font-medium text-dt-burnt-orange">
         <Link className="underline underline-offset-2" href={`/management/employees/${employee.platform_user_id}`}>Back to employee</Link>
-        {hasPermission(scope, PERM.AUDIT) && <Link className="underline underline-offset-2" href={`/management/audit?session=${session.id}`}>View audit history</Link>}
+        {canFullyManage(scope, PERM.AUDIT) &&<Link className="underline underline-offset-2" href={`/management/audit?session=${session.id}`}>View audit history</Link>}
       </p>
     </>
   );
@@ -31,5 +31,5 @@ function Screen({ id }: { id: string }) {
 
 export default function ManagedSessionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  return <Page><RequirePermission permission={[PERM.MANAGEMENT, PERM.READ_ALL]} title="Attendance visibility required"><Screen id={id} /></RequirePermission></Page>;
+  return <Page><RequireManagement permission={PERM.READ_ALL} title="Attendance visibility required"><Screen id={id} /></RequireManagement></Page>;
 }

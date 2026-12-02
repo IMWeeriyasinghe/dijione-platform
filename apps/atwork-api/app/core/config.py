@@ -23,15 +23,15 @@ class Settings(BaseSettings):
     platform_api_url: str = "http://localhost:8000"
 
     # Workforce directory (people-api). Used for Client/BP reporting enrichment.
-    people_api_url: str = "http://localhost:8001"
-    people_api_timeout_seconds: float = 15.0
+    people_api_url: str = "http://localhost:8006"
+    people_api_timeout_seconds: float = 30.0  # people-api scales to zero; a cold start took 23s
 
     # Email reminders — transport and policy.
     mail_transport: str = "null"  # "null" in dev, "graph" in prod
     mail_shared_mailbox: str = "appassistant@dijitalteam.com"
     mail_allowlist: str = ""  # comma-separated addresses or @domain entries for DEV
     mail_policy: str = "internal_allowlist"  # "internal_allowlist" | "production"
-    graph_base_url: str = "https://graph.microsoft.com"
+    graph_base_url: str = "https://graph.microsoft.com/v1.0"
     atwork_app_url: str = "http://localhost:3005"
 
     # The foundation has no external integrations.

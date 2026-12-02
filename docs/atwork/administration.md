@@ -40,3 +40,25 @@ A change to a role takes effect when the user's token is next issued.
 
 Business permissions are added to the catalog only when their features are
 approved. Code checks permissions, never role names.
+
+## Business Partner (BP) access
+
+A BP uses the shared Management areas (Overview, Employees, Corrections, Reports,
+exports and Analytics) for their assigned employees only. `atwork-api` requires all of:
+
+1. `atwork.bp.access`, in the token and in Platform Core's current answer;
+2. the action's own permission, in both places (for example
+   `atwork.corrections.approve`; exports need both report permissions);
+3. an active BP grant in DijiAtWork;
+4. an active assignment of that employee to the BP.
+
+- No grant or no assignments means no employee data. Filters can only narrow the
+  assigned employees, and anyone else's record is reported as not found.
+- Nobody can decide their own correction request.
+- Full access needs `atwork.management.access` in both the token and the current
+  answer. Settings and Audit always need it, so BPs can't open them.
+- Managing BP grants and assignments needs `atwork.access.manage`, which gives no
+  attendance data by itself. Every change is written to the audit history.
+
+Platform Core does not define `atwork.bp.access` yet, so it can't be assigned through
+the normal role setup. Don't assign it in an environment until these rules are live there.

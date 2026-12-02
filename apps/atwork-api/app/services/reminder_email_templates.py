@@ -10,6 +10,7 @@ correctly in Outlook and other clients that strip <head> styles.
 from __future__ import annotations
 
 from datetime import datetime
+from html import escape
 from zoneinfo import ZoneInfo
 
 _BRAND = "#E85D04"  # dt-orange
@@ -74,7 +75,7 @@ def render_stage1_email(
     subject = "DijiAtWork | Your work session is still active"
     check_in_str = _fmt_local(check_in_at, zone)
     body = f"""
-      <p style="margin:0 0 8px;font-size:16px;font-weight:600;color:{_TEXT};">Hi {employee_name},</p>
+      <p style="margin:0 0 8px;font-size:16px;font-weight:600;color:{_TEXT};">Hi {escape(employee_name)},</p>
       <p style="margin:0 0 20px;font-size:14px;color:{_TEXT_SEC};">Your DijiAtWork session has been active for over <strong style="color:{_TEXT};">10 hours</strong>.</p>
       <table cellpadding="0" cellspacing="0" style="background:{_BG};border-radius:8px;padding:16px;width:100%;margin-bottom:4px;">
         <tr><td style="font-size:13px;color:{_TEXT_SEC};">Check-in time</td></tr>
@@ -101,7 +102,7 @@ def render_stage2_email(
     subject = "DijiAtWork | Action required: Possible missed checkout"
     check_in_str = _fmt_local(check_in_at, zone)
     body = f"""
-      <p style="margin:0 0 8px;font-size:16px;font-weight:600;color:{_TEXT};">Hi {employee_name},</p>
+      <p style="margin:0 0 8px;font-size:16px;font-weight:600;color:{_TEXT};">Hi {escape(employee_name)},</p>
       <p style="margin:0 0 20px;font-size:14px;color:{_TEXT_SEC};">Your DijiAtWork session has been open for over <strong style="color:{_TEXT};">{threshold_hours} hours</strong>. This may indicate a missed check-out.</p>
       <table cellpadding="0" cellspacing="0" style="background:{_BG};border-radius:8px;padding:16px;width:100%;margin-bottom:4px;">
         <tr><td style="font-size:13px;color:{_TEXT_SEC};">Check-in time</td></tr>
@@ -127,7 +128,7 @@ def render_stage3_email(
     subject = "DijiAtWork | Follow-up: Your attendance session remains open"
     check_in_str = _fmt_local(check_in_at, zone)
     body = f"""
-      <p style="margin:0 0 8px;font-size:16px;font-weight:600;color:{_TEXT};">Hi {employee_name},</p>
+      <p style="margin:0 0 8px;font-size:16px;font-weight:600;color:{_TEXT};">Hi {escape(employee_name)},</p>
       <p style="margin:0 0 20px;font-size:14px;color:{_TEXT_SEC};">Your DijiAtWork session has now been open for over <strong style="color:{_TEXT};">24 hours</strong>. No action has been taken yet.</p>
       <table cellpadding="0" cellspacing="0" style="background:{_BG};border-radius:8px;padding:16px;width:100%;margin-bottom:4px;">
         <tr><td style="font-size:13px;color:{_TEXT_SEC};">Check-in time</td></tr>

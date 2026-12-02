@@ -59,6 +59,10 @@ class MailResult:
     # never depended on as a business identifier.
     graph_request_id: str | None = None
     error: str | None = None
+    # Only for FAILED: True when this attempt definitely did not submit the
+    # email, so sending again cannot duplicate it. False means the outcome is
+    # unknown (for example, the response was lost after the request was sent).
+    not_sent: bool = False
 
 
 class MailTransport(ABC):

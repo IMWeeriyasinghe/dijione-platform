@@ -5,12 +5,27 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.base import utcnow
+from app.models.attendance import AttendanceEvent, new_id
 from app.models.bp import AtworkBPEmployeeScope, AtworkBPGrant
 from app.models.corrections import AttendanceEmployee
 
 
-class BPScopeError(Exception):
-    """Raised when BP scope cannot be determined safely."""
+def _audit(
+    db: Session, action: str, actor: int, bp_user_id: int, *, before: dict | None = None, after: dict | None = None
+) -> None:
+    """Added to the caller's transaction, so a change is never saved without its audit event."""
+    db.add(
+        AttendanceEvent(
+            actor_user_id=actor,
+            subject_user_id=bp_user_id,
+            action=action,
+            entity_type="BPAccess",
+            entity_id=new_id(),
+            occurred_at=utcnow().replace(microsecond=0),
+            before_state=before,
+            after_state=after,
+        )
+    )
 
 
 def is_bp(db: Session, platform_user_id: int) -> bool:
@@ -26,8 +41,10 @@ def is_bp(db: Session, platform_user_id: int) -> bool:
 def get_bp_employee_scope(db: Session, bp_user_id: int) -> frozenset[int]:
     """Return the set of employee user IDs this BP is authorized to see.
 
-    Returns an empty frozenset if no scope is defined (fail-closed).
+    Returns an empty frozenset without an active grant or any assignment (fail-closed).
     """
+    if not is_bp(db, bp_user_id):
+        return frozenset()
     rows = db.execute(
         select(AtworkBPEmployeeScope.employee_platform_user_id).where(
             AtworkBPEmployeeScope.bp_platform_user_id == bp_user_id,
@@ -35,25 +52,6 @@ def get_bp_employee_scope(db: Session, bp_user_id: int) -> frozenset[int]:
         )
     ).scalars().all()
     return frozenset(rows)
-
-
-def resolve_employee_scope(db: Session, platform_user_id: int, has_full_management: bool) -> frozenset[int] | None:
-    """Determine the authorized employee scope for a management request.
-
-    Returns:
-      None          — user has full unrestricted access (existing full manager/admin)
-      frozenset     — user is a BP; this set is their authorized employee IDs
-                      (may be empty if no scope assigned → fail-closed)
-
-    Raises BPScopeError if the BP identity can't be resolved.
-    """
-    if has_full_management:
-        return None
-
-    if not is_bp(db, platform_user_id):
-        raise BPScopeError("User has neither full Management access nor BP role")
-
-    return get_bp_employee_scope(db, platform_user_id)
 
 
 def grant_bp(db: Session, target_user_id: int, granted_by: int) -> AtworkBPGrant:
@@ -72,24 +70,27 @@ def grant_bp(db: Session, target_user_id: int, granted_by: int) -> AtworkBPGrant
         granted_at=utcnow(),
     )
     db.add(grant)
+    _audit(db, "BP_GRANTED", granted_by, target_user_id)
     db.commit()
     db.refresh(grant)
     return grant
 
 
 def revoke_bp(db: Session, target_user_id: int, revoked_by: int) -> bool:
-    grant = db.execute(
+    # Nothing stops two active grants being created at once, so revoke every one.
+    grants = db.execute(
         select(AtworkBPGrant).where(
             AtworkBPGrant.platform_user_id == target_user_id,
             AtworkBPGrant.is_active.is_(True),
         )
-    ).scalars().first()
-    if not grant:
+    ).scalars().all()
+    if not grants:
         return False
 
-    grant.is_active = False
-    grant.revoked_by = revoked_by
-    grant.revoked_at = utcnow()
+    for grant in grants:
+        grant.is_active = False
+        grant.revoked_by = revoked_by
+        grant.revoked_at = utcnow()
 
     # Deactivate all scope entries for this BP
     scope_rows = db.execute(
@@ -104,6 +105,8 @@ def revoke_bp(db: Session, target_user_id: int, revoked_by: int) -> bool:
         row.removed_by = revoked_by
         row.removed_at = now
 
+    removed = sorted(row.employee_platform_user_id for row in scope_rows)
+    _audit(db, "BP_REVOKED", revoked_by, target_user_id, before={"employee_user_ids": removed})
     db.commit()
     return True
 
@@ -113,19 +116,20 @@ def assign_employee_to_bp(db: Session, bp_user_id: int, employee_user_id: int, a
         select(AtworkBPEmployeeScope).where(
             AtworkBPEmployeeScope.bp_platform_user_id == bp_user_id,
             AtworkBPEmployeeScope.employee_platform_user_id == employee_user_id,
-            AtworkBPEmployeeScope.is_active.is_(True),
         )
     ).scalars().first()
-    if existing:
+    if existing and existing.is_active:
         return existing
 
-    row = AtworkBPEmployeeScope(
-        bp_platform_user_id=bp_user_id,
-        employee_platform_user_id=employee_user_id,
-        assigned_by=assigned_by,
-        assigned_at=utcnow(),
-    )
+    # One row per BP and employee (uq_bp_employee), so a removed assignment is reactivated.
+    # Its history is kept in the audit events.
+    row = existing or AtworkBPEmployeeScope(bp_platform_user_id=bp_user_id, employee_platform_user_id=employee_user_id)
+    before = {"removed_by": row.removed_by, "removed_at": row.removed_at.isoformat()} if row.removed_at else None
+    row.assigned_by, row.assigned_at = assigned_by, utcnow()
+    row.removed_by = row.removed_at = None
+    row.is_active = True
     db.add(row)
+    _audit(db, "BP_EMPLOYEE_ASSIGNED", assigned_by, bp_user_id, before=before, after={"employee_user_id": employee_user_id})
     db.commit()
     db.refresh(row)
     return row
@@ -144,6 +148,7 @@ def remove_employee_from_bp(db: Session, bp_user_id: int, employee_user_id: int,
     row.is_active = False
     row.removed_by = removed_by
     row.removed_at = utcnow()
+    _audit(db, "BP_EMPLOYEE_REMOVED", removed_by, bp_user_id, before={"employee_user_id": employee_user_id})
     db.commit()
     return True
 

@@ -38,6 +38,16 @@ class ReportFilter:
     user_ids: frozenset[int] | None = None  # BP scope: restrict to these user IDs
     client: str | None = None  # client/department filter (applied after scope)
 
+    def employee_criteria(self, column) -> list:
+        """Scope AND the requested employee: a filter can narrow the scope, never replace it.
+        An empty scope matches nobody."""
+        criteria = []
+        if self.user_ids is not None:
+            criteria.append(column.in_(self.user_ids))
+        if self.user_id is not None:
+            criteria.append(column == self.user_id)
+        return criteria
+
 
 def hours(seconds: int) -> float:
     return round(seconds / 3600, 2)
@@ -64,13 +74,8 @@ class Reporting:
         stmt = select(AttendanceSession).where(
             AttendanceSession.check_in_at < end,
             or_(AttendanceSession.check_out_at.is_(None), AttendanceSession.check_out_at >= start),
+            *flt.employee_criteria(AttendanceSession.platform_user_id),
         )
-        if flt.user_id is not None:
-            stmt = stmt.where(AttendanceSession.platform_user_id == flt.user_id)
-        elif flt.user_ids is not None:
-            if not flt.user_ids:
-                return []  # empty scope → no data (fail-closed for BP with no employees)
-            stmt = stmt.where(AttendanceSession.platform_user_id.in_(flt.user_ids))
         if flt.work_mode:
             stmt = stmt.where(AttendanceSession.work_mode == flt.work_mode)
         return list(self.db.scalars(stmt.order_by(AttendanceSession.check_in_at.desc())))
@@ -133,13 +138,8 @@ class Reporting:
             stmt = stmt.where(
                 AttendanceSession.check_in_at >= local_day_bounds(flt.date_from, zone)[0],
                 AttendanceSession.check_in_at < local_day_bounds(flt.date_to, zone)[1],
+                *flt.employee_criteria(AttendanceSession.platform_user_id),
             )
-            if flt.user_id is not None:
-                stmt = stmt.where(AttendanceSession.platform_user_id == flt.user_id)
-            elif flt.user_ids is not None:
-                if not flt.user_ids:
-                    return []
-                stmt = stmt.where(AttendanceSession.platform_user_id.in_(flt.user_ids))
             if flt.work_mode:
                 stmt = stmt.where(AttendanceSession.work_mode == flt.work_mode)
         sessions = list(self.db.scalars(stmt.order_by(AttendanceSession.check_in_at)))
@@ -163,13 +163,8 @@ class Reporting:
         stmt = select(CorrectionRequest).where(
             CorrectionRequest.created_at >= local_day_bounds(flt.date_from, zone)[0],
             CorrectionRequest.created_at < local_day_bounds(flt.date_to, zone)[1],
+            *flt.employee_criteria(CorrectionRequest.platform_user_id),
         )
-        if flt.user_id is not None:
-            stmt = stmt.where(CorrectionRequest.platform_user_id == flt.user_id)
-        elif flt.user_ids is not None:
-            if not flt.user_ids:
-                return []
-            stmt = stmt.where(CorrectionRequest.platform_user_id.in_(flt.user_ids))
         return list(self.db.scalars(stmt.order_by(CorrectionRequest.created_at.desc())))
 
     def local(self, value: datetime | None) -> datetime | None:
