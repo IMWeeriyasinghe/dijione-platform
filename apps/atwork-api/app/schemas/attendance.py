@@ -137,6 +137,11 @@ class MyScheduleOut(BaseModel):
     break_minutes: int = 0
     remaining_minutes: int | None = None
     server_time: datetime
+    # The next scheduled shift after the current workday, shown separately ("Next scheduled shift").
+    next_work_date: date | None = None
+    next_expected_start: datetime | None = None
+    next_expected_end: datetime | None = None
+    next_time_zone: str | None = None
 
 
 class WorkdayOut(BaseModel):

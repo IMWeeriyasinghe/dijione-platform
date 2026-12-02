@@ -238,8 +238,15 @@ def my_schedule(claims: AuthClaims = Depends(can_read), service: AttendanceServi
 
     now = service.now()
     row, result = schedules.my_day(service.db, claims.user_id, now)
+    nxt = schedules.next_shift(service.db, claims.user_id, now, row)
+    upcoming = {
+        "next_work_date": nxt.work_date if nxt else None,
+        "next_expected_start": schedules._aware(nxt.expected_start) if nxt else None,
+        "next_expected_end": schedules._aware(nxt.expected_end) if nxt else None,
+        "next_time_zone": nxt.time_zone if nxt else None,
+    }
     if row is None:
-        return MyScheduleOut(available=False, status=result.status, reason="NOT_SYNCED", server_time=now)
+        return MyScheduleOut(available=False, status=result.status, reason="NOT_SYNCED", server_time=now, **upcoming)
     start, end = schedules._aware(row.expected_start), schedules._aware(row.expected_end)
     zone = ZoneInfo(row.time_zone) if row.time_zone else None
     return MyScheduleOut(
@@ -261,6 +268,7 @@ def my_schedule(claims: AuthClaims = Depends(can_read), service: AttendanceServi
         leave_timing=row.leave_timing,
         **schedules.day_hours(row, schedules.sessions_near(service.db, [row]), now),
         server_time=now,
+        **upcoming,
     )
 
 

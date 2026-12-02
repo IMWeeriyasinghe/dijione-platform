@@ -374,3 +374,57 @@ def test_stage_one_is_kept_for_shifts_before_reminders_were_switched_on(db, monk
     session = db.scalars(select(AttendanceSession)).one()
     assert notifications._sessions_with_frozen_shift(db, [session], start_at) == set()
     assert notifications._sessions_with_frozen_shift(db, [session], START - timedelta(hours=1)) == {session.id}
+
+
+# --- Today's workday selection ------------------------------------------------------------------
+
+def _row_on(db, uid, day, start, hours=9, kind="SCHEDULED", **kw):
+    r = WorkdaySchedule(platform_user_id=uid, work_date=day, kind=kind, expected_start=start,
+                        expected_end=(start + timedelta(hours=hours)) if start else None, grace_minutes=5,
+                        time_zone="Asia/Colombo", frozen_at=start, refreshed_at=START, **kw)
+    db.add(r)
+    db.commit()
+    return r
+
+
+def test_today_stays_today_after_the_shift_ends(db):
+    _row_on(db, 7, MON, START)
+    _row_on(db, 7, MON + timedelta(days=1), START + timedelta(days=1))
+    now = START + timedelta(hours=10)  # 19:00 Colombo, Monday's shift has ended
+    row_, _ = schedules.my_day(db, 7, now)
+    assert row_.work_date == MON
+    assert schedules.next_shift(db, 7, now, row_).work_date == MON + timedelta(days=1)
+
+
+def test_missing_today_snapshot_is_not_replaced_by_tomorrow(db):
+    _row_on(db, 7, MON + timedelta(days=1), START + timedelta(days=1))
+    now = START + timedelta(hours=1)
+    row_, result = schedules.my_day(db, 7, now)
+    assert row_ is None and result.status == schedules.UNAVAILABLE
+    assert schedules.next_shift(db, 7, now, None).work_date == MON + timedelta(days=1)
+
+
+def test_overnight_shift_stays_current_after_midnight(db):
+    night = datetime(2026, 12, 7, 16, 30, tzinfo=UTC)  # 22:00 Colombo Monday, ends 07:00 Tuesday
+    _row_on(db, 7, MON, night)
+    now = datetime(2026, 12, 7, 20, 30, tzinfo=UTC)  # 02:00 Colombo Tuesday
+    row_, _ = schedules.my_day(db, 7, now)
+    assert row_.work_date == MON
+
+
+def test_today_uses_the_employee_zone_not_utc(db):
+    # 19:00 UTC Monday is already 00:30 Tuesday in Colombo: Tuesday is today, not Monday.
+    _row_on(db, 7, MON, START)
+    _row_on(db, 7, MON + timedelta(days=1), START + timedelta(days=1))
+    row_, _ = schedules.my_day(db, 7, datetime(2026, 12, 7, 19, 0, tzinfo=UTC))
+    assert row_.work_date == MON + timedelta(days=1)
+
+
+def test_holiday_today_with_next_shift_shown_separately(api_client, db, clock):
+    _row_on(db, 7, MON, None, kind="HOLIDAY")
+    _row_on(db, 7, MON + timedelta(days=1), START + timedelta(days=1))
+    clock.value = START + timedelta(hours=1)
+    body = api_client.get(f"{A}/schedule", headers=hdr()).json()
+    assert body["kind"] == "HOLIDAY" and body["work_date"] == MON.isoformat()
+    assert body["next_work_date"] == (MON + timedelta(days=1)).isoformat()
+    assert body["next_expected_start"].startswith("2026-12-08T03:30")
