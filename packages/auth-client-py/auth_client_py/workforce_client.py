@@ -84,6 +84,12 @@ class WorkforceDirectoryClient:
         body = {"bamboohr_id": bamboohr_id, "date_from": date_from, "date_to": date_to}
         return self._post("/api/people/time-off/requests/list", json=body)["items"]
 
+    def time_off_requests_live(self, bamboohr_id: str, date_from: str, date_to: str) -> dict:
+        """``{"items": [...], "live": bool}``: the owner reads this employee's requests live first.
+        ``live`` False means the source could not be read and ``items`` may be out of date."""
+        body = {"bamboohr_id": bamboohr_id, "date_from": date_from, "date_to": date_to, "refresh": True}
+        return self._post("/api/people/time-off/requests/list", json=body)
+
     def create_time_off_request(self, body: dict) -> tuple[int, dict]:
         """(HTTP status, JSON body). Never raises for 4xx: those carry the refusal reason.
         A transport error propagates: the caller must treat it as an unknown outcome."""

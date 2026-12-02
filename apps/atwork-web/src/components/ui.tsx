@@ -210,6 +210,44 @@ export function Pager({ total, limit, offset, onChange }: { total: number; limit
   );
 }
 
+/** Page numbers to show: first, last, and the current page with one neighbour each side. */
+export function pageItems(current: number, count: number): (number | "gap")[] {
+  const keep = new Set([1, count, current - 1, current, current + 1].filter((n) => n >= 1 && n <= count));
+  const out: (number | "gap")[] = [];
+  [...keep].sort((a, b) => a - b).forEach((n, i, all) => {
+    if (i > 0 && n - all[i - 1] > 1) out.push("gap");
+    out.push(n);
+  });
+  return out;
+}
+
+/** Numbered pagination over a server-paged list; "Showing 1–20 of 224". */
+export function NumberedPager({ total, limit, offset, onChange, busy }: { total: number; limit: number; offset: number; onChange: (offset: number) => void; busy?: boolean }) {
+  if (total === 0) return null;
+  const count = Math.max(1, Math.ceil(total / limit));
+  const current = Math.floor(offset / limit) + 1;
+  const go = (page: number) => onChange((page - 1) * limit);
+  return (
+    <nav aria-label="Pagination" className="mt-4 flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+      <span className="text-dt-text-secondary" aria-live="polite">Showing {offset + 1}–{Math.min(offset + limit, total)} of {total}</span>
+      {count > 1 && (
+        <ul className="flex flex-wrap items-center gap-1">
+          <li><Button variant="secondary" size="sm" disabled={current === 1 || busy} onClick={() => go(current - 1)}>Previous</Button></li>
+          {pageItems(current, count).map((p, i) => p === "gap" ? <li key={`gap-${i}`} aria-hidden className="px-1 text-dt-text-secondary">…</li> : (
+            <li key={p}>
+              <button type="button" onClick={() => go(p)} disabled={busy} aria-label={`Page ${p}`} aria-current={p === current ? "page" : undefined}
+                className={`min-w-9 rounded-md border px-2.5 py-1 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-dt-orange ${p === current ? "border-dt-orange bg-dt-cream text-dt-text-primary" : "border-dt-border text-dt-text-secondary hover:text-dt-text-primary"}`}>
+                {p}
+              </button>
+            </li>
+          ))}
+          <li><Button variant="secondary" size="sm" disabled={current === count || busy} onClick={() => go(current + 1)}>Next</Button></li>
+        </ul>
+      )}
+    </nav>
+  );
+}
+
 function values(v: CorrectionValues | null, zone: string, format: TimeFormat) {
   if (!v) return { mode: "—", in: "No session on record", out: "—", breaks: "—" };
   return {

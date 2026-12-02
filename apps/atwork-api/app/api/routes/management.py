@@ -426,7 +426,7 @@ def audit(
     session_id: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     _claims: AuthClaims = Depends(can_audit),
     db: Session = Depends(get_db),

@@ -294,3 +294,72 @@ def test_endpoints_need_the_token_and_refuse_writes_by_default(db):
     assert api.post("/api/people/time-off/requests", json=payload | {"bamboohr_id": "../1"},
                     headers=internal_headers()).status_code == 422
     assert api.get("/api/people/time-off/status", headers=internal_headers()).json() == {"writes_enabled": False}
+
+
+# --- live per-employee refresh, real overlap, origin -----------------------------------------
+
+def test_refresh_shows_a_request_made_directly_in_bamboohr_after_the_last_sync(db):
+    time_off.sync_requests(db, Fake(existing=[]), NOW)
+    db.commit()
+    made_in_bamboohr = TimeOffRequest("7001", "42", "77", D2, D2, "REQUESTED", 8, "HOURS", ((D2, 8.0),))
+    assert time_off.requests_for(db, "42", D1, D2) == []  # stale copy: the reported bug
+    assert time_off.refresh_employee(db, Fake(existing=[made_in_bamboohr]), "42", D1, D2, NOW) is True
+    db.commit()
+    [item] = time_off.requests_for(db, "42", D1, D2)
+    assert item["request_id"] == "7001" and item["status"] == "REQUESTED" and item["created_by_dijione"] is False
+
+
+def test_refresh_updates_status_and_never_touches_other_employees(db):
+    mine = TimeOffRequest("7002", "42", "77", D1, D1, "REQUESTED", 8, "HOURS", ((D1, 8.0),))
+    other = TimeOffRequest("7003", "99", "77", D1, D1, "APPROVED", 8, "HOURS", ((D1, 8.0),))
+    time_off.sync_requests(db, Fake(existing=[mine, other]), NOW)
+    db.commit()
+    approved = TimeOffRequest("7002", "42", "77", D1, D1, "APPROVED", 8, "HOURS", ((D1, 8.0),))
+    time_off.refresh_employee(db, Fake(existing=[approved]), "42", D1, D2, NOW)
+    db.commit()
+    assert [i["status"] for i in time_off.requests_for(db, "42", D1, D2)] == ["APPROVED"]
+    assert [i["request_id"] for i in time_off.requests_for(db, "99", D1, D2)] == ["7003"]
+
+
+def test_failed_refresh_keeps_data_and_says_so(db):
+    time_off.sync_requests(db, Fake(existing=[TimeOffRequest("1", "42", "77", D1, D1, "APPROVED", 8, "HOURS")]), NOW)
+    db.commit()
+
+    class Down(Fake):
+        def list_requests(self, *a, **k):
+            raise TimeOffSourceError("down")
+
+    assert time_off.refresh_employee(db, Down(), "42", D1, D2, NOW) is False
+    assert len(time_off.requests_for(db, "42", D1, D2)) == 1
+
+
+def test_overlap_compares_real_dates_not_just_what_bamboohr_returned(db, writes):
+    class Loose(Fake):  # a provider whose date filter also returns a neighbouring day
+        def list_requests(self, start, end, employee_id=None):
+            return list(self.existing)
+
+    neighbour = TimeOffRequest("8001", "42", "77", D1 - timedelta(days=1), D1 - timedelta(days=1), "REQUESTED", 8,
+                               "HOURS", ((D1 - timedelta(days=1), 8.0),))
+    assert time_off.create(db, lambda: Loose(existing=[neighbour]), body(), NOW)["state"] == "ACCEPTED"
+
+
+def test_partial_overlap_is_refused_with_the_conflicting_dates(db, writes):
+    clash = TimeOffRequest("8002", "42", "77", D2, D2 + timedelta(days=2), "REQUESTED", 8, "HOURS", ((D2, 8.0),))
+    with pytest.raises(time_off.TimeOffError) as err:
+        time_off.create(db, lambda: Fake(existing=[clash]), body(), NOW)
+    assert err.value.code == "OVERLAPPING_REQUEST" and D2.isoformat() in err.value.message
+
+
+def test_origin_is_dijione_only_for_requests_we_sent(db, writes):
+    client = Fake()
+    out = time_off.create(db, lambda: client, body(), NOW)
+    time_off.refresh_employee(db, client, "42", D1, D2, NOW)
+    db.commit()
+    [item] = time_off.requests_for(db, "42", D1, D2)
+    assert item["request_id"] == out["bamboohr_request_id"] and item["created_by_dijione"] is True
+
+
+def test_list_route_refresh_is_internal_only_and_reports_live_state(api_client):
+    r = api_client.post("/api/people/time-off/requests/list",
+                        json={"bamboohr_id": "42", "date_from": "2026-12-01", "date_to": "2026-12-31", "refresh": True})
+    assert r.status_code in (401, 403)  # browsers can never call people-api directly

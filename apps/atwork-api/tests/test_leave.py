@@ -21,7 +21,7 @@ HOURS = {d: 8.0 for d in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday"
 def bamboo(monkeypatch, people):
     """People API as DijiAtWork sees it. ``state`` drives every answer."""
     state = {"writes": True, "created": [], "create": None, "reconcile": None, "calendar_days": [],
-             "requests": []}
+             "requests": [], "live": True, "live_calls": []}
     people["facts"] = [fact(work_email="user7@example.com", bamboohr_id="42")]
     monkeypatch.setattr(workforce_client, "time_off_status", lambda: {"writes_enabled": state["writes"]})
     monkeypatch.setattr(workforce_client, "time_off_options", lambda bid, as_of: {
@@ -45,6 +45,15 @@ def bamboo(monkeypatch, people):
     monkeypatch.setattr(workforce_client, "create_time_off_request", create)
     monkeypatch.setattr(workforce_client, "reconcile_time_off_request", lambda cid: state["reconcile"])
     monkeypatch.setattr(workforce_client, "time_off_requests", lambda bid, a, b: [dict(r) for r in state["requests"]])
+
+    def live(bid, a, b):
+        state["live_calls"].append((bid, a, b))
+        if isinstance(state["live"], Exception):
+            raise state["live"]
+        return {"items": [dict(r) for r in state["requests"] if r["end_date"] >= a and r["start_date"] <= b],
+                "live": state["live"]}
+
+    monkeypatch.setattr(workforce_client, "time_off_requests_live", live)
     return state
 
 
@@ -169,6 +178,72 @@ def test_my_leave_shows_requests_from_either_system(api_client, db, bamboo):
     body = api_client.get(f"{A}/leave/requests", headers=hdr()).json()
     assert [(r["request_id"], r["status"], r["origin"], r["category_name"]) for r in body["requests"]] == [
         ("5001", "APPROVED", "DIJIATWORK", "Leave"), ("4100", "REQUESTED", "BAMBOOHR", "TOIL")]
+
+
+def _r(rid, start, end, status, origin_flag=False, cat="77"):
+    return {"request_id": rid, "category_id": cat, "start_date": start, "end_date": end, "status": status,
+            "amount": 8, "unit": "HOURS", "daily": [], "requested_at": "2026-12-02T19:00:00+00:00", "synced_at": "x",
+            "created_by_dijione": origin_flag}
+
+
+def test_my_leave_reads_bamboohr_live_and_shows_every_status(api_client, db, bamboo):
+    employee(db)
+    bamboo["requests"] = [_r("1", "2026-12-04", "2026-12-04", "REQUESTED"), _r("2", "2026-12-10", "2026-12-10", "APPROVED"),
+                          _r("3", "2026-12-11", "2026-12-11", "DENIED"), _r("4", "2026-12-12", "2026-12-12", "CANCELED")]
+    body = api_client.get(f"{A}/leave/requests", headers=hdr()).json()
+    assert body["live"] is True and bamboo["live_calls"]  # read live, not only the 6-hour copy
+    assert [(r["request_id"], r["status"], r["origin"]) for r in body["requests"]] == [
+        ("1", "REQUESTED", "BAMBOOHR"), ("2", "APPROVED", "BAMBOOHR"), ("3", "DENIED", "BAMBOOHR"), ("4", "CANCELED", "BAMBOOHR")]
+
+
+def test_origin_uses_the_people_write_log_and_never_duplicates(api_client, db, bamboo):
+    employee(db)
+    bamboo["requests"] = [_r("5001", "2026-12-07", "2026-12-08", "REQUESTED", origin_flag=True)]
+    body = api_client.get(f"{A}/leave/requests", headers=hdr()).json()
+    assert [(r["request_id"], r["origin"]) for r in body["requests"]] == [("5001", "DIJIATWORK")]
+
+
+def test_my_leave_says_when_bamboohr_could_not_be_read(api_client, db, bamboo):
+    employee(db)
+    bamboo["live"] = False
+    assert api_client.get(f"{A}/leave/requests", headers=hdr()).json()["live"] is False
+
+
+def test_options_report_a_conflict_made_directly_in_bamboohr(api_client, db, bamboo):
+    employee(db)
+    bamboo["requests"] = [_r("7001", "2026-12-08", "2026-12-08", "REQUESTED")]
+    body = api_client.get(f"{A}/leave/options?date_from=2026-12-07&date_to=2026-12-08", headers=hdr()).json()
+    assert body["conflict_check"] == "OK"
+    assert [(c["request_id"], c["status"], c["start_date"]) for c in body["conflicts"]] == [("7001", "REQUESTED", "2026-12-08")]
+
+
+def test_options_change_from_a_taken_date_to_a_free_one(api_client, db, bamboo):
+    employee(db)
+    bamboo["requests"] = [_r("7001", "2026-12-07", "2026-12-07", "REQUESTED")]
+    taken = api_client.get(f"{A}/leave/options?date_from=2026-12-07&date_to=2026-12-07", headers=hdr()).json()
+    free = api_client.get(f"{A}/leave/options?date_from=2026-12-08&date_to=2026-12-08", headers=hdr()).json()
+    assert len(taken["conflicts"]) == 1 and free["conflicts"] == [] and free["conflict_check"] == "OK"
+
+
+def test_denied_or_cancelled_leave_is_not_a_conflict(api_client, db, bamboo):
+    employee(db)
+    bamboo["requests"] = [_r("1", "2026-12-07", "2026-12-07", "DENIED"), _r("2", "2026-12-07", "2026-12-07", "CANCELED")]
+    assert api_client.get(f"{A}/leave/options?date_from=2026-12-07&date_to=2026-12-07", headers=hdr()).json()["conflicts"] == []
+
+
+def test_unreadable_bamboohr_is_never_reported_as_no_conflict(api_client, db, bamboo):
+    employee(db)
+    bamboo["live"] = workforce_client.WorkforceUnavailable()
+    body = api_client.get(f"{A}/leave/options?date_from=2026-12-07&date_to=2026-12-07", headers=hdr()).json()
+    assert body["conflict_check"] == "UNAVAILABLE"
+
+
+def test_an_unconfirmed_submission_is_a_conflict(api_client, db, bamboo):
+    employee(db)
+    bamboo["create"] = workforce_client.WorkforceUnavailable()
+    post(api_client, f"{A}/leave-requests", hdr(), **req())
+    body = api_client.get(f"{A}/leave/options?date_from=2026-12-08&date_to=2026-12-09", headers=hdr()).json()
+    assert [(c["source"], c["status"]) for c in body["conflicts"]] == [("SUBMISSION", "OUTCOME_UNKNOWN")]
 
 
 # --- attendance --------------------------------------------------------------------------------

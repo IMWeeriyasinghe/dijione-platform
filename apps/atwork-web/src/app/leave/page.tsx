@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Card, EmptyState, FormField, Input, LoadingState, PageHeader, Select, StatusBadge } from "@dijione/design-system";
 import { Notice, Page, QueryError, RequirePermission } from "@/components/ui";
-import { attendance, errorMessage, newRequestId, type LeaveSubmission } from "@/lib/api";
+import { attendance, errorMessage, newRequestId, type LeaveConflict, type LeaveSubmission } from "@/lib/api";
 import { PERM } from "@/lib/atwork-scope";
 import { blockReason, defaultAmounts, round, unitLabel } from "@/lib/leave";
 import { localDate } from "@/lib/format";
@@ -24,11 +24,33 @@ const STATUS_LABEL: Record<string, string> = { REQUESTED: "Requested", APPROVED:
 
 function SubmissionResult({ s, onCheck, checking }: { s: LeaveSubmission; onCheck: () => void; checking: boolean }) {
   if (s.state === "ACCEPTED" || s.state === "RECONCILED_FOUND")
-    return <Notice tone="success">Sent to BambooHR. Request {s.bamboohr_request_id} is {STATUS_LABEL[s.bamboohr_status ?? ""]?.toLowerCase() ?? "recorded"} and now follows BambooHR&apos;s approval process.</Notice>;
+    return <Notice tone="success">Leave request submitted successfully. Awaiting approval in BambooHR.{s.bamboohr_request_id ? ` Reference ${s.bamboohr_request_id}.` : ""}</Notice>;
   if (s.state === "OUTCOME_UNKNOWN" || s.state === "SUBMITTING")
     return <Notice tone="info" action={<Button size="sm" variant="secondary" loading={checking} onClick={onCheck}>Check again</Button>}>We couldn&apos;t confirm whether BambooHR received this request. Don&apos;t send it again: we&apos;re checking BambooHR first.</Notice>;
   if (s.state === "RECONCILED_ABSENT") return <Notice tone="info">BambooHR didn&apos;t receive that request. You can send it again.</Notice>;
   return <Notice tone="error">BambooHR didn&apos;t accept this request.</Notice>;
+}
+
+function span(a: string, b: string) {
+  const f = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return a === b ? f(a) : `${f(a)} – ${f(b)}`;
+}
+
+function ConflictNotice({ conflicts }: { conflicts: LeaveConflict[] }) {
+  return (
+    <Notice tone="error">
+      <span className="block font-medium">You already have leave on these dates.</span>
+      <ul className="mt-1 list-disc pl-5">
+        {conflicts.map((c, i) => (
+          <li key={`${c.request_id ?? "s"}-${i}`}>
+            {span(c.start_date, c.end_date)}: {c.source === "SUBMISSION" ? "a request still being confirmed with BambooHR" : `${STATUS_LABEL[c.status]?.toLowerCase() ?? c.status.toLowerCase()} in BambooHR`}
+            {c.request_id ? ` (reference ${c.request_id})` : ""}
+          </li>
+        ))}
+      </ul>
+      <a href="#my-leave" className="mt-1 inline-block font-medium underline underline-offset-2">View in My Leave</a>
+    </Notice>
+  );
 }
 
 function RequestForm({ onSent }: { onSent: () => void }) {
@@ -54,6 +76,11 @@ function RequestForm({ onSent }: { onSent: () => void }) {
   const current = amounts ?? defaultAmounts(days, category);
   const total = round(Object.values(current).reduce((a, b) => a + (b || 0), 0));
   const blocked = options.data ? blockReason(category, total, options.data.writes_enabled) : null;
+  const conflicts = options.data?.conflicts ?? [];
+  const checkFailed = Boolean(options.data) && options.data?.conflict_check !== "OK";
+  const sent = result?.state === "ACCEPTED" || result?.state === "RECONCILED_FOUND";
+  const unconfirmed = result?.state === "OUTCOME_UNKNOWN" || result?.state === "SUBMITTING";
+  const sendDisabled = Boolean(blocked) || pending || options.isFetching || checkFailed || conflicts.length > 0 || sent || unconfirmed;
 
   function changeRange(nextFrom: string, nextTo: string) {
     setFrom(nextFrom); setTo(nextTo); setAmounts(null); setResult(null); requestId.current = null;
@@ -133,10 +160,19 @@ function RequestForm({ onSent }: { onSent: () => void }) {
                 <p className="text-dt-text-secondary">BambooHR will create it as Requested; your approver decides there.</p>
               </div>
             )}
+            {conflicts.length > 0 && <ConflictNotice conflicts={conflicts} />}
+            {checkFailed && <Notice tone="info" action={<Button size="sm" variant="secondary" onClick={() => options.refetch()}>Check again</Button>}>We couldn&apos;t check BambooHR for leave you already have on these dates, so sending is paused. Try again in a moment.</Notice>}
             {blocked && <Notice tone="info">{blocked}</Notice>}
             {error && <Notice tone="error">{error}</Notice>}
             {result && <SubmissionResult s={result} onCheck={check} checking={checking} />}
-            <Button type="submit" loading={pending} disabled={Boolean(blocked) || pending}>Send Request</Button>
+            <Button type="submit" loading={pending} disabled={sendDisabled} aria-describedby={sendDisabled && !pending ? "send-why" : undefined}>
+              {pending ? "Submitting request…" : sent ? "Request sent" : "Send Request"}
+            </Button>
+            {sendDisabled && !pending && (sent || conflicts.length > 0 || checkFailed) && (
+              <p id="send-why" className="text-xs text-dt-text-secondary">
+                {sent ? "This request has been sent. Change the dates to request other leave." : conflicts.length > 0 ? "Sending is disabled while these dates overlap existing leave." : "Sending is paused until existing leave can be checked."}
+              </p>
+            )}
           </>
         )}
       </form>
@@ -146,23 +182,38 @@ function RequestForm({ onSent }: { onSent: () => void }) {
 
 function MyLeaveList({ refreshKey }: { refreshKey: number }) {
   const q = useQuery({ queryKey: ["atwork", "my-leave", refreshKey], queryFn: attendance.myLeave });
-  if (q.isLoading) return <LoadingState label="Loading your leave…" />;
+  if (q.isLoading) return <LoadingState label="Loading your leave from BambooHR…" />;
   if (!q.data) return <QueryError error={q.error} retry={() => q.refetch()} />;
-  const { requests, submissions } = q.data;
+  const { requests, submissions, live } = q.data;
+  const unconfirmed = submissions.filter((s) => s.state === "OUTCOME_UNKNOWN" || s.state === "SUBMITTING");
   return (
-    <Card className="p-5">
+    <Card className="p-5" id="my-leave">
       <h2 className="text-lg font-semibold">My Leave</h2>
-      <p className="mt-1 text-sm text-dt-text-secondary">Requests from BambooHR and DijiAtWork. BambooHR is always the record; decisions there appear here after the next sync.</p>
-      {submissions.filter((s) => s.state === "OUTCOME_UNKNOWN" || s.state === "SUBMITTING").map((s) => (
-        <div key={s.id} className="mt-3"><Notice tone="info">A request for {s.start_date}{s.end_date !== s.start_date ? ` to ${s.end_date}` : ""} hasn&apos;t been confirmed by BambooHR yet. It can be checked from the form above.</Notice></div>
-      ))}
-      {requests.length === 0 ? <div className="mt-4"><EmptyState title="No leave requests yet" description="When you request time off here or in BambooHR, it appears here with its status." /></div> : (
+      <p className="mt-1 text-sm text-dt-text-secondary">All your time-off requests, whether made in BambooHR or DijiAtWork. BambooHR decides every request; DijiAtWork only shows its status.</p>
+      {live === false && <div className="mt-3"><Notice tone="info" action={<Button size="sm" variant="secondary" onClick={() => q.refetch()}>Refresh</Button>}>BambooHR couldn&apos;t be reached just now, so this list may be missing recent changes.</Notice></div>}
+      {unconfirmed.length > 0 && (
+        <ul className="mt-4 space-y-2">
+          {unconfirmed.map((s) => (
+            <li key={s.id} className="flex flex-col gap-1 rounded-lg border border-dt-border p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-medium">{span(s.start_date, s.end_date)}</p>
+                <p className="text-xs text-dt-text-secondary">Sent from DijiAtWork · {s.state === "SUBMITTING" ? "Being sent to BambooHR" : "Not yet confirmed by BambooHR; check it from the form above"}</p>
+              </div>
+              <StatusBadge status="PENDING" label={s.state === "SUBMITTING" ? "Submission pending" : "Outcome unknown"} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {requests.length === 0 && unconfirmed.length === 0 ? <div className="mt-4"><EmptyState title="No leave requests yet" description="When you request time off here or in BambooHR, it appears here with its status." /></div> : (
         <ul className="mt-4 space-y-2">
           {requests.map((r) => (
             <li key={r.request_id} className="flex flex-col gap-1 rounded-lg border border-dt-border p-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="font-medium">{r.category_name ?? "Time off"} · {r.start_date}{r.end_date !== r.start_date ? ` – ${r.end_date}` : ""}</p>
-                <p className="text-xs text-dt-text-secondary">{unitLabel(r.unit === "DAYS" ? "days" : "hours", r.amount)} · Requested in {r.origin === "DIJIATWORK" ? "DijiAtWork" : "BambooHR"} · BambooHR #{r.request_id}</p>
+                <p className="font-medium">{r.category_name ?? "Time off"} · {span(r.start_date, r.end_date)}</p>
+                <p className="text-xs text-dt-text-secondary">
+                  {unitLabel(r.unit === "DAYS" ? "days" : "hours", r.amount)} · {r.origin === "DIJIATWORK" ? "Sent from DijiAtWork" : "Requested in BambooHR"} · Reference {r.request_id}
+                  {r.requested_at ? ` · Submitted ${new Date(r.requested_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : ""}
+                </p>
               </div>
               <StatusBadge status={STATUS_BADGE[r.status] ?? "NOT_STARTED"} label={STATUS_LABEL[r.status] ?? r.status} />
             </li>
@@ -212,7 +263,7 @@ function LeaveScreen() {
       <PageHeader title="On Leave" description="Request time off in BambooHR without leaving DijiAtWork. Approval happens in BambooHR as usual." />
       <Balances />
       <div className="grid gap-6 lg:grid-cols-2">
-        <RequestForm onSent={() => { setRefresh((n) => n + 1); client.invalidateQueries({ queryKey: ["atwork", "schedule"] }); }} />
+        <RequestForm onSent={() => { setRefresh((n) => n + 1); client.invalidateQueries({ queryKey: ["atwork", "schedule"] }); client.invalidateQueries({ queryKey: ["atwork", "leave-options"] }); }} />
         <MyLeaveList refreshKey={refresh} />
       </div>
     </>

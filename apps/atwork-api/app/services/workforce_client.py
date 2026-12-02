@@ -121,6 +121,10 @@ def time_off_requests(bamboohr_id: str, date_from: str, date_to: str) -> list[di
     return _read("time-off requests", lambda c: c.time_off_requests(bamboohr_id, date_from, date_to))
 
 
+def time_off_requests_live(bamboohr_id: str, date_from: str, date_to: str) -> dict:
+    return _read("time-off requests", lambda c: c.time_off_requests_live(bamboohr_id, date_from, date_to))
+
+
 def create_time_off_request(body: dict) -> tuple[int, dict]:
     """A transport failure here is NOT a refusal: the caller records OUTCOME_UNKNOWN."""
     return _read("time-off create", lambda c: c.create_time_off_request(body))

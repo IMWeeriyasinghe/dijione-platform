@@ -78,14 +78,38 @@ def options(db: Session, user_id: int, date_from: date, date_to: date) -> dict:
     status = workforce_client.time_off_status()
     fact = my_identity(db, user_id)
     opts = workforce_client.time_off_options(fact["bamboohr_id"], date_to.isoformat())
+    conflicts, check = existing_conflicts(db, user_id, fact["bamboohr_id"], date_from, date_to)
     return {
         "writes_enabled": bool(status.get("writes_enabled")),
         "as_of": opts["as_of"],
         "categories": opts["categories"],
+        # Read after the live refresh above, so "Already requested" days match BambooHR now.
         "days": working_days(fact, date_from, date_to, opts.get("default_hours") or {}),
         "work_pattern": fact.get("work_pattern"),
         "holiday_calendar": fact.get("holiday_calendar"),
+        "conflicts": conflicts,
+        # OK: BambooHR was read live for these dates. UNAVAILABLE: it couldn't be, so the form must
+        # not treat "no conflicts" as true. Sending is re-checked server-side either way.
+        "conflict_check": check,
     }
+
+
+def existing_conflicts(db: Session, user_id: int, bamboohr_id: str, start: date, end: date) -> tuple[list[dict], str]:
+    """Requested/approved BambooHR leave and unconfirmed DijiAtWork submissions overlapping [start, end]."""
+    pending = [{"source": "SUBMISSION", "request_id": s.bamboohr_request_id, "status": s.state,
+                "start_date": s.start_date.isoformat(), "end_date": s.end_date.isoformat()}
+               for s in db.scalars(select(LeaveSubmission).where(
+                   LeaveSubmission.platform_user_id == user_id, LeaveSubmission.state.in_(UNRESOLVED),
+                   LeaveSubmission.start_date <= end, LeaveSubmission.end_date >= start))]
+    try:
+        got = workforce_client.time_off_requests_live(bamboohr_id, start.isoformat(), end.isoformat())
+    except WorkforceUnavailable:
+        return pending, "UNAVAILABLE"
+    found = [{"source": "BAMBOOHR", "request_id": r["request_id"], "status": r["status"],
+              "start_date": r["start_date"], "end_date": r["end_date"]}
+             for r in got.get("items", []) if r["status"] in ("REQUESTED", "APPROVED")
+             and r["start_date"] <= end.isoformat() and r["end_date"] >= start.isoformat()]
+    return pending + found, ("OK" if got.get("live") else "UNAVAILABLE")
 
 
 def _hash(category_id: str, start: date, end: date, daily: list[tuple[date, float]], note: str | None) -> str:
@@ -169,8 +193,12 @@ def reconcile(db: Session, user_id: int, submission_id: int, now: datetime) -> d
 
 def my_requests(db: Session, user_id: int, today: date) -> dict:
     fact = my_identity(db, user_id)
-    items = workforce_client.time_off_requests(
-        fact["bamboohr_id"], (today - timedelta(days=30)).isoformat(), (today + timedelta(days=365)).isoformat())
+    try:
+        got = workforce_client.time_off_requests_live(
+            fact["bamboohr_id"], (today - timedelta(days=90)).isoformat(), (today + timedelta(days=365)).isoformat())
+        items, live = got.get("items", []), bool(got.get("live"))
+    except WorkforceUnavailable:
+        items, live = [], False
     mine = list(db.scalars(select(LeaveSubmission).where(LeaveSubmission.platform_user_id == user_id)
                            .order_by(LeaveSubmission.submitted_at.desc())))
     from_us = {s.bamboohr_request_id for s in mine if s.bamboohr_request_id}
@@ -180,6 +208,9 @@ def my_requests(db: Session, user_id: int, today: date) -> dict:
     except (WorkforceUnavailable, KeyError):
         names = {}
     for item in items:
-        item["origin"] = "DIJIATWORK" if item["request_id"] in from_us else "BAMBOOHR"
+        # People API flags every request DijiOne itself sent (its write log); our own submission
+        # record is a second witness. Anything else was not sent by DijiOne, so it came from BambooHR.
+        item["origin"] = "DIJIATWORK" if item.get("created_by_dijione") or item["request_id"] in from_us else "BAMBOOHR"
         item["category_name"] = names.get(item["category_id"])
-    return {"requests": items, "submissions": [out(s) for s in mine if s.state in UNRESOLVED or s.state == "REJECTED"]}
+    return {"requests": items, "live": live,
+            "submissions": [out(s) for s in mine if s.state in UNRESOLVED or s.state == "REJECTED"]}
