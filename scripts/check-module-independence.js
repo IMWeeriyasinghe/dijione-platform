@@ -98,6 +98,7 @@ const ATWORK = {
     "apps/platform-api/alembic/versions/atw1reg0b2c3_register_atwork_module.py",
     "apps/platform-api/alembic/versions/atw2att0c3d4_attendance_self_permissions.py",
     "apps/platform-api/alembic/versions/atw3perm1d4e5_atwork_v1_permissions.py",
+    "apps/platform-api/alembic/versions/atw4bp0e5f6a_atwork_bp_role.py",
     "apps/platform-api/tests/test_atwork_registration.py",
   ]),
 };
