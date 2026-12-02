@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, WifiOff } from "lucide-react";
 import { Button, Card, EmptyState, ErrorState, FormField, Input, MetricCard, StatusBadge } from "@dijione/design-system";
 import { Clock3, Coffee, Timer } from "lucide-react";
 import { errorMessage, type Correction, type CorrectionValues, type Session, type Totals } from "@/lib/api";
-import { dateTime, duration, longDate, rangeError, shortDuration, time, WORK_MODE_LABEL, type TimeFormat } from "@/lib/format";
+import { dateTime, longDate, rangeError, shortDuration, time, WORK_MODE_LABEL, type TimeFormat } from "@/lib/format";
 import { canManage, hasPermission, useAtworkScope } from "@/lib/atwork-scope";
 import { useOnline } from "@/lib/hooks";
 
@@ -108,40 +108,69 @@ export function SessionRow({ session, zone, format, href }: { session: Session; 
 }
 
 export function SessionDetails({ session, zone, format }: { session: Session; zone: string; format: TimeFormat }) {
+  const pending = session.status === "PENDING_CORRECTION";
+  const events: { at: string; label: string }[] = [
+    { at: session.check_in_at, label: `Checked in · ${WORK_MODE_LABEL[session.work_mode]}` },
+    ...session.breaks.flatMap((b) => [
+      { at: b.started_at, label: "Break started" },
+      ...(b.ended_at ? [{ at: b.ended_at, label: "Back from break" }] : []),
+    ]),
+    ...(session.check_out_at ? [{ at: session.check_out_at, label: "Checked out" }] : []),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  const figures: [string, string][] = session.unverified
+    ? [["Elapsed", shortDuration(session.elapsed_seconds ?? 0)], ["Counted as worked", "0h 00m"], ["Breaks", shortDuration(session.totals.break_seconds)]]
+    : [["Worked", shortDuration(session.totals.net_seconds)], ["Breaks", shortDuration(session.totals.break_seconds)], ["Gross", shortDuration(session.totals.gross_seconds)]];
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card className="p-5">
-        <h2 className="text-base font-semibold">Session</h2>
-        <dl className="mt-3 space-y-2 text-sm">
-          {[
-            ["Work mode", WORK_MODE_LABEL[session.work_mode]],
-            ["Check-in", dateTime(session.check_in_at, zone, format)],
-            ["Check-out", session.check_out_at ? dateTime(session.check_out_at, zone, format) : "In progress"],
-            ...(session.unverified
-              ? [["Elapsed", duration(session.elapsed_seconds ?? 0)], ["Counted", "Not counted: unverified"]]
-              : [["Gross", duration(session.totals.gross_seconds)], ["Breaks", duration(session.totals.break_seconds)], ["Net", duration(session.totals.net_seconds)]]),
-          ].map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4">
-              <dt className="text-dt-text-secondary">{k}</dt>
-              <dd className="text-right font-medium">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-      <Card className="p-5">
-        <h2 className="text-base font-semibold">Breaks</h2>
-        {session.breaks.length === 0 ? (
-          <p className="mt-3 text-sm text-dt-text-secondary">No breaks recorded.</p>
-        ) : (
-          <ul className="mt-3 space-y-2 text-sm">
-            {session.breaks.map((b) => (
-              <li key={b.id} className="flex justify-between gap-4">
-                <span>{time(b.started_at, zone, format)} – {b.ended_at ? time(b.ended_at, zone, format) : "In progress"}</span>
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-3">
+        {figures.map(([k, v], n) => (
+          <div key={k} className="rounded-xl border border-dt-border bg-dt-surface p-4">
+            <p className="text-xs font-medium text-dt-text-secondary">{k}</p>
+            <p className={`mt-1 text-xl font-semibold tabular-nums ${n === 0 && !session.unverified ? "text-dt-burnt-orange" : ""}`}>{v}</p>
+          </div>
+        ))}
+      </div>
+      {(session.unverified || pending) && (
+        <Notice tone="info">
+          {pending ? "This session is awaiting a check-out correction. It isn't counted until Management approves one." : `${UNVERIFIED_HELP}`}
+        </Notice>
+      )}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-5">
+          <h2 className="text-base font-semibold">Timeline</h2>
+          <ol className="mt-4 space-y-0">
+            {events.map((e, n) => (
+              <li key={`${e.at}-${n}`} className="relative flex gap-3 pb-4 last:pb-0">
+                <span aria-hidden className="relative mt-1.5 flex flex-col items-center">
+                  <span className={`size-2.5 rounded-full ${n === 0 || n === events.length - 1 ? "bg-dt-orange" : "bg-dt-text-secondary"}`} />
+                  {n < events.length - 1 && <span className="absolute top-3 h-[calc(100%+0.25rem)] w-px bg-dt-border" />}
+                </span>
+                <span className="text-sm"><span className="font-medium tabular-nums">{dateTime(e.at, zone, format)}</span> <span className="text-dt-text-secondary">{e.label}</span></span>
               </li>
             ))}
-          </ul>
-        )}
-      </Card>
+            {!session.check_out_at && (
+              <li className="flex gap-3 text-sm text-dt-text-secondary"><span aria-hidden className="mt-1.5 size-2.5 rounded-full border border-dt-text-secondary" />{pending ? "Check-out awaiting correction" : "In progress"}</li>
+            )}
+          </ol>
+        </Card>
+        <Card className="p-5">
+          <h2 className="text-base font-semibold">Details</h2>
+          <dl className="mt-3 divide-y divide-dt-border text-sm">
+            {[
+              ["Status", pending ? "Awaiting correction" : session.status === "OPEN" ? "In progress" : "Completed"],
+              ["Work mode", WORK_MODE_LABEL[session.work_mode]],
+              ["Verification", session.unverified ? "Unverified: not counted" : session.correction_count > 0 ? "Corrected by Management" : "Recorded"],
+              ["Breaks", session.breaks.length === 0 ? "None recorded" : `${session.breaks.length} · ${shortDuration(session.totals.break_seconds)}`],
+              ["Time zone", zone],
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4 py-2">
+                <dt className="text-dt-text-secondary">{k}</dt>
+                <dd className="text-right font-medium">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      </div>
     </div>
   );
 }

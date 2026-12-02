@@ -6,7 +6,7 @@ import { Button, Card, FormField, Input, LoadingState, PageHeader, Select } from
 import { Notice, Page, QueryError, RequirePermission } from "@/components/ui";
 import { errorMessage, management, type Settings, type WorkMode } from "@/lib/api";
 import { ALL_WORK_MODES, WORK_MODE_LABEL } from "@/lib/format";
-import { PERM } from "@/lib/atwork-scope";
+import { PERM, hasPermission, useAtworkScope } from "@/lib/atwork-scope";
 import { BPAccessContent } from "@/app/management/bp/page";
 
 // ─── General Settings ─────────────────────────────────────────────────────────
@@ -44,18 +44,28 @@ function GeneralSettingsTab() {
 
 type Tab = "general" | "access";
 
-function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) {
-  const base = "px-4 py-2 text-sm font-medium border-b-2 transition-colors";
-  const active_ = "border-dt-orange text-dt-orange";
-  const inactive = "border-transparent text-dt-text-secondary hover:text-dt-text-primary";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "general", label: "General Settings" },
+  { id: "access", label: "Access Management" },
+];
+
+function TabBar({ tabs, active, onChange }: { tabs: { id: Tab; label: string }[]; active: Tab; onChange: (t: Tab) => void }) {
+  const base = "px-4 py-2 text-sm font-medium border-b-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-dt-orange";
+  function onKey(e: React.KeyboardEvent, i: number) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    onChange(next.id);
+    document.getElementById(`tab-${next.id}`)?.focus();
+  }
   return (
-    <div className="mb-6 flex gap-0 border-b border-dt-border">
-      <button className={`${base} ${active === "general" ? active_ : inactive}`} onClick={() => onChange("general")}>
-        General Settings
-      </button>
-      <button className={`${base} ${active === "access" ? active_ : inactive}`} onClick={() => onChange("access")}>
-        Access Management
-      </button>
+    <div role="tablist" aria-label="Settings sections" className="mb-6 flex border-b border-dt-border">
+      {tabs.map((t, i) => (
+        <button key={t.id} id={`tab-${t.id}`} type="button" role="tab" aria-selected={active === t.id} aria-controls={`panel-${t.id}`}
+          tabIndex={active === t.id ? 0 : -1} onKeyDown={(e) => onKey(e, i)} onClick={() => onChange(t.id)}
+          className={`${base} ${active === t.id ? "border-dt-orange text-dt-orange" : "border-transparent text-dt-text-secondary hover:text-dt-text-primary"}`}>
+          {t.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -64,15 +74,27 @@ function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
 
 function SettingsScreen() {
   const [tab, setTab] = useState<Tab>("general");
+  const { scope } = useAtworkScope();
+  // Visibility only; the access API still enforces atwork.access.manage on every call.
+  const canAccess = hasPermission(scope, PERM.ACCESS_MANAGE);
+  const tabs = canAccess ? TABS : TABS.filter((t) => t.id !== "access");
+  const current = canAccess ? tab : "general";
   return (
     <>
       <PageHeader title="Settings" description="DijiAtWork operational policy and access management." />
-      <TabBar active={tab} onChange={setTab} />
-      {tab === "general" && <GeneralSettingsTab />}
-      {tab === "access" && (
-        <RequirePermission permission={PERM.ACCESS_MANAGE} title="Access administration required">
-          <BPAccessContent />
-        </RequirePermission>
+      <TabBar tabs={tabs} active={current} onChange={setTab} />
+      <div role="tabpanel" id={`panel-${current}`} aria-labelledby={`tab-${current}`}>
+        {current === "general" && <GeneralSettingsTab />}
+        {current === "access" && (
+          <RequirePermission permission={PERM.ACCESS_MANAGE} title="Access administration required">
+            <BPAccessContent />
+          </RequirePermission>
+        )}
+      </div>
+      {!canAccess && (
+        <p className="mt-6 text-sm text-dt-text-secondary">
+          Access Management is available to DijiAtWork Application Administrators. A DijiOne Super Admin can appoint one in Central Admin → Applications → DijiAtWork.
+        </p>
       )}
     </>
   );

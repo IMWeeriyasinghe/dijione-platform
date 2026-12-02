@@ -50,12 +50,15 @@ describe("single-session views", () => {
   it("shows details without a net figure for an unverified session", () => {
     render(<SessionDetails session={unverified} zone="Asia/Colombo" format="24h" />);
     expect(screen.getByText("Elapsed")).toBeInTheDocument();
-    expect(screen.getByText("Not counted: unverified")).toBeInTheDocument();
-    expect(screen.queryByText("Net")).not.toBeInTheDocument();
+    expect(screen.getByText("Counted as worked")).toBeInTheDocument();
+    expect(screen.getAllByText("0h 00m").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Worked")).not.toBeInTheDocument();
   });
 
   it("keeps gross, break and net for a normal session", () => {
     render(<SessionDetails session={{ ...base, status: "COMPLETED", check_out_at: "2026-11-10T15:16:19Z", totals: { gross_seconds: 8 * 3600, break_seconds: 0, net_seconds: 8 * 3600 } }} zone="Asia/Colombo" format="24h" />);
-    expect(screen.getByText("Net")).toBeInTheDocument();
+    expect(screen.getByText("Worked")).toBeInTheDocument();
+    expect(screen.getByText("Gross")).toBeInTheDocument();
+    expect(screen.getAllByText("Breaks").length).toBeGreaterThan(0);
   });
 });
