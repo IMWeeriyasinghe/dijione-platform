@@ -14,6 +14,7 @@ import {
 } from "@/lib/format";
 import { canManage, hasPermission, PERM, useAtworkScope } from "@/lib/atwork-scope";
 import { useDisplay } from "@/lib/hooks";
+import { hm } from "@/lib/hours";
 
 const LIMIT = 25;
 
@@ -30,11 +31,11 @@ const REPORT_TABS: { key: ReportType; label: string; description: string }[] = [
 const SCHEDULE_STATUS_LABEL: Record<string, string> = {
   ON_TIME: "On Time", LATE: "Late", MISSING: "Missing Check-in", APPROVED_LEAVE: "Approved Leave",
   HOLIDAY_OR_NON_WORKING: "Holiday / Non-working Day", SCHEDULE_UNAVAILABLE: "Schedule Unavailable",
-  NOT_CHECKED_IN_YET: "Not Checked In Yet", NOT_DUE: "Not Due Yet",
+  NOT_CHECKED_IN_YET: "Not Checked In Yet", NOT_DUE: "Not Due Yet", PARTIAL_LEAVE: "Part-day Leave",
 };
 const SCHEDULE_STATUS_BADGE: Record<string, "COMPLETED" | "ACTIVE" | "PENDING" | "REJECTED" | "NOT_STARTED" | "ON_HOLD"> = {
   ON_TIME: "COMPLETED", LATE: "PENDING", MISSING: "REJECTED", APPROVED_LEAVE: "ON_HOLD",
-  HOLIDAY_OR_NON_WORKING: "NOT_STARTED", SCHEDULE_UNAVAILABLE: "NOT_STARTED", NOT_CHECKED_IN_YET: "PENDING", NOT_DUE: "NOT_STARTED",
+  HOLIDAY_OR_NON_WORKING: "NOT_STARTED", SCHEDULE_UNAVAILABLE: "NOT_STARTED", NOT_CHECKED_IN_YET: "PENDING", NOT_DUE: "NOT_STARTED", PARTIAL_LEAVE: "ON_HOLD",
 };
 const REASON_LABEL: Record<string, string> = {
   IDENTITY_UNMAPPED: "No matching BambooHR record", NOT_EMPLOYED: "Not employed on this date",
@@ -441,7 +442,7 @@ function LateMissingTab({ filters, offset, onOffset, status, setStatus }: {
   const d = query.data;
   if (query.isLoading) return <LoadingState />;
   if (!d) return <QueryError error={query.error} retry={() => query.refetch()} />;
-  const order = ["LATE", "MISSING", "ON_TIME", "APPROVED_LEAVE", "HOLIDAY_OR_NON_WORKING", "SCHEDULE_UNAVAILABLE", "NOT_CHECKED_IN_YET"];
+  const order = ["LATE", "MISSING", "ON_TIME", "PARTIAL_LEAVE", "APPROVED_LEAVE", "HOLIDAY_OR_NON_WORKING", "SCHEDULE_UNAVAILABLE", "NOT_CHECKED_IN_YET"];
   const at = (v: string | null, zone: string | null) => (v && zone ? dateTime(v, zone, format) : "—");
 
   return (
@@ -466,7 +467,7 @@ function LateMissingTab({ filters, offset, onOffset, status, setStatus }: {
       ) : (
         <section>
           <Table>
-            <Thead><Tr><Th>Employee</Th><Th>Date</Th><Th>Result</Th><Th>Shift</Th><Th>Expected start</Th><Th>Check-in</Th><Th>Late by</Th><Th>Note</Th></Tr></Thead>
+            <Thead><Tr><Th>Employee</Th><Th>Date</Th><Th>Result</Th><Th>Shift</Th><Th>Expected start</Th><Th>Check-in</Th><Th>Late by</Th><Th>Required</Th><Th>Worked</Th><Th>Remaining</Th><Th>Note</Th></Tr></Thead>
             <tbody>
               {d.items.map((r) => (
                 <Tr key={`${r.platform_user_id}-${r.work_date}`}>
@@ -477,6 +478,7 @@ function LateMissingTab({ filters, offset, onOffset, status, setStatus }: {
                   <Td>{at(r.expected_start, r.time_zone)}</Td>
                   <Td>{at(r.check_in_at, r.time_zone)}</Td>
                   <Td>{r.status === "LATE" && r.late_minutes != null ? `${r.late_minutes} min` : "—"}</Td>
+                  <Td>{hm(r.required_minutes)}</Td><Td>{hm(r.worked_minutes)}</Td><Td>{hm(r.remaining_minutes)}</Td>
                   <Td className="text-xs text-dt-text-secondary">{[r.reason ? REASON_LABEL[r.reason] ?? r.reason : "", r.pending_leave ? "Leave requested, not approved" : ""].filter(Boolean).join(" · ")}</Td>
                 </Tr>
               ))}

@@ -11,6 +11,12 @@ import { PERM } from "@/lib/atwork-scope";
 import { useDisplay } from "@/lib/hooks";
 
 const LIMIT = 20;
+const NEXT: Record<string, string> = {
+  PENDING: "Next: Management reviews it. You can withdraw it until then.",
+  APPROVED: "Approved: your attendance record has been updated.",
+  REJECTED: "Rejected: see the note below. You can send a new request.",
+  WITHDRAWN: "Withdrawn: no change was made.",
+};
 
 function Requests() {
   const client = useQueryClient();
@@ -21,7 +27,8 @@ function Requests() {
   const withdraw = useMutation({ mutationFn: corrections.withdraw, onSettled: () => client.invalidateQueries({ queryKey: ["atwork"] }) });
   return (
     <>
-      <PageHeader title="My Requests" description="Corrections you have asked Management to approve." action={<span className="flex flex-wrap gap-2"><Link href="/attendance"><Button variant="secondary">Correct a session</Button></Link><Link href="/requests/new"><Button>Request missing session</Button></Link></span>} />
+      <PageHeader title="My Requests" description="Attendance corrections you've asked Management to approve. Time-off requests are on My Leave, where BambooHR's own status is shown." action={<span className="flex flex-wrap gap-2"><Link href="/attendance"><Button variant="secondary">Correct a session</Button></Link><Link href="/requests/new"><Button>Request missing session</Button></Link></span>} />
+      <p className="mb-4 text-sm"><Link href="/leave" className="font-medium text-dt-burnt-orange underline underline-offset-2">Go to My Leave</Link> for time-off requests.</p>
       {withdraw.isError && <Notice tone="error">{errorMessage(withdraw.error)}</Notice>}
       {withdraw.isSuccess && <Notice tone="success">Your request was withdrawn.</Notice>}
       <div className="mb-4 max-w-xs">
@@ -41,7 +48,10 @@ function Requests() {
                 <h2 className="text-base font-semibold">{CORRECTION_TITLE[item.kind]}</h2>
                 <StatusBadge status={item.status} />
               </div>
-              <p className="mt-1 text-xs text-dt-text-secondary">Requested {dateTime(item.created_at, zone, format)}</p>
+              <p className="mt-1 text-xs text-dt-text-secondary">
+                {item.proposed?.check_in_at ? `For ${new Date(item.proposed.check_in_at).toLocaleDateString(undefined, { timeZone: zone, dateStyle: "medium" })} · ` : ""}Requested {dateTime(item.created_at, zone, format)}
+              </p>
+              <p className="mt-1 text-xs font-medium">{NEXT[item.status] ?? ""}</p>
               <p className="mt-3 text-sm"><span className="text-dt-text-secondary">Reason: </span>{item.reason}</p>
               <div className="mt-3"><CorrectionComparison item={item} zone={zone} format={format} /></div>
               {item.decision_note && <p className="mt-3 text-sm"><span className="text-dt-text-secondary">{item.reviewer_name}: </span>{item.decision_note}</p>}

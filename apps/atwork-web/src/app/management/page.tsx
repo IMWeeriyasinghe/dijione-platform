@@ -9,6 +9,7 @@ import { management, type LiveEmployee } from "@/lib/api";
 import { longDate, shortDuration, time, WORK_MODE_LABEL } from "@/lib/format";
 import { canManage, hasPermission, PERM, useAtworkScope } from "@/lib/atwork-scope";
 import { useDisplay } from "@/lib/hooks";
+import { hm } from "@/lib/hours";
 
 function People({ title, people, zone, empty }: { title: string; people: LiveEmployee[]; zone: string; empty: string }) {
   const { format } = useDisplay();
@@ -56,13 +57,15 @@ function Screen() {
         return (
           <section aria-label="Today's schedule" className="mt-6">
             <h2 className="mb-3 text-sm font-semibold">Today&apos;s schedule</h2>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <MetricCard label="Scheduled" value={scheduled} icon={CalendarClock} href={link()} />
               <MetricCard label="On time" value={c.ON_TIME ?? 0} icon={CheckCircle2} href={link("ON_TIME")} />
               <MetricCard label="Late" value={c.LATE ?? 0} icon={AlertTriangle} href={link("LATE")} />
               <MetricCard label="Not checked in" value={(c.MISSING ?? 0) + (c.NOT_CHECKED_IN_YET ?? 0)} icon={AlertTriangle} href={link("NOT_CHECKED_IN_YET")} />
               <MetricCard label="On leave" value={c.APPROVED_LEAVE ?? 0} icon={Plane} href={link("APPROVED_LEAVE")} />
               <MetricCard label="Open past shift end" value={d.open_past_shift_end ?? 0} icon={Clock} />
+              <MetricCard label="Hours worked / required" value={`${hm(d.worked_minutes ?? 0)} / ${hm(d.required_minutes)}`} icon={Clock} href={link()} />
+              <MetricCard label="Leave requested, not approved" value={d.pending_leave_count ?? 0} icon={Plane} />
             </div>
             {(c.SCHEDULE_UNAVAILABLE ?? 0) > 0 && <p className="mt-2 text-xs text-dt-text-secondary">{c.SCHEDULE_UNAVAILABLE} with schedule unavailable are not counted as late or missing.</p>}
           </section>
