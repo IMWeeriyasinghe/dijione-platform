@@ -18,7 +18,7 @@ from tests.conftest import auth_headers
 ACCESS = "atwork.access"
 # DijiAtWork's catalogue rows in a migrated database: (permissions, roles, role links), including the
 # delegated-access catalogue appended for every application (2 permissions, 2 roles, 3 links).
-ATWORK_CATALOG = (12 + 2, 2 + 2, 16 + 3)
+ATWORK_CATALOG = (12 + 2 + 1, 2 + 2 + 1, 16 + 3 + 10)  # + atwork.bp.access, ATWORK_BP and its 10 links
 MANAGEMENT = "atwork.management.access"
 READ_OWN = "atwork.attendance.read_own"
 RECORD_OWN = "atwork.attendance.record_own"
@@ -61,11 +61,18 @@ def _claims(api_client, persona):
     return get_auth_provider().decode_token(token)
 
 
+BP_ACCESS = "atwork.bp.access"
+BP_PERMS = USER_PERMS | {
+    BP_ACCESS, "atwork.attendance.read", "atwork.corrections.review", "atwork.corrections.approve",
+    "atwork.reports.read", "atwork.reports.export",
+}
+
+
 def test_catalog_is_exact_and_scoped_to_the_module():
-    assert {p.key for p in ATWORK_PERMISSIONS} == MANAGER_PERMS
+    assert {p.key for p in ATWORK_PERMISSIONS} == MANAGER_PERMS | {BP_ACCESS}
     assert all(p.module_key == "atwork" for p in ATWORK_PERMISSIONS)
     roles = {r.key: set(r.permissions) for r in ATWORK_ROLES}
-    assert roles == {"ATWORK_USER": USER_PERMS, "ATWORK_MANAGER": MANAGER_PERMS}
+    assert roles == {"ATWORK_USER": USER_PERMS, "ATWORK_MANAGER": MANAGER_PERMS, "ATWORK_BP": BP_PERMS}
     assert all(r.module_key == "atwork" for r in ATWORK_ROLES)
 
 
@@ -76,6 +83,23 @@ def test_direct_roles_resolve_into_claims(api_client, db):
         claim = _claims(api_client, persona)["module_roles"]["atwork"]
         assert claim["role"] == role
         assert set(claim["permissions"]) == expected
+
+
+def test_bp_role_is_scoped_operational_access_only(api_client, db):
+    """A BP never receives unrestricted Management, settings, audit or access administration."""
+    db.add(UserModuleRole(user_id=_user(db, "aw-bp").id, module_key="atwork", role="ATWORK_BP"))
+    db.commit()
+    claim = _claims(api_client, "aw-bp")["module_roles"]["atwork"]
+    assert claim["role"] == "ATWORK_BP"
+    perms = set(claim["permissions"])
+    assert perms == BP_PERMS
+    assert MANAGEMENT not in perms
+    assert not perms & {"atwork.settings.manage", "atwork.audit.read", "atwork.access.manage"}
+
+
+def test_existing_roles_do_not_gain_bp_access():
+    roles = {r.key: set(r.permissions) for r in ATWORK_ROLES}
+    assert BP_ACCESS not in roles["ATWORK_USER"] | roles["ATWORK_MANAGER"]
 
 
 def test_access_group_grant_resolves_through_effective_permissions(api_client, db):

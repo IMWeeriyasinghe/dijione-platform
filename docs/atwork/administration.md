@@ -60,8 +60,17 @@ exports and Analytics) for their assigned employees only. `atwork-api` requires 
 - Managing BP grants and assignments needs `atwork.access.manage`, which gives no
   attendance data by itself. Every change is written to the audit history.
 
-Platform Core does not define `atwork.bp.access` yet, so it can't be assigned through
-the normal role setup. Don't assign it in an environment until these rules are live there.
+Platform Core defines `atwork.bp.access` and the **DijiAtWork Business Partner** role
+(`ATWORK_BP`, migration `atw4bp0e5f6a`). The role carries the employee permissions plus
+`atwork.bp.access`, `atwork.attendance.read`, `atwork.corrections.review`,
+`atwork.corrections.approve`, `atwork.reports.read` and `atwork.reports.export`. It never
+carries `atwork.management.access`, settings, audit or access administration. The migration
+creates no assignment, and no existing role gains the permission, so nobody's access changes
+until an administrator assigns the role.
+
+A BP needs both the role (Platform Core) and an active BP grant with assignments (DijiAtWork).
+Don't assign the role in an environment until these rules are live there: as of 2026-12-02,
+DEV only. Not UAT or Production.
 
 ## Previous-day sessions awaiting a correction
 

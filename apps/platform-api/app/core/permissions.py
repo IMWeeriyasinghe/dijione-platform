@@ -490,6 +490,11 @@ ATWORK_PERMISSIONS: list[PermissionDef] = [
         "atwork.settings.manage", "Manage Settings", "Change DijiAtWork operational settings.", MODULE_ATWORK, "Management",
     ),
     PermissionDef("atwork.audit.read", "View Audit History", "View the attendance audit history.", MODULE_ATWORK, "Management"),
+    PermissionDef(
+        "atwork.bp.access", "Business Partner Access",
+        "Use Management features for the employees assigned to you as a Business Partner.",
+        MODULE_ATWORK, "Management",
+    ),
 ]
 
 _ATWORK_EMPLOYEE_PERMISSIONS = (
@@ -500,11 +505,24 @@ _ATWORK_MANAGEMENT_PERMISSIONS = (
     "atwork.reports.read", "atwork.reports.export", "atwork.settings.manage", "atwork.audit.read",
 )
 
+# A Business Partner gets the operational Management features (attendance, correction review and
+# decisions, reports and exports) for assigned employees only. DijiAtWork limits every one of these
+# to the BP's active assignments; it never grants Management access, settings, audit or role admin.
+_ATWORK_BP_PERMISSIONS = (
+    "atwork.bp.access", "atwork.attendance.read", "atwork.corrections.review", "atwork.corrections.approve",
+    "atwork.reports.read", "atwork.reports.export",
+)
+
 ATWORK_ROLES: list[RoleDef] = [
     RoleDef("ATWORK_USER", "DijiAtWork User", "Access DijiAtWork.", MODULE_ATWORK, _ATWORK_EMPLOYEE_PERMISSIONS),
     RoleDef(
         "ATWORK_MANAGER", "DijiAtWork Manager", "User access plus the DijiAtWork Management area.",
         MODULE_ATWORK, _ATWORK_EMPLOYEE_PERMISSIONS + _ATWORK_MANAGEMENT_PERMISSIONS,
+    ),
+    RoleDef(
+        "ATWORK_BP", "DijiAtWork Business Partner",
+        "User access plus Management features for assigned employees only.",
+        MODULE_ATWORK, _ATWORK_EMPLOYEE_PERMISSIONS + _ATWORK_BP_PERMISSIONS,
     ),
 ]
 
