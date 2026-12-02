@@ -15,6 +15,15 @@ class Settings(BaseSettings):
     bamboohr_api_key: str = ""
     bamboohr_subdomain: str = ""
     bamboohr_base_url_template: str = "https://api.bamboohr.com/api/gateway.php/{subdomain}/v1"
+    # BambooHR is LIVE PRODUCTION from every environment. Creating an employee's own time-off
+    # request is the only write this service can make, and only when BOTH are set: the switch,
+    # and the BambooHR ids explicitly approved for a controlled test (comma-separated).
+    bamboohr_leave_writes_enabled: bool = False
+    bamboohr_leave_write_employee_ids: str = ""
+
+    @property
+    def leave_write_allowlist(self) -> frozenset[str]:
+        return frozenset(x.strip() for x in self.bamboohr_leave_write_employee_ids.split(",") if x.strip())
 
     api_cors_origins: str = (
         "http://localhost:3000,http://localhost:3001,http://localhost:3002,"

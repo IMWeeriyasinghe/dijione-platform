@@ -41,3 +41,14 @@ def get_bamboohr_calendar_client():
     from app.integrations.bamboohr.calendar_http_client import BambooHRCalendarHttpClient
 
     return BambooHRCalendarHttpClient()
+
+
+def get_bamboohr_timeoff_client():
+    """BambooHR time off (categories, balances, requests; one guarded write)."""
+    if get_settings().integrations_mode == "mock":
+        from app.integrations.bamboohr.timeoff_mock_client import MockBambooHRTimeOffClient
+
+        return MockBambooHRTimeOffClient()
+    from app.integrations.bamboohr.timeoff_http_client import BambooHRTimeOffHttpClient
+
+    return BambooHRTimeOffHttpClient()

@@ -141,6 +141,11 @@ def employee_days(db: Session, entries: list[WorkforceDirectoryEntry], start: da
     ids = [e.bamboohr_id for e in entries]
     leave_rows = list(db.scalars(select(WorkforceLeaveDay).where(
         WorkforceLeaveDay.bamboohr_id.in_(ids), WorkforceLeaveDay.day >= start, WorkforceLeaveDay.day <= end)))
+    from app.models.timeoff import WorkforceTimeOffRequest
+
+    pending_rows = list(db.scalars(select(WorkforceTimeOffRequest).where(
+        WorkforceTimeOffRequest.bamboohr_id.in_(ids), WorkforceTimeOffRequest.status == "REQUESTED",
+        WorkforceTimeOffRequest.end_date >= start, WorkforceTimeOffRequest.start_date <= end)))
     result = []
     for e in entries:
         country = calendar_country(e.holiday_calendar) if e.work_pattern_state == "OK" else None
@@ -170,6 +175,14 @@ def employee_days(db: Session, entries: list[WorkforceDirectoryEntry], start: da
             if row.bamboohr_id == e.bamboohr_id:
                 entry = days.setdefault(row.day, {"date": row.day.isoformat(), "holiday": "NO", "leave": []})
                 entry["leave"].append({"amount": row.amount, "unit": row.unit})
+        for req in pending_rows:  # requested, not approved: shown, never treated as leave
+            if req.bamboohr_id != e.bamboohr_id:
+                continue
+            for iso, amount in req.daily or []:
+                d = date.fromisoformat(iso)
+                if start <= d <= end and amount > 0:
+                    entry = days.setdefault(d, {"date": iso, "holiday": "NO", "leave": []})
+                    entry.setdefault("pending_leave", []).append({"amount": amount, "unit": req.unit})
         result.append({
             "bamboohr_id": e.bamboohr_id,
             "country": country,

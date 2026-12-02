@@ -73,6 +73,31 @@ class WorkforceDirectoryClient:
         # The endpoint shares its request shape with email-enrich: each item is a search term.
         return self._post("/api/people/workforce-directory/search", json={"emails": [q]})
 
+    # --- Time off (BambooHR is the system of record) -------------------------------------
+    def time_off_status(self) -> dict:
+        return self._get("/api/people/time-off/status").json()
+
+    def time_off_options(self, bamboohr_id: str, as_of: str) -> dict:
+        return self._post("/api/people/time-off/options", json={"bamboohr_id": bamboohr_id, "as_of": as_of})
+
+    def time_off_requests(self, bamboohr_id: str, date_from: str, date_to: str) -> list[dict]:
+        body = {"bamboohr_id": bamboohr_id, "date_from": date_from, "date_to": date_to}
+        return self._post("/api/people/time-off/requests/list", json=body)["items"]
+
+    def create_time_off_request(self, body: dict) -> tuple[int, dict]:
+        """(HTTP status, JSON body). Never raises for 4xx: those carry the refusal reason.
+        A transport error propagates: the caller must treat it as an unknown outcome."""
+        resp = self._request("POST", "/api/people/time-off/requests", json=body)
+        if resp.status_code >= 500:
+            resp.raise_for_status()
+        return resp.status_code, resp.json()
+
+    def reconcile_time_off_request(self, correlation_id: str) -> tuple[int, dict]:
+        resp = self._request("POST", "/api/people/time-off/requests/reconcile", json={"correlation_id": correlation_id})
+        if resp.status_code >= 500:
+            resp.raise_for_status()
+        return resp.status_code, resp.json()
+
     def request_sync(self, *, requested_by_application: str, requested_by_user_id: int | None = None) -> dict:
         resp = self._request(
             "POST", "/api/people/internal/workforce-directory/sync",

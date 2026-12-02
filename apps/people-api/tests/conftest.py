@@ -13,6 +13,9 @@ os.environ.setdefault("DATABASE_URL", "sqlite:///./test_people.db")
 os.environ["API_CORS_ORIGINS"] = "http://localhost:3000"
 os.environ["INTERNAL_SERVICE_SECRET"] = "test-only-internal-secret"
 os.environ["INTEGRATIONS_MODE"] = "mock"
+# Tests must never be able to write to BambooHR, whatever the developer environment says.
+os.environ["BAMBOOHR_LEAVE_WRITES_ENABLED"] = "false"
+os.environ["BAMBOOHR_LEAVE_WRITE_EMPLOYEE_IDS"] = ""
 os.environ["PLATFORM_API_URL"] = "http://127.0.0.1:1"
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
