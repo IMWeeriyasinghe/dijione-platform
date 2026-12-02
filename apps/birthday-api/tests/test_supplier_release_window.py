@@ -12,10 +12,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-import pytest
-
 from tests.conftest import headers_for
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -50,7 +47,6 @@ def _set_config(api_client, headers, **fields):
 
 
 def _assign_supplier_and_verify(api_client, headers, order_id, supplier_id, days_away):
-    from app.models.birthday_order import BirthdayOrder
     # assign supplier via PATCH
     api_client.patch(
         f"/api/birthday/orders/{order_id}",
@@ -114,9 +110,7 @@ class TestPreparedEarlyGate:
 
 class TestPreparedEarlyAutoRelease:
     def test_daily_scan_releases_prepared_early_once_in_window(self, api_client, db):
-        from datetime import UTC, datetime
         from app.models.birthday_order import BirthdayOrder
-        from app.models.detection_config import BirthdayDetectionConfig
 
         supplier = _seed_supplier(db)
         headers = headers_for(5010, role="BIRTHDAY_ADMIN")
