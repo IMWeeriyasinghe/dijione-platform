@@ -1,56 +1,174 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Button, Card, FormField, Input, LoadingState, PageHeader } from "@dijione/design-system";
+import { useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button, Card, EmptyState, FormField, Input, LoadingState, PageHeader, Select, StatusBadge } from "@dijione/design-system";
 import { Notice, Page, QueryError, RequirePermission } from "@/components/ui";
-import { attendance, errorMessage, newRequestId } from "@/lib/api";
+import { attendance, errorMessage, newRequestId, type LeaveSubmission } from "@/lib/api";
 import { PERM } from "@/lib/atwork-scope";
+import { blockReason, defaultAmounts, round, unitLabel } from "@/lib/leave";
 
-function LeaveScreen() {
-  const options = useQuery({ queryKey: ["atwork", "leave-options"], queryFn: attendance.leaveOptions });
+const NOTE: Record<string, string> = {
+  NOT_A_WORKING_DAY: "Not a working day",
+  PUBLIC_HOLIDAY: "Public holiday",
+  HOLIDAY_UNKNOWN: "A holiday may apply",
+  HOLIDAYS_UNAVAILABLE: "Holidays unavailable",
+  SCHEDULE_UNAVAILABLE: "Schedule unavailable",
+  NO_DEFAULT_HOURS: "No default hours",
+  ALREADY_REQUESTED: "Already requested",
+};
+const STATUS_BADGE: Record<string, string> = { REQUESTED: "PENDING", APPROVED: "APPROVED", DENIED: "REJECTED", CANCELED: "CANCELLED" };
+const STATUS_LABEL: Record<string, string> = { REQUESTED: "Requested", APPROVED: "Approved", DENIED: "Denied", CANCELED: "Cancelled" };
+
+function SubmissionResult({ s, onCheck, checking }: { s: LeaveSubmission; onCheck: () => void; checking: boolean }) {
+  if (s.state === "ACCEPTED" || s.state === "RECONCILED_FOUND")
+    return <Notice tone="success">Sent to BambooHR. Request {s.bamboohr_request_id} is {STATUS_LABEL[s.bamboohr_status ?? ""]?.toLowerCase() ?? "recorded"} and now follows BambooHR&apos;s approval process.</Notice>;
+  if (s.state === "OUTCOME_UNKNOWN" || s.state === "SUBMITTING")
+    return <Notice tone="info" action={<Button size="sm" variant="secondary" loading={checking} onClick={onCheck}>Check again</Button>}>We couldn&apos;t confirm whether BambooHR received this request. Don&apos;t send it again: we&apos;re checking BambooHR first.</Notice>;
+  if (s.state === "RECONCILED_ABSENT") return <Notice tone="info">BambooHR didn&apos;t receive that request. You can send it again.</Notice>;
+  return <Notice tone="error">BambooHR didn&apos;t accept this request.</Notice>;
+}
+
+function RequestForm({ onSent }: { onSent: () => void }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [amounts, setAmounts] = useState<Record<string, number> | null>(null);
   const [note, setNote] = useState("");
-  const [result, setResult] = useState<{ tone: "error" | "info"; text: string } | null>(null);
+  const [result, setResult] = useState<LeaveSubmission | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [checking, setChecking] = useState(false);
   const requestId = useRef<string | null>(null);
+  const end = to || from;
+  const ready = Boolean(from) && end >= from;
+  const options = useQuery({
+    queryKey: ["atwork", "leave-options", from, end],
+    queryFn: () => attendance.leaveOptions(from, end),
+    enabled: ready,
+  });
+  const category = options.data?.categories.find((c) => c.id === categoryId);
+  const days = useMemo(() => options.data?.days ?? [], [options.data]);
+  const current = amounts ?? defaultAmounts(days, category);
+  const total = round(Object.values(current).reduce((a, b) => a + (b || 0), 0));
+  const blocked = options.data ? blockReason(category, total, options.data.writes_enabled) : null;
 
-  if (options.isLoading) return <LoadingState label="Loading…" />;
-  if (!options.data) return <QueryError error={options.error} retry={() => options.refetch()} />;
-  const enabled = options.data.writes_enabled;
+  function changeRange(nextFrom: string, nextTo: string) {
+    setFrom(nextFrom); setTo(nextTo); setAmounts(null); setResult(null); requestId.current = null;
+  }
 
-  async function submit(e: React.FormEvent) {
+  async function send(e: React.FormEvent) {
     e.preventDefault();
-    setPending(true);
-    setResult(null);
-    requestId.current ??= newRequestId();
+    if (!category || blocked) return;
+    setPending(true); setError(null);
+    requestId.current ??= newRequestId(); // one id per request: retries never create a second one
     try {
-      await attendance.requestLeave({ date_from: from, date_to: to || from, note: note || undefined, client_request_id: requestId.current });
-      requestId.current = null;
+      const daily = Object.entries(current).filter(([, a]) => a > 0).map(([date, amount]) => ({ date, amount }));
+      const sent = await attendance.requestLeave({ client_request_id: requestId.current, category_id: category.id, date_from: from, date_to: end, daily, note: note || undefined });
+      setResult(sent);
+      if (sent.state !== "OUTCOME_UNKNOWN") requestId.current = null;
+      onSent();
     } catch (err) {
-      setResult({ tone: "error", text: errorMessage(err) });
+      setError(errorMessage(err));
     } finally {
       setPending(false);
     }
   }
 
+  async function check() {
+    if (!result) return;
+    setChecking(true);
+    try { setResult(await attendance.reconcileLeave(result.id)); onSent(); } catch (err) { setError(errorMessage(err)); } finally { setChecking(false); }
+  }
+
+  return (
+    <Card className="p-5">
+      <h2 className="text-lg font-semibold">Request time off</h2>
+      <form onSubmit={send} className="mt-4 space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="From" htmlFor="leave-from" required><Input id="leave-from" type="date" value={from} onChange={(e) => changeRange(e.target.value, to)} required /></FormField>
+          <FormField label="To" htmlFor="leave-to" hint="Leave empty for one day."><Input id="leave-to" type="date" value={to} min={from || undefined} onChange={(e) => changeRange(from, e.target.value)} /></FormField>
+        </div>
+        {ready && options.isLoading && <LoadingState label="Checking your schedule and balances in BambooHR…" />}
+        {ready && options.isError && <QueryError error={options.error} retry={() => options.refetch()} />}
+        {options.data && (
+          <>
+            <FormField label="Time off category" htmlFor="leave-category" required>
+              <Select id="leave-category" value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setAmounts(null); }}>
+                <option value="">Choose a category</option>
+                {options.data.categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}{c.balance_controlled ? ` — ${unitLabel(c.units, c.balance)} available` : ""}</option>
+                ))}
+              </Select>
+            </FormField>
+            {category && <p className="text-sm text-dt-text-secondary">{category.balance_controlled ? `${unitLabel(category.units, category.balance)} of ${category.name} available as of ${options.data.as_of}.` : `${category.name} isn't limited by an accrued balance; BambooHR applies its own rules.`}</p>}
+            <fieldset>
+              <legend className="text-sm font-medium">Amount per day{category ? ` (${category.units})` : ""}</legend>
+              <p className="text-xs text-dt-text-secondary">Days are taken from your Work Pattern{options.data.work_pattern ? ` (${options.data.work_pattern})` : ""} and {options.data.holiday_calendar ?? "your"} holidays.</p>
+              <ul className="mt-2 divide-y divide-dt-border rounded-lg border border-dt-border">
+                {days.map((d) => (
+                  <li key={d.date} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                    <label htmlFor={`amt-${d.date}`}>{new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</label>
+                    {d.working ? (
+                      <Input id={`amt-${d.date}`} type="number" className="w-24" min={0} max={category?.units === "days" ? 1 : 24} step={category?.units === "days" ? 0.5 : 0.25}
+                        value={current[d.date] ?? 0} onChange={(e) => setAmounts({ ...current, [d.date]: Math.max(0, Number(e.target.value) || 0) })} />
+                    ) : <span className="text-dt-text-secondary">{NOTE[d.note ?? ""] ?? "—"}</span>}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-sm font-medium" aria-live="polite">Total: {category ? unitLabel(category.units, total) : total}</p>
+            </fieldset>
+            <FormField label="Note (optional)" htmlFor="leave-note"><Input id="leave-note" maxLength={1024} value={note} onChange={(e) => setNote(e.target.value)} /></FormField>
+            {blocked && <Notice tone="info">{blocked}</Notice>}
+            {error && <Notice tone="error">{error}</Notice>}
+            {result && <SubmissionResult s={result} onCheck={check} checking={checking} />}
+            <Button type="submit" loading={pending} disabled={Boolean(blocked) || pending}>Send Request</Button>
+          </>
+        )}
+      </form>
+    </Card>
+  );
+}
+
+function MyLeaveList({ refreshKey }: { refreshKey: number }) {
+  const q = useQuery({ queryKey: ["atwork", "my-leave", refreshKey], queryFn: attendance.myLeave });
+  if (q.isLoading) return <LoadingState label="Loading your leave…" />;
+  if (!q.data) return <QueryError error={q.error} retry={() => q.refetch()} />;
+  const { requests, submissions } = q.data;
+  return (
+    <Card className="p-5">
+      <h2 className="text-lg font-semibold">My Leave</h2>
+      <p className="mt-1 text-sm text-dt-text-secondary">Requests from BambooHR and DijiAtWork. BambooHR is always the record; decisions there appear here after the next sync.</p>
+      {submissions.filter((s) => s.state === "OUTCOME_UNKNOWN" || s.state === "SUBMITTING").map((s) => (
+        <div key={s.id} className="mt-3"><Notice tone="info">A request for {s.start_date}{s.end_date !== s.start_date ? ` to ${s.end_date}` : ""} hasn&apos;t been confirmed by BambooHR yet. It can be checked from the form above.</Notice></div>
+      ))}
+      {requests.length === 0 ? <div className="mt-4"><EmptyState title="No leave requests" description="Requests you make here or in BambooHR will appear here." /></div> : (
+        <ul className="mt-4 space-y-2">
+          {requests.map((r) => (
+            <li key={r.request_id} className="flex flex-col gap-1 rounded-lg border border-dt-border p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-medium">{r.category_name ?? "Time off"} · {r.start_date}{r.end_date !== r.start_date ? ` – ${r.end_date}` : ""}</p>
+                <p className="text-xs text-dt-text-secondary">{unitLabel(r.unit === "DAYS" ? "days" : "hours", r.amount)} · Requested in {r.origin === "DIJIATWORK" ? "DijiAtWork" : "BambooHR"} · BambooHR #{r.request_id}</p>
+              </div>
+              <StatusBadge status={STATUS_BADGE[r.status] ?? "NOT_STARTED"} label={STATUS_LABEL[r.status] ?? r.status} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function LeaveScreen() {
+  const client = useQueryClient();
+  const [refresh, setRefresh] = useState(0);
   return (
     <>
-      <PageHeader title="On Leave" description="Approved leave from BambooHR is shown on Today and in reports automatically." />
-      {!enabled && <Notice tone="info">{options.data.message}</Notice>}
-      <Card className="p-5">
-        <form onSubmit={submit} className="space-y-4" aria-describedby="leave-help">
-          <p id="leave-help" className="text-sm text-dt-text-secondary">Full days only. The request is always for you; nobody can request leave for someone else here.</p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="First day" htmlFor="leave-from" required><Input id="leave-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} required disabled={!enabled} /></FormField>
-            <FormField label="Last day" htmlFor="leave-to" hint="Leave empty for one day."><Input id="leave-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} disabled={!enabled} /></FormField>
-          </div>
-          <FormField label="Note for your approver" htmlFor="leave-note"><Input id="leave-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} disabled={!enabled} /></FormField>
-          {result && <Notice tone={result.tone}>{result.text}</Notice>}
-          <Button type="submit" loading={pending} disabled={!enabled || !from}>Send to BambooHR</Button>
-        </form>
-      </Card>
+      <PageHeader title="On Leave" description="Request time off in BambooHR without leaving DijiAtWork. Approval happens in BambooHR as usual." />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <RequestForm onSent={() => { setRefresh((n) => n + 1); client.invalidateQueries({ queryKey: ["atwork", "schedule"] }); }} />
+        <MyLeaveList refreshKey={refresh} />
+      </div>
     </>
   );
 }

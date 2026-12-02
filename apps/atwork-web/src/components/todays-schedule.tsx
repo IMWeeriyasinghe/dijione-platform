@@ -20,7 +20,8 @@ const REASONS: Record<string, string> = {
   HOLIDAYS_STALE: "Holidays haven't been synced recently.",
   LEAVE_STALE: "Leave hasn't been synced recently.",
   HOLIDAY_UNKNOWN: "A public holiday may apply to you today.",
-  PARTIAL_LEAVE: "You have part-day leave, and BambooHR doesn't say which part.",
+  PARTIAL_LEAVE: "You have part-day leave, and BambooHR doesn't say which part of the day.",
+  LEAVE_CANCELLED_AFTER_START: "Your leave was cancelled after the day began.",
   DST_AMBIGUOUS: "Your shift falls on a daylight-saving change.",
 };
 
@@ -34,6 +35,7 @@ export function scheduleLine(s: MySchedule): string {
     case "NOT_DUE": return "Your shift hasn't started yet.";
     case "NOT_CHECKED_IN_YET": return `Not checked in yet — ${s.late_minutes} minutes since your shift started.`;
     case "MISSING": return "No check-in was recorded for this shift.";
+    case "PENDING_LEAVE": return "You've requested leave for today; it's waiting for approval in BambooHR.";
     default: return "";
   }
 }

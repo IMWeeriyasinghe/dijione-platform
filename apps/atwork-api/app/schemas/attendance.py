@@ -130,9 +130,9 @@ class MyScheduleOut(BaseModel):
     server_time: datetime
 
 
-class LeaveOptionsOut(BaseModel):
-    writes_enabled: bool
-    message: str
+class LeaveDayIn(BaseModel):
+    date: date
+    amount: float = Field(gt=0, le=24)
 
 
 class LeaveRequestIn(BaseModel):
@@ -140,8 +140,9 @@ class LeaveRequestIn(BaseModel):
 
     model_config = {"extra": "forbid"}
 
+    client_request_id: str = Field(min_length=8, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+    category_id: str = Field(pattern=r"^\d{1,12}$")
     date_from: date
     date_to: date
-    part_of_day: Literal["FULL_DAY"] = "FULL_DAY"
-    note: str | None = Field(default=None, max_length=500)
-    client_request_id: str = Field(min_length=8, max_length=64)
+    daily: list[LeaveDayIn] = Field(min_length=1, max_length=62)
+    note: str | None = Field(default=None, max_length=1024)

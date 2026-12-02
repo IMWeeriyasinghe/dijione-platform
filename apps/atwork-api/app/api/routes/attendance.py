@@ -19,7 +19,6 @@ from app.schemas.attendance import (
     CheckInIn,
     DayTotalsOut,
     HistoryOut,
-    LeaveOptionsOut,
     LeaveRequestIn,
     MyScheduleOut,
     PendingSessionOut,
@@ -261,21 +260,43 @@ def my_schedule(claims: AuthClaims = Depends(can_read), service: AttendanceServi
     )
 
 
-_LEAVE_DISABLED = (
-    "Sending leave requests to BambooHR is turned off. Request leave in BambooHR as usual; "
-    "approved leave appears here automatically."
-)
+@router.get("/leave/options")
+def leave_options(
+    date_from: date, date_to: date, claims: AuthClaims = Depends(can_read), service: AttendanceService = Depends(get_service)
+) -> dict:
+    """Categories and balances from BambooHR for the caller only, and their working days."""
+    from app.services import leave
+
+    return leave.options(service.db, claims.user_id, date_from, date_to)
 
 
-@router.get("/leave/options", response_model=LeaveOptionsOut)
-def leave_options(_claims: AuthClaims = Depends(can_read)) -> LeaveOptionsOut:
-    return LeaveOptionsOut(writes_enabled=False, message=_LEAVE_DISABLED)
+@router.post("/leave-requests")
+def submit_leave(
+    body: LeaveRequestIn, claims: AuthClaims = Depends(can_record), service: AttendanceService = Depends(get_service)
+) -> dict:
+    """Creates the caller's own BambooHR request through People API (only when writes are
+    switched on there for an approved identity). Idempotent per client_request_id."""
+    from app.services import leave
 
-
-@router.post("/leave-requests", status_code=503)
-def submit_leave(body: LeaveRequestIn, _claims: AuthClaims = Depends(can_record)) -> dict:
-    """BambooHR leave writes are not authorized. Validates, then always refuses; nothing is sent
-    or stored, so no HR record can be created from here."""
     if body.date_to < body.date_from:
         raise AttendanceError("INVALID_DATE_RANGE", "The end date must not be before the start date.", 422)
-    raise AttendanceError("LEAVE_WRITES_DISABLED", _LEAVE_DISABLED, 503)
+    remember_employee(service.db, claims)
+    return leave.submit(service.db, claims.user_id, body.client_request_id, body.category_id, body.date_from,
+                        body.date_to, [(d.date, d.amount) for d in body.daily], body.note, service.now())
+
+
+@router.post("/leave-requests/{submission_id}/reconcile")
+def reconcile_leave(
+    submission_id: int, claims: AuthClaims = Depends(can_record), service: AttendanceService = Depends(get_service)
+) -> dict:
+    from app.services import leave
+
+    return leave.reconcile(service.db, claims.user_id, submission_id, service.now())
+
+
+@router.get("/leave/requests")
+def my_leave(claims: AuthClaims = Depends(can_read), service: AttendanceService = Depends(get_service)) -> dict:
+    """The caller's BambooHR requests, wherever they were created, plus unconfirmed submissions."""
+    from app.services import leave
+
+    return leave.my_requests(service.db, claims.user_id, service.local_date(service.now()))

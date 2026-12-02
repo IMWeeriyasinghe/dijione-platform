@@ -133,6 +133,17 @@ employee and work date (migration `0007_atwork_schedules`). Pages read only the 
   period until 2 hours after the start (or the shift end). *Shift ended* goes out once after the
   shift ends if still checked in, unless a stage 2/3 missed check-out reminder was already sent;
   the 10-hour stage 1 reminder is skipped for those sessions. **Nothing checks anyone out.**
-- **On Leave.** The page explains how leave works. Sending leave requests to BambooHR is **not
-  enabled**: the API validates and always refuses, and stores nothing. Approved leave from
-  BambooHR is used automatically.
+- **On Leave** (two-way with BambooHR, the system of record). Employees pick dates, a
+  category BambooHR assigns to them (with its balance projected to the end date), per-day
+  amounts pre-filled from their Work Pattern, holidays and BambooHR's default hours, and a note.
+  Requests go to BambooHR through People API and follow BambooHR's approval. **My Leave** shows
+  every request from either system with its BambooHR status and reference. See
+  `docs/platform/people-time-off.md` for the safeguards and the uncertain-submission procedure.
+  **Sending is off** until `BAMBOOHR_LEAVE_WRITES_ENABLED` and an approved test-id allowlist are
+  both set on `people-api`; that needs explicit owner and HR authorization.
+- **Leave and attendance.** Approved full-day leave (amount at least BambooHR's default hours
+  for the weekday, or the whole shift) is *Approved Leave*. Requested-but-not-approved full-day
+  leave with no check-in is *Pending Leave*, never approved. Part-day leave stays *Schedule
+  unavailable* because BambooHR gives no times. A decision made after the shift began is applied
+  without changing any timestamp: approval → *Approved Leave*; cancellation of approved leave →
+  *Schedule unavailable* for review, never late. Late decisions are picked up for the past 7 days.

@@ -28,12 +28,12 @@ const REPORT_TABS: { key: ReportType; label: string; description: string }[] = [
 ];
 
 const SCHEDULE_STATUS_LABEL: Record<string, string> = {
-  ON_TIME: "On Time", LATE: "Late", MISSING: "Missing Check-in", APPROVED_LEAVE: "Approved Leave",
+  ON_TIME: "On Time", LATE: "Late", MISSING: "Missing Check-in", APPROVED_LEAVE: "Approved Leave", PENDING_LEAVE: "Pending Leave",
   HOLIDAY_OR_NON_WORKING: "Holiday / Non-working Day", SCHEDULE_UNAVAILABLE: "Schedule Unavailable",
   NOT_CHECKED_IN_YET: "Not Checked In Yet", NOT_DUE: "Not Due Yet",
 };
 const SCHEDULE_STATUS_BADGE: Record<string, "COMPLETED" | "ACTIVE" | "PENDING" | "REJECTED" | "NOT_STARTED" | "ON_HOLD"> = {
-  ON_TIME: "COMPLETED", LATE: "PENDING", MISSING: "REJECTED", APPROVED_LEAVE: "ON_HOLD",
+  ON_TIME: "COMPLETED", LATE: "PENDING", MISSING: "REJECTED", APPROVED_LEAVE: "ON_HOLD", PENDING_LEAVE: "PENDING",
   HOLIDAY_OR_NON_WORKING: "NOT_STARTED", SCHEDULE_UNAVAILABLE: "NOT_STARTED", NOT_CHECKED_IN_YET: "PENDING", NOT_DUE: "NOT_STARTED",
 };
 const REASON_LABEL: Record<string, string> = {
@@ -42,7 +42,8 @@ const REASON_LABEL: Record<string, string> = {
   PATTERN_UNREADABLE: "Work Pattern could not be read", NO_ZONE: "Holiday calendar has no time zone",
   ZONE_MISMATCH: "Work Pattern time zone does not match the calendar", NO_HOLIDAY_CALENDAR: "Holiday calendar unknown",
   HOLIDAYS_STALE: "Holidays not synced recently", LEAVE_STALE: "Leave not synced recently",
-  HOLIDAY_UNKNOWN: "A holiday may apply", PARTIAL_LEAVE: "Part-day leave", DST_AMBIGUOUS: "Daylight-saving change",
+  HOLIDAY_UNKNOWN: "A holiday may apply", PARTIAL_LEAVE: "Part-day leave (times not known)", DST_AMBIGUOUS: "Daylight-saving change",
+  LEAVE_CANCELLED_AFTER_START: "Leave cancelled after the day began — review",
 };
 
 // ─── Inline SVG bar chart ─────────────────────────────────────────────────────
@@ -440,7 +441,7 @@ function LateMissingTab({ filters, offset, onOffset, status, setStatus }: {
   const d = query.data;
   if (query.isLoading) return <LoadingState />;
   if (!d) return <QueryError error={query.error} retry={() => query.refetch()} />;
-  const order = ["LATE", "MISSING", "ON_TIME", "APPROVED_LEAVE", "HOLIDAY_OR_NON_WORKING", "SCHEDULE_UNAVAILABLE", "NOT_CHECKED_IN_YET"];
+  const order = ["LATE", "MISSING", "ON_TIME", "APPROVED_LEAVE", "PENDING_LEAVE", "HOLIDAY_OR_NON_WORKING", "SCHEDULE_UNAVAILABLE", "NOT_CHECKED_IN_YET"];
   const at = (v: string | null, zone: string | null) => (v && zone ? dateTime(v, zone, format) : "—");
 
   return (
@@ -450,7 +451,7 @@ function LateMissingTab({ filters, offset, onOffset, status, setStatus }: {
         <div className="mt-3 flex flex-wrap gap-6">
           {order.map((k) => <Stat key={k} label={SCHEDULE_STATUS_LABEL[k]} value={d.by_status[k] ?? 0} tone={k === "LATE" || k === "MISSING" ? "warn" : k === "ON_TIME" ? "ok" : undefined} />)}
         </div>
-        <BarChart bars={order.slice(0, 6).map((k) => ({ label: SCHEDULE_STATUS_LABEL[k], value: d.by_status[k] ?? 0, tone: k === "LATE" || k === "MISSING" ? "warn" : k === "ON_TIME" ? "brand" : "muted" }))} />
+        <BarChart bars={order.slice(0, 7).map((k) => ({ label: SCHEDULE_STATUS_LABEL[k], value: d.by_status[k] ?? 0, tone: k === "LATE" || k === "MISSING" ? "warn" : k === "ON_TIME" ? "brand" : "muted" }))} />
       </Card>
       <div className="max-w-xs">
         <FormField label="Result" htmlFor="lm-status">

@@ -367,6 +367,7 @@ STATUS_LABELS = {
     "LATE": "Late",
     "MISSING": "Missing Check-in",
     "APPROVED_LEAVE": "Approved Leave",
+    "PENDING_LEAVE": "Pending Leave",
     "HOLIDAY_OR_NON_WORKING": "Holiday / Non-working Day",
     "SCHEDULE_UNAVAILABLE": "Schedule Unavailable",
     "NOT_CHECKED_IN_YET": "Not Checked In Yet",

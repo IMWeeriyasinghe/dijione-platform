@@ -107,3 +107,24 @@ def calendar(bamboohr_ids: list[str], date_from: str, date_to: str) -> list[dict
         batch = bamboohr_ids[i : i + 500]
         out.extend(_read("calendar", lambda c, b=batch: c.calendar(b, date_from, date_to)))
     return out
+
+
+def time_off_status() -> dict:
+    return _read("time-off status", lambda c: c.time_off_status())
+
+
+def time_off_options(bamboohr_id: str, as_of: str) -> dict:
+    return _read("time-off options", lambda c: c.time_off_options(bamboohr_id, as_of))
+
+
+def time_off_requests(bamboohr_id: str, date_from: str, date_to: str) -> list[dict]:
+    return _read("time-off requests", lambda c: c.time_off_requests(bamboohr_id, date_from, date_to))
+
+
+def create_time_off_request(body: dict) -> tuple[int, dict]:
+    """A transport failure here is NOT a refusal: the caller records OUTCOME_UNKNOWN."""
+    return _read("time-off create", lambda c: c.create_time_off_request(body))
+
+
+def reconcile_time_off_request(correlation_id: str) -> tuple[int, dict]:
+    return _read("time-off reconcile", lambda c: c.reconcile_time_off_request(correlation_id))

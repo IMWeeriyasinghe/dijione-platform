@@ -344,17 +344,6 @@ def test_shift_end_never_duplicates_a_stage_two_reminder(db, monkeypatch):
     assert run(db, START + timedelta(hours=9, minutes=10))["shift_end"] == 0
 
 
-# --- leave ------------------------------------------------------------------------------------
-
-def test_leave_writes_are_disabled_and_own_only(api_client, db):
-    assert api_client.get(f"{A}/leave/options", headers=hdr()).json()["writes_enabled"] is False
-    body = {"date_from": "2026-12-10", "date_to": "2026-12-10", "client_request_id": rid() + "xxxx"}
-    r = post(api_client, f"{A}/leave-requests", hdr(), **body)
-    assert r.status_code == 503 and r.json()["code"] == "LEAVE_WRITES_DISABLED"
-    assert post(api_client, f"{A}/leave-requests", hdr(), **body, employee_id=99).status_code == 422
-    assert post(api_client, f"{A}/leave-requests", hdr(), **(body | {"date_to": "2026-12-01"})).status_code == 422
-
-
 def test_a_change_seen_after_the_shift_started_never_rewrites_it(db, people):
     """Unfrozen before the start, changed in BambooHR, next run after the start: original kept."""
     employee(db)

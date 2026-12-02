@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Date, Index, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, Date, Index, Integer, String, UniqueConstraint
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin, UTCDateTime
@@ -37,5 +38,9 @@ class WorkdaySchedule(TimestampMixin, Base):
     shift_label: Mapped[str | None] = mapped_column(String(64), nullable=True)
     holiday_calendar: Mapped[str | None] = mapped_column(String(120), nullable=True)
     grace_minutes: Mapped[int] = mapped_column(Integer, default=5)
+    # Requested (not approved) full-day leave in BambooHR for this day. Shown, never treated as leave.
+    pending_leave: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    # Leave decided after the snapshot froze: APPROVED or CANCELLED. Timestamps are never rewritten.
+    leave_override: Mapped[str | None] = mapped_column(String(16), nullable=True)
     frozen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     refreshed_at: Mapped[datetime] = mapped_column(UTCDateTime())
