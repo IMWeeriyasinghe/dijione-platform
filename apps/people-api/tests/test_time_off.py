@@ -243,6 +243,7 @@ def test_sync_stores_every_status_and_pending_shows_in_calendar(db):
     entry = db.query(WorkforceDirectoryEntry).one()
     days = calendar_sync.employee_days(db, [entry], D1, D2, NOW)[0]["days"]
     assert days == [{"date": "2026-12-14", "holiday": "NO", "leave": [], "pending_leave": [{"amount": 8.0, "unit": "HOURS"}]}]
+    assert calendar_sync.employee_days(db, [entry], D1, D2, NOW)[0]["default_hours"] == {"Monday": 8.0}
 
 
 def test_failed_request_read_keeps_previous_rows(db):

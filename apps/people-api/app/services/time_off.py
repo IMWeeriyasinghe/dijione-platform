@@ -70,6 +70,7 @@ def sync_requests(db: Session, client: BambooHRTimeOffClient, now: datetime) -> 
     start, end = now.date() - timedelta(days=PAST_DAYS), now.date() + timedelta(days=FUTURE_DAYS)
     try:
         items = client.list_requests(start, end)
+        _, default_hours = client.leave_types()
     except TimeOffSourceError as exc:
         logger.warning("time-off read failed; previous data kept: %s", exc.__class__.__name__)
         return "FAILED"
@@ -85,6 +86,11 @@ def sync_requests(db: Session, client: BambooHRTimeOffClient, now: datetime) -> 
                 WorkforceTimeOffRequest.end_date >= start, WorkforceTimeOffRequest.start_date <= end))
             for r in unique.values():
                 db.add(_row(r, now))
+            from app.models.calendar import WorkforceCalendarState
+
+            state = db.get(WorkforceCalendarState, 1) or WorkforceCalendarState(id=1)
+            state.default_hours = default_hours
+            db.add(state)
     except SQLAlchemyError as exc:
         logger.warning("time-off write failed; previous data kept: %s", exc.__class__.__name__)
         return "FAILED"

@@ -59,8 +59,12 @@ def upgrade() -> None:
         sa.UniqueConstraint("correlation_id", name="uq_time_off_write_attempts_correlation"),
     )
     op.create_index("ix_time_off_write_attempts_bamboohr_id", "time_off_write_attempts", ["bamboohr_id"])
+    with op.batch_alter_table("workforce_calendar_state") as batch:
+        batch.add_column(sa.Column("default_hours", sa.JSON(), nullable=True))
 
 
 def downgrade() -> None:
+    with op.batch_alter_table("workforce_calendar_state") as batch:
+        batch.drop_column("default_hours")
     op.drop_table("time_off_write_attempts")
     op.drop_table("workforce_time_off_requests")

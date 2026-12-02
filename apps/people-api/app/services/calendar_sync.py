@@ -184,6 +184,7 @@ def employee_days(db: Session, entries: list[WorkforceDirectoryEntry], start: da
                     entry = days.setdefault(d, {"date": iso, "holiday": "NO", "leave": []})
                     entry.setdefault("pending_leave", []).append({"amount": amount, "unit": req.unit})
         result.append({
+            "default_hours": (state.default_hours if state else None) or {},
             "bamboohr_id": e.bamboohr_id,
             "country": country,
             "holiday_coverage": coverage,

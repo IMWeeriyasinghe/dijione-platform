@@ -87,6 +87,7 @@ class WorkforceCalendarItem(BaseModel):
     holiday_coverage: str  # OK | STALE | NO_CALENDAR | UNKNOWN_CALENDAR
     leave_coverage: str  # OK | STALE
     days: list[WorkforceCalendarDay]
+    default_hours: dict[str, float] = {}  # BambooHR company default hours per weekday name
 
 
 class WorkforceClientCountItem(BaseModel):
