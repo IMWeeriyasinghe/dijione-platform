@@ -35,7 +35,6 @@ export function scheduleLine(s: MySchedule): string {
     case "NOT_DUE": return "Your shift hasn't started yet.";
     case "NOT_CHECKED_IN_YET": return `Not checked in yet — ${s.late_minutes} minutes since your shift started.`;
     case "MISSING": return "No check-in was recorded for this shift.";
-    case "PENDING_LEAVE": return "You've requested leave for today; it's waiting for approval in BambooHR.";
     default: return "";
   }
 }
@@ -65,6 +64,7 @@ export function TodaysScheduleView({ schedule, format }: { schedule: MySchedule;
               <p className="text-sm text-dt-text-secondary">
                 {[schedule.shift, schedule.holiday_calendar ? `${schedule.holiday_calendar} holidays` : null, schedule.work_date].filter(Boolean).join(" · ")}
               </p>
+              {schedule.pending_leave && <p className="text-sm text-dt-text-secondary">You&apos;ve requested leave for today. Until BambooHR approves it, normal check-in rules apply.</p>}
               <p role="status" className={`text-sm ${schedule.status === "LATE" || schedule.status === "NOT_CHECKED_IN_YET" || schedule.status === "MISSING" ? "font-medium text-dt-warning" : ""}`}>{scheduleLine(schedule)}</p>
               {schedule.grace_minutes != null && schedule.kind === "SCHEDULED" && (
                 <p className="text-xs text-dt-text-secondary">Check-ins up to {schedule.grace_minutes} minutes after the start are on time. From BambooHR.</p>

@@ -32,7 +32,6 @@ MATCH_BEFORE = timedelta(hours=4)  # earliest check-in that can count for a shif
 # Report statuses.
 ON_TIME, LATE, MISSING = "ON_TIME", "LATE", "MISSING"
 APPROVED_LEAVE, NON_WORKING, UNAVAILABLE = "APPROVED_LEAVE", "HOLIDAY_OR_NON_WORKING", "SCHEDULE_UNAVAILABLE"
-PENDING_LEAVE = "PENDING_LEAVE"  # no check-in, and full-day leave is requested but not yet approved
 LOOKBACK_DAYS = 7  # late BambooHR decisions are applied to frozen days this far back
 NOT_DUE, OVERDUE = "NOT_DUE", "NOT_CHECKED_IN_YET"  # live states, before the result is final
 
@@ -228,8 +227,6 @@ def evaluate(row: WorkdaySchedule | None, sessions: list[AttendanceSession], now
         return DayResult(ON_TIME, session.check_in_at, 0, session.id)
     if now <= start + grace:
         return DayResult(NOT_DUE)
-    if row.pending_leave:
-        return DayResult(PENDING_LEAVE)
     if now < end:
         return DayResult(OVERDUE, late_minutes=int((now - start).total_seconds() // 60))
     return DayResult(MISSING)
@@ -248,7 +245,7 @@ def sessions_near(db: Session, rows: list[WorkdaySchedule]) -> list[AttendanceSe
     )))
 
 
-REPORT_STATUSES = (ON_TIME, LATE, MISSING, APPROVED_LEAVE, PENDING_LEAVE, NON_WORKING, UNAVAILABLE, OVERDUE, NOT_DUE)
+REPORT_STATUSES = (ON_TIME, LATE, MISSING, APPROVED_LEAVE, NON_WORKING, UNAVAILABLE, OVERDUE, NOT_DUE)
 
 
 def report_rows(db: Session, flt, now: datetime, status: str | None = None) -> list[dict]:
@@ -283,6 +280,8 @@ def report_rows(db: Session, flt, now: datetime, status: str | None = None) -> l
             "check_in_at": _aware(result.check_in_at),
             "late_minutes": result.late_minutes,
             "grace_minutes": r.grace_minutes,
+            # Requested, not approved, in BambooHR: a note only. Only approved leave exempts anyone.
+            "pending_leave": bool(r.pending_leave),
             "holiday_calendar": r.holiday_calendar,
             "session_id": result.session_id,
         })

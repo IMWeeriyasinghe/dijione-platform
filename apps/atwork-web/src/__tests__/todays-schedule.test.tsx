@@ -38,3 +38,11 @@ describe("Today's Schedule", () => {
     expect(scheduleLine({ ...base, kind: "APPROVED_LEAVE" })).toMatch(/approved leave/);
   });
 });
+
+describe("pending leave on Today", () => {
+  it("explains that normal rules apply until approval", () => {
+    render(<TodaysScheduleView schedule={{ ...base, pending_leave: true, status: "NOT_CHECKED_IN_YET", late_minutes: 30 }} format="24h" />);
+    expect(screen.getByText(/normal check-in rules apply/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Not checked in yet");
+  });
+});

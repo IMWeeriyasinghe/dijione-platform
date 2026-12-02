@@ -256,6 +256,7 @@ def my_schedule(claims: AuthClaims = Depends(can_read), service: AttendanceServi
         grace_minutes=row.grace_minutes,
         check_in_at=result.check_in_at,
         late_minutes=result.late_minutes,
+        pending_leave=bool(row.pending_leave),
         server_time=now,
     )
 

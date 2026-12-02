@@ -143,7 +143,8 @@ employee and work date (migration `0007_atwork_schedules`). Pages read only the 
   both set on `people-api`; that needs explicit owner and HR authorization.
 - **Leave and attendance.** Approved full-day leave (amount at least BambooHR's default hours
   for the weekday, or the whole shift) is *Approved Leave*. Requested-but-not-approved full-day
-  leave with no check-in is *Pending Leave*, never approved. Part-day leave stays *Schedule
+  leave is only a note ("leave requested, not approved"): the day is still judged normally, can be
+  Missing Check-in, and reminders still go out. Only approved leave exempts anyone. Part-day leave stays *Schedule
   unavailable* because BambooHR gives no times. A decision made after the shift began is applied
   without changing any timestamp: approval → *Approved Leave*; cancellation of approved leave →
   *Schedule unavailable* for review, never late. Late decisions are picked up for the past 7 days.

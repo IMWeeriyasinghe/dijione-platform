@@ -127,6 +127,8 @@ class MyScheduleOut(BaseModel):
     grace_minutes: int | None = None
     check_in_at: datetime | None = None
     late_minutes: int | None = None
+    # Leave requested in BambooHR for this day, not yet approved. It changes nothing above.
+    pending_leave: bool = False
     server_time: datetime
 
 

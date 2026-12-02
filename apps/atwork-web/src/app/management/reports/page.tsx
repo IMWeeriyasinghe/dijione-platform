@@ -28,12 +28,12 @@ const REPORT_TABS: { key: ReportType; label: string; description: string }[] = [
 ];
 
 const SCHEDULE_STATUS_LABEL: Record<string, string> = {
-  ON_TIME: "On Time", LATE: "Late", MISSING: "Missing Check-in", APPROVED_LEAVE: "Approved Leave", PENDING_LEAVE: "Pending Leave",
+  ON_TIME: "On Time", LATE: "Late", MISSING: "Missing Check-in", APPROVED_LEAVE: "Approved Leave",
   HOLIDAY_OR_NON_WORKING: "Holiday / Non-working Day", SCHEDULE_UNAVAILABLE: "Schedule Unavailable",
   NOT_CHECKED_IN_YET: "Not Checked In Yet", NOT_DUE: "Not Due Yet",
 };
 const SCHEDULE_STATUS_BADGE: Record<string, "COMPLETED" | "ACTIVE" | "PENDING" | "REJECTED" | "NOT_STARTED" | "ON_HOLD"> = {
-  ON_TIME: "COMPLETED", LATE: "PENDING", MISSING: "REJECTED", APPROVED_LEAVE: "ON_HOLD", PENDING_LEAVE: "PENDING",
+  ON_TIME: "COMPLETED", LATE: "PENDING", MISSING: "REJECTED", APPROVED_LEAVE: "ON_HOLD",
   HOLIDAY_OR_NON_WORKING: "NOT_STARTED", SCHEDULE_UNAVAILABLE: "NOT_STARTED", NOT_CHECKED_IN_YET: "PENDING", NOT_DUE: "NOT_STARTED",
 };
 const REASON_LABEL: Record<string, string> = {
@@ -441,7 +441,7 @@ function LateMissingTab({ filters, offset, onOffset, status, setStatus }: {
   const d = query.data;
   if (query.isLoading) return <LoadingState />;
   if (!d) return <QueryError error={query.error} retry={() => query.refetch()} />;
-  const order = ["LATE", "MISSING", "ON_TIME", "APPROVED_LEAVE", "PENDING_LEAVE", "HOLIDAY_OR_NON_WORKING", "SCHEDULE_UNAVAILABLE", "NOT_CHECKED_IN_YET"];
+  const order = ["LATE", "MISSING", "ON_TIME", "APPROVED_LEAVE", "HOLIDAY_OR_NON_WORKING", "SCHEDULE_UNAVAILABLE", "NOT_CHECKED_IN_YET"];
   const at = (v: string | null, zone: string | null) => (v && zone ? dateTime(v, zone, format) : "—");
 
   return (
@@ -451,7 +451,7 @@ function LateMissingTab({ filters, offset, onOffset, status, setStatus }: {
         <div className="mt-3 flex flex-wrap gap-6">
           {order.map((k) => <Stat key={k} label={SCHEDULE_STATUS_LABEL[k]} value={d.by_status[k] ?? 0} tone={k === "LATE" || k === "MISSING" ? "warn" : k === "ON_TIME" ? "ok" : undefined} />)}
         </div>
-        <BarChart bars={order.slice(0, 7).map((k) => ({ label: SCHEDULE_STATUS_LABEL[k], value: d.by_status[k] ?? 0, tone: k === "LATE" || k === "MISSING" ? "warn" : k === "ON_TIME" ? "brand" : "muted" }))} />
+        <BarChart bars={order.slice(0, 6).map((k) => ({ label: SCHEDULE_STATUS_LABEL[k], value: d.by_status[k] ?? 0, tone: k === "LATE" || k === "MISSING" ? "warn" : k === "ON_TIME" ? "brand" : "muted" }))} />
       </Card>
       <div className="max-w-xs">
         <FormField label="Result" htmlFor="lm-status">
@@ -477,7 +477,7 @@ function LateMissingTab({ filters, offset, onOffset, status, setStatus }: {
                   <Td>{at(r.expected_start, r.time_zone)}</Td>
                   <Td>{at(r.check_in_at, r.time_zone)}</Td>
                   <Td>{r.status === "LATE" && r.late_minutes != null ? `${r.late_minutes} min` : "—"}</Td>
-                  <Td className="text-xs text-dt-text-secondary">{r.reason ? REASON_LABEL[r.reason] ?? r.reason : ""}</Td>
+                  <Td className="text-xs text-dt-text-secondary">{[r.reason ? REASON_LABEL[r.reason] ?? r.reason : "", r.pending_leave ? "Leave requested, not approved" : ""].filter(Boolean).join(" · ")}</Td>
                 </Tr>
               ))}
             </tbody>

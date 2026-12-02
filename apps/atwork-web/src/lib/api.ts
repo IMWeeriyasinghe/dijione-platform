@@ -124,7 +124,7 @@ export type LateMissingItem = {
   platform_user_id: number; employee_name: string; work_date: string; status: string; reason: string | null;
   shift: string | null; time_zone: string | null; expected_start: string | null; expected_end: string | null;
   check_in_at: string | null; late_minutes: number | null; grace_minutes: number; holiday_calendar: string | null;
-  session_id: string | null;
+  session_id: string | null; pending_leave?: boolean;
 };
 export type LateMissingReport = {
   date_from: string; date_to: string; total: number; limit: number; offset: number;
@@ -134,7 +134,7 @@ export type MySchedule = {
   available: boolean; status: string; reason: string | null; work_date: string | null; kind: string | null;
   shift: string | null; time_zone: string | null; holiday_calendar: string | null; expected_start: string | null;
   expected_end: string | null; ends_next_day: boolean; grace_minutes: number | null; check_in_at: string | null;
-  late_minutes: number | null; server_time: string;
+  late_minutes: number | null; pending_leave?: boolean; server_time: string;
 };
 export type LeaveCategory = {
   id: string; name: string; units: "hours" | "days" | string; balance: number; policy_type: string; balance_controlled: boolean;

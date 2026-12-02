@@ -182,15 +182,22 @@ def _snapshot_for(db, days, now):
     return db.scalars(select(WorkdaySchedule).where(WorkdaySchedule.work_date == MON)).one()
 
 
-def test_pending_leave_is_shown_never_treated_as_approved(db, bamboo):
+def test_pending_leave_never_exempts_from_missing_or_reminders(db, bamboo, monkeypatch):
+    """Owner rule (2026-12-02): only APPROVED leave creates an attendance exemption."""
+    from app.core.config import get_settings
+    from app.services import notifications
+
     employee(db)
     bamboo["calendar_days"] = [{"date": "2026-12-07", "holiday": "NO", "leave": [], "pending_leave": FULL}]
     row = _snapshot_for(db, None, datetime(2026, 12, 7, 1, 0, tzinfo=UTC))
     assert (row.kind, row.pending_leave) == ("SCHEDULED", True)
     start = row.expected_start.replace(tzinfo=UTC)
-    assert schedules.evaluate(row, [], start + timedelta(hours=10)).status == "PENDING_LEAVE"
-    assert schedules.evaluate(row, [], start + timedelta(minutes=3)).status == "NOT_DUE"
-
+    assert schedules.evaluate(row, [], start + timedelta(hours=10)).status == "MISSING"
+    assert schedules.evaluate(row, [], start + timedelta(minutes=40)).status == "NOT_CHECKED_IN_YET"
+    monkeypatch.setattr(get_settings(), "schedule_reminders_start_at", "2026-12-06T00:00:00+00:00")
+    schedules.freeze_due(db, start + timedelta(minutes=30))
+    db.commit()  # the job commits after freezing
+    assert notifications._enqueue_schedule_reminders(db, start + timedelta(minutes=30))["late_checkin"] == 1
 
 def test_approval_after_the_shift_started_becomes_leave_without_rewriting(db, bamboo):
     employee(db)
@@ -237,12 +244,13 @@ def test_approved_leave_is_never_a_missing_check_in_or_reminded(db, bamboo, monk
     monkeypatch.setattr(get_settings(), "schedule_reminders_start_at", "2026-12-06T00:00:00+00:00")
     now = row.expected_start.replace(tzinfo=UTC) + timedelta(minutes=30)
     schedules.freeze_due(db, now)
+    db.commit()  # the job commits after freezing
     assert notifications._enqueue_schedule_reminders(db, now) == {"late_checkin": 0, "shift_end": 0}
     assert db.scalars(select(NotificationOutbox)).first() is None
     assert schedules.evaluate(row, [], now + timedelta(hours=10)).status == "APPROVED_LEAVE"
 
 
-def test_report_counts_and_export_label_pending_leave(api_client, db, clock):
+def test_report_still_counts_pending_leave_as_missing_with_a_note(api_client, db, clock):
     from app.models.corrections import AttendanceEmployee
 
     clock.value = START + timedelta(hours=10)
@@ -250,10 +258,11 @@ def test_report_counts_and_export_label_pending_leave(api_client, db, clock):
     snapshot(db, 7, pending_leave=True)
     params = {"date_from": "2026-12-07", "date_to": "2026-12-07"}
     body = api_client.get(f"{M}/reports/late-missing", params=params, headers=MGR).json()
-    assert body["by_status"]["PENDING_LEAVE"] == 1 and body["by_status"]["MISSING"] == 0
+    assert body["by_status"]["MISSING"] == 1 and "PENDING_LEAVE" not in body["by_status"]
+    assert body["items"][0]["status"] == "MISSING" and body["items"][0]["pending_leave"] is True
     csv = api_client.get(f"{M}/reports/export", params=params | {"report": "late_missing", "format": "csv"},
                          headers=MGR).content.decode("utf-8-sig")
-    assert "Pending Leave" in csv
+    assert "Leave requested (not approved)" in csv and "Missing Check-in" in csv
 
 
 def test_full_day_uses_bamboohr_default_hours_not_the_longer_shift(db, bamboo):

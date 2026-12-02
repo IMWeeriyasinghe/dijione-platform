@@ -258,6 +258,7 @@ class LateMissingItemOut(BaseModel):
     grace_minutes: int
     holiday_calendar: str | None = None
     session_id: str | None = None
+    pending_leave: bool = False
 
 
 class LateMissingReportOut(BaseModel):
