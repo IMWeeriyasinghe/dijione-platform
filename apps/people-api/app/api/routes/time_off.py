@@ -36,6 +36,9 @@ class ListIn(BaseModel):
     bamboohr_id: str = Field(pattern=_ID)
     date_from: date
     date_to: date
+    # Read this employee's requests live from BambooHR first (GET only). Without it, the list is
+    # the scheduled-sync copy, which can be up to 6 hours old.
+    refresh: bool = False
 
 
 class DailyIn(BaseModel):
@@ -82,7 +85,14 @@ def leave_options(body: OptionsIn):
 
 @router.post("/requests/list")
 def list_requests(body: ListIn, db: Session = Depends(get_db)) -> dict:
-    return {"items": time_off.requests_for(db, body.bamboohr_id, body.date_from, body.date_to)}
+    if body.date_to < body.date_from or (body.date_to - body.date_from).days > 500:
+        return JSONResponse(status_code=422, content={"code": "INVALID_DATES", "detail": "Choose up to 500 days."})
+    live = None
+    if body.refresh:
+        live = time_off.refresh_employee(db, get_bamboohr_timeoff_client(), body.bamboohr_id, body.date_from,
+                                         body.date_to, datetime.now(UTC))
+        db.commit()
+    return {"items": time_off.requests_for(db, body.bamboohr_id, body.date_from, body.date_to), "live": live}
 
 
 @router.post("/requests")

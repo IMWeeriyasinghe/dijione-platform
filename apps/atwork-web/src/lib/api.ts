@@ -154,16 +154,18 @@ export type LeaveDay = { date: string; default_hours: number; working: boolean; 
 export type LeaveOptions = {
   writes_enabled: boolean; as_of: string; categories: LeaveCategory[]; days: LeaveDay[];
   work_pattern: string | null; holiday_calendar: string | null;
+  conflicts?: LeaveConflict[]; conflict_check?: "OK" | "UNAVAILABLE";
 };
+export type LeaveConflict = { source: "BAMBOOHR" | "SUBMISSION"; request_id: string | null; status: string; start_date: string; end_date: string };
 export type LeaveSubmission = {
   id: number; state: string; failure: string | null; bamboohr_request_id: string | null; bamboohr_status: string | null;
   category_id: string; start_date: string; end_date: string; daily: [string, number][]; submitted_at: string;
 };
 export type LeaveRequestItem = {
   request_id: string; category_id: string; category_name: string | null; start_date: string; end_date: string;
-  status: string; amount: number; unit: string; origin: "DIJIATWORK" | "BAMBOOHR";
+  status: string; amount: number; unit: string; origin: "DIJIATWORK" | "BAMBOOHR"; requested_at?: string | null;
 };
-export type MyLeave = { requests: LeaveRequestItem[]; submissions: LeaveSubmission[] };
+export type MyLeave = { requests: LeaveRequestItem[]; submissions: LeaveSubmission[]; live?: boolean };
 export type ReportFilters = { date_from?: string; date_to?: string; user_id?: string; work_mode?: string; client?: string; q?: string };
 export type ReportSortParams = { sort_by?: string; sort_dir?: "asc" | "desc" };
 export type SessionReportItem = { platform_user_id: number; employee_name: string; session: Session; period_totals: Totals };

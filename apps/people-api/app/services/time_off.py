@@ -97,6 +97,30 @@ def sync_requests(db: Session, client: BambooHRTimeOffClient, now: datetime) -> 
     return "OK"
 
 
+def refresh_employee(db: Session, client: BambooHRTimeOffClient, bamboohr_id: str, start: date, end: date,
+                     now: datetime) -> bool:
+    """Read one employee's requests overlapping [start, end] live from BambooHR (GET only) and
+    replace that slice of the read model. False, with the previous data kept, if BambooHR can't
+    be read: callers must then say the list may be out of date, never that it is complete."""
+    try:
+        items = client.list_requests(start, end, bamboohr_id)
+    except TimeOffSourceError as exc:
+        logger.warning("time-off employee read failed; previous data kept: %s", exc.__class__.__name__)
+        return False
+    unique = {r.id: r for r in items if r.employee_id == bamboohr_id and r.start <= end and r.end >= start}
+    try:
+        with db.begin_nested():
+            db.execute(delete(WorkforceTimeOffRequest).where(
+                WorkforceTimeOffRequest.bamboohr_id == bamboohr_id,
+                WorkforceTimeOffRequest.end_date >= start, WorkforceTimeOffRequest.start_date <= end))
+            for r in unique.values():
+                db.merge(_row(r, now))  # merge: a request may have moved into the window
+    except SQLAlchemyError as exc:
+        logger.warning("time-off employee write failed; previous data kept: %s", exc.__class__.__name__)
+        return False
+    return True
+
+
 def options(client: BambooHRTimeOffClient, bamboohr_id: str, as_of: date) -> dict:
     """Categories this employee may request (those BambooHR returns a balance for), each with its
     balance projected to ``as_of``, plus company default hours per weekday."""
@@ -150,8 +174,13 @@ def _validate(client: BambooHRTimeOffClient, body: CreateIn) -> None:
         existing = client.list_requests(body.start, body.end, body.bamboohr_id)
     except TimeOffSourceError as exc:
         raise TimeOffError(503, "REQUESTS_UNAVAILABLE", "Existing requests can't be checked right now.") from exc
-    if any(r.status in ("REQUESTED", "APPROVED") for r in existing):
-        raise TimeOffError(409, "OVERLAPPING_REQUEST", "You already have leave requested or approved on these dates.")
+    clashes = [r for r in existing if r.employee_id == body.bamboohr_id and r.status in ("REQUESTED", "APPROVED")
+               and r.start <= body.end and r.end >= body.start]
+    if clashes:
+        first = min(clashes, key=lambda r: r.start)
+        when = first.start.isoformat() if first.start == first.end else f"{first.start.isoformat()} to {first.end.isoformat()}"
+        raise TimeOffError(409, "OVERLAPPING_REQUEST",
+                           f"You already have leave {first.status.lower()} for {when}. See My Leave.")
 
 
 def create(db: Session, client_factory, body: CreateIn, now: datetime) -> dict:
@@ -232,6 +261,10 @@ def reconcile(db: Session, client: BambooHRTimeOffClient, correlation_id: str, n
 
 
 def requests_for(db: Session, bamboohr_id: str, start: date, end: date) -> list[dict]:
+    """``created_by_dijione`` is True only when DijiOne's own write log holds that BambooHR id:
+    every request DijiOne has ever sent is recorded there, so absence means it was not sent by us."""
+    ours = set(db.scalars(select(TimeOffWriteAttempt.bamboohr_request_id).where(
+        TimeOffWriteAttempt.bamboohr_id == bamboohr_id, TimeOffWriteAttempt.bamboohr_request_id.is_not(None))))
     rows = db.scalars(select(WorkforceTimeOffRequest).where(
         WorkforceTimeOffRequest.bamboohr_id == bamboohr_id,
         WorkforceTimeOffRequest.end_date >= start, WorkforceTimeOffRequest.start_date <= end,
@@ -239,4 +272,4 @@ def requests_for(db: Session, bamboohr_id: str, start: date, end: date) -> list[
     return [{"request_id": r.request_id, "category_id": r.category_id, "start_date": r.start_date.isoformat(),
              "end_date": r.end_date.isoformat(), "status": r.status, "amount": r.amount, "unit": r.unit,
              "daily": r.daily, "requested_at": r.requested_at.isoformat() if r.requested_at else None,
-             "synced_at": r.synced_at.isoformat()} for r in rows]
+             "synced_at": r.synced_at.isoformat(), "created_by_dijione": r.request_id in ours} for r in rows]
