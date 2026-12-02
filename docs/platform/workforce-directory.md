@@ -56,6 +56,7 @@ Never requested or stored here: birthday, address, phone, compensation.
 | POST | `/api/people/internal/workforce-directory/scheduled-sync` | `202`; for the scheduled job |
 | GET | `/api/people/workforce-directory/{bamboohr_id}/photo` | Profile photo bytes, proxied server-side (https-only incl. redirects, image type sniffed, 2 MB cap, `private, max-age=86400`). `404` = no photo / unavailable; `503` + `Retry-After` = BambooHR throttling. Consumers apply their own authorization and caching (e.g. Diji On-site: `docs/onsite/photos-pagination-drilldown.md`) |
 | POST | `/api/people/workforce-directory/email-enrich` | Body `{emails}`. Returns `work_email` (trimmed, lower case), `department` and `employment_status`. Matching ignores case and surrounding spaces. Unmatched emails are omitted, and so is an email on more than one entry: inactive and absent entries count, because an address can be reused |
+| POST | `/api/people/workforce-directory/work-schedules` | Body `{emails}` (at most 500). Same matching as `email-enrich`. Returns `bamboohr_id`, status, presence, hire and termination dates, and BambooHR's Work Pattern and Public Holiday Calendar text **unparsed**, with `state` (`OK`, `NONE`, or `MULTIPLE` when several rows exist with no effective dates, values then empty) and `synced_at` (last successful table read). Consumers interpret the text and must treat stale or missing values as unknown |
 | GET | `/api/people/workforce-directory/client-counts` | Active, present employees per `department` |
 | POST | `/api/people/workforce-directory/search` | Body `{emails: [term]}` (up to 5 name or email fragments). Max 20 active, present entries. Includes `work_email`: server-side use only |
 | GET | `/api/people/workforce-directory/admin-search?q=` | Email, name or ID fragment. Never returns email |
@@ -84,3 +85,14 @@ raise on any HTTP error, so a consumer must not treat an outage as "no match".
 separate from the Birthday mock roster, covering Active, Inactive, a blank
 Employee Number, a duplicated Employee Number, a leading-zero Employee
 Number and a future starter.
+
+
+## Work patterns
+
+Each sync also reads BambooHR's custom table `customWorkPattern` (one GET to
+`employees/all/tables/customWorkPattern`; columns Work Pattern `4590` and Public Holiday
+Calendar `4591`, identified by owner-approved DEV discovery on 2026-12-02). The text is stored
+as BambooHR holds it, e.g. `Mon - Fri, 09:00 AM - 05:00 PM | AEST`; People API never parses it.
+The table has no effective dates, so an employee with several distinct rows is `MULTIPLE` and
+no value is chosen. If the read fails, or the table is suddenly empty, the previous values and
+their old `synced_at` are kept and the run is `PARTIAL` (rule 15).

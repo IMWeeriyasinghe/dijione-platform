@@ -51,6 +51,11 @@ class WorkforceDirectoryClient:
         Raises on HTTP error, so an outage is never mistaken for "no match"."""
         return self._post("/api/people/workforce-directory/email-enrich", json={"emails": emails})
 
+    def work_schedules(self, emails: list[str]) -> list[dict]:
+        """Work pattern and holiday calendar (BambooHR text, unparsed) per uniquely matched
+        email. Unmatched and ambiguous emails are omitted. At most 500 per call."""
+        return self._post("/api/people/workforce-directory/work-schedules", json={"emails": emails})
+
     def client_counts(self) -> list[dict]:
         """``client`` and ``active_count`` rows. Raises on HTTP error."""
         return self._get("/api/people/workforce-directory/client-counts").json()

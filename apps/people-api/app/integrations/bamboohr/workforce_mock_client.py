@@ -57,6 +57,17 @@ def _build_roster() -> list[BambooHRWorkforceRecord]:
     ]
 
 
+_SL = ("Mon - Fri, 08:30 AM - 5:30 PM | IST", "Sri Lankan")
+_AU = ("Mon - Fri, 09:00 AM - 05:00 PM | AEST", "Australian | QLD")
+
+
 class MockBambooHRWorkforceClient(BambooHRWorkforceClient):
     def list_workforce_records(self) -> list[BambooHRWorkforceRecord]:
         return _build_roster()
+
+    def list_work_patterns(self) -> dict[str, list[tuple[str | None, str | None]]]:
+        # Covers one pattern, none (wf-204), several distinct rows (wf-205) and repeats (wf-206).
+        return {
+            "wf-201": [_SL], "wf-202": [_SL], "wf-203": [_SL], "wf-205": [_SL, _AU],
+            "wf-206": [_SL, _SL], "wf-207": [_SL], "wf-208": [_SL], "wf-209": [_SL], "wf-210": [_AU],
+        }

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.core.constants import ACTIVE_STATUSES, NotificationType, SyncStatus, SyncTriggerType
 from app.db.session import SessionLocal
+from app.integrations.bamboohr.workforce_client import WorkforceSourceFetchError
 from app.integrations.bamboohr.workforce_mapper import map_workforce_record
 from app.integrations.factory import get_bamboohr_workforce_client
 from app.models.workforce import WorkforceDirectoryEntry, WorkforceSyncRun
@@ -52,7 +53,8 @@ class WorkforceDirectoryService:
         return list(self.db.execute(stmt).scalars().all())
 
     def reconcile(self) -> dict:
-        records = get_bamboohr_workforce_client().list_workforce_records()
+        client = get_bamboohr_workforce_client()
+        records = client.list_workforce_records()
         now = datetime.now(UTC)
         existing = {
             e.bamboohr_id: e for e in self.db.execute(select(WorkforceDirectoryEntry)).scalars().all()
@@ -89,14 +91,43 @@ class WorkforceDirectoryService:
                 absent += 1
 
         self.db.flush()
+        patterns = self._apply_work_patterns(client, now)
         logger.info(
-            "Workforce directory sync: created=%s updated=%s unchanged=%s absent=%s total=%s",
-            created, updated, unchanged, absent, len(records),
+            "Workforce directory sync: created=%s updated=%s unchanged=%s absent=%s total=%s patterns=%s",
+            created, updated, unchanged, absent, len(records), patterns,
         )
         return {
             "total": len(records), "created": created, "updated": updated,
-            "unchanged": unchanged, "absent": absent,
+            "unchanged": unchanged, "absent": absent, "patterns": patterns,
         }
+
+    def _apply_work_patterns(self, client, now: datetime) -> str:
+        """Work Pattern table -> entries. Returns OK, FAILED or EMPTY_KEPT.
+
+        A failed read, or an empty table when entries already hold patterns, keeps the previous
+        values and their old ``work_pattern_synced_at`` so consumers see them as stale (rule 15).
+        """
+        try:
+            rows = client.list_work_patterns()
+        except WorkforceSourceFetchError as exc:
+            logger.warning("work pattern read failed; previous values kept: %s", exc.__class__.__name__)
+            return "FAILED"
+        entries = list(self.db.execute(select(WorkforceDirectoryEntry)).scalars().all())
+        if not rows and any(e.work_pattern_state == "OK" for e in entries):
+            logger.warning("work pattern table came back empty; previous values kept")
+            return "EMPTY_KEPT"
+        for entry in entries:
+            distinct = {pair for pair in rows.get(entry.bamboohr_id, []) if pair != (None, None)}
+            if len(distinct) == 1:
+                entry.work_pattern, entry.holiday_calendar = next(iter(distinct))
+                entry.work_pattern_state = "OK"
+            else:
+                # No row, or several with no effective dates: never guess which applies.
+                entry.work_pattern = entry.holiday_calendar = None
+                entry.work_pattern_state = "MULTIPLE" if distinct else "NONE"
+            entry.work_pattern_synced_at = now
+        self.db.flush()
+        return "OK"
 
 
 class WorkforceSyncService:
@@ -192,7 +223,13 @@ class WorkforceSyncService:
             run.records_unchanged = int(result.get("unchanged", 0))
             run.records_absent = int(result.get("absent", 0))
             run.error_summary = error
-            run.status = SyncStatus.FAILED.value if error else SyncStatus.SUCCEEDED.value
+            if error:
+                run.status = SyncStatus.FAILED.value
+            elif result.get("patterns", "OK") != "OK":
+                run.status = SyncStatus.PARTIAL.value
+                run.error_summary = f"Work patterns not updated ({result['patterns']}); previous values kept."
+            else:
+                run.status = SyncStatus.SUCCEEDED.value
             db.commit()
 
             _notify_completion(run)

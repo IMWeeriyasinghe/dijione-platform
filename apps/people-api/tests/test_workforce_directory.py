@@ -87,7 +87,7 @@ def test_status_flip_and_absent_records_on_resync(db, use_client):
     db.commit()
 
     rows = _rows(db)
-    assert result == {"total": 9, "created": 0, "updated": 1, "unchanged": 8, "absent": 1}
+    assert result == {"total": 9, "created": 0, "updated": 1, "unchanged": 8, "absent": 1, "patterns": "FAILED"}
     assert rows["wf-202"].employment_status == "Inactive"
     assert rows["wf-210"].present_in_source is False  # never deleted
     assert len(rows) == 10
