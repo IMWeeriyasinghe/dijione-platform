@@ -7,7 +7,7 @@ import { Button, Card, EmptyState, LoadingState, PageHeader, StatusBadge } from 
 import { AlertTriangle, Coffee, LogIn, LogOut, Play } from "lucide-react";
 import { CheckoutDialog } from "@/components/checkout-dialog";
 import { PreviousWorkday } from "@/components/previous-workday";
-import { TodaysSchedule } from "@/components/todays-schedule";
+import { TodaysProgress, TodaysSchedule } from "@/components/todays-schedule";
 import { DayHeading, Notice, OfflineBanner, Page, QueryError, RequirePermission, SessionRow, TotalsCards } from "@/components/ui";
 import type { Session, Today, WorkMode } from "@/lib/api";
 import { ALL_WORK_MODES, duration, localDate, time, WORK_MODE_LABEL, type TimeFormat } from "@/lib/format";
@@ -230,6 +230,7 @@ function TodayScreen() {
         )}
       </Card>
 
+      <TodaysProgress />
       {confirmingCheckout && state === "WORKING" && totals && (
         <CheckoutDialog netSeconds={totals.net} grossSeconds={totals.gross} isOverdue={isOverdue} onCancel={() => setConfirmingCheckout(false)} onConfirm={() => { setConfirmingCheckout(false); action.run({ kind: "CHECK_OUT" }); }} />
       )}

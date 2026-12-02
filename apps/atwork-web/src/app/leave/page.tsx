@@ -119,6 +119,14 @@ function RequestForm({ onSent }: { onSent: () => void }) {
               <p className="mt-2 text-sm font-medium" aria-live="polite">Total: {category ? unitLabel(category.units, total) : total}</p>
             </fieldset>
             <FormField label="Note (optional)" htmlFor="leave-note"><Input id="leave-note" maxLength={1024} value={note} onChange={(e) => setNote(e.target.value)} /></FormField>
+            {category && total > 0 && (
+              <div className="rounded-lg border border-dt-border bg-dt-surface-warm p-3 text-sm" aria-live="polite">
+                <p className="font-medium">Summary</p>
+                <p>{unitLabel(category.units, total)} of {category.name}, {from}{end !== from ? ` to ${end}` : ""}, on {Object.values(current).filter((a) => a > 0).length} day(s).</p>
+                {category.balance_controlled && <p className="text-dt-text-secondary">Balance after approval: {unitLabel(category.units, round(category.balance - total))} (as of {options.data.as_of}).</p>}
+                <p className="text-dt-text-secondary">BambooHR will create it as Requested; your approver decides there.</p>
+              </div>
+            )}
             {blocked && <Notice tone="info">{blocked}</Notice>}
             {error && <Notice tone="error">{error}</Notice>}
             {result && <SubmissionResult s={result} onCheck={check} checking={checking} />}

@@ -144,7 +144,27 @@ employee and work date (migration `0007_atwork_schedules`). Pages read only the 
 - **Leave and attendance.** Approved full-day leave (amount at least BambooHR's default hours
   for the weekday, or the whole shift) is *Approved Leave*. Requested-but-not-approved full-day
   leave is only a note ("leave requested, not approved"): the day is still judged normally, can be
-  Missing Check-in, and reminders still go out. Only approved leave exempts anyone. Part-day leave stays *Schedule
-  unavailable* because BambooHR gives no times. A decision made after the shift began is applied
+  Missing Check-in, and reminders still go out. Only approved leave exempts anyone. Part-day leave reduces the day's required hours (see Required hours below). A decision made after the shift began is applied
   without changing any timestamp: approval → *Approved Leave*; cancellation of approved leave →
   *Schedule unavailable* for review, never late. Late decisions are picked up for the past 7 days.
+
+## Required hours (Today, My Time, Overview, Late & Missing, exports)
+
+    required  = max(0, scheduled paid hours − approved leave hours)
+    worked    = matched sessions minus breaks (sessions awaiting a correction count nowhere)
+    remaining = max(0, required − worked)
+
+- **Scheduled paid hours** come from BambooHR's company default hours for the weekday when they
+  fit inside the employee's Work Pattern shift (a 08:30–17:30 shift with an 8-hour default is 8
+  paid hours). BambooHR has no employee-specific paid-hours field; when the default is missing
+  or longer than the shift, paid hours are shown as unknown, never guessed.
+- **Approved leave only.** Requested leave never reduces anything. Several requests on one day
+  are each counted once; days-unit leave is converted with that day's paid hours; leave never
+  exceeds the scheduled day; leave on holidays and non-working days is not deducted.
+- **Part-day leave.** BambooHR gives the amount but never the time of day. The hours are
+  deducted, the expected check-in time is treated as unknown, lateness is not judged
+  (*Part-day Leave* result) and no late check-in reminder is sent. With nothing recorded by the
+  shift end, the day is still *Missing Check-in*. If BambooHR's paid hours are unknown, the day
+  is *Schedule unavailable* instead.
+- **Later decisions** change only the hour totals; check-in and check-out times are never
+  rewritten and no late reminder is sent retroactively.

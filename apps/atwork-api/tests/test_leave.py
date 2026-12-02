@@ -226,12 +226,12 @@ def test_cancellation_after_the_start_is_for_review_never_late(db, bamboo):
     assert schedules.evaluate(row, [], datetime(2026, 12, 7, 18, 0, tzinfo=UTC)).status == "SCHEDULE_UNAVAILABLE"
 
 
-def test_partial_day_leave_is_never_guessed(db, bamboo):
+def test_partial_day_leave_deducts_hours_but_never_guesses_the_time(db, bamboo):
     employee(db)
-    bamboo["calendar_days"] = [{"date": "2026-12-07", "holiday": "NO", "leave": [{"amount": 4, "unit": "HOURS"}]}]
+    bamboo["calendar_days"] = [{"date": "2026-12-07", "holiday": "NO", "leave": [{"amount": 2, "unit": "HOURS"}]}]
     row = _snapshot_for(db, None, datetime(2026, 12, 7, 1, 0, tzinfo=UTC))
-    assert (row.kind, row.reason) == ("UNAVAILABLE", "PARTIAL_LEAVE")
-
+    assert (row.kind, row.scheduled_paid_minutes, row.approved_leave_minutes, row.leave_timing) == (
+        "SCHEDULED", 480, 120, "UNKNOWN_INTERVAL")
 
 def test_approved_leave_is_never_a_missing_check_in_or_reminded(db, bamboo, monkeypatch):
     from app.core.config import get_settings

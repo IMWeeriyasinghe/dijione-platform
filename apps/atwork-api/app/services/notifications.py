@@ -758,11 +758,13 @@ def _enqueue_schedule_reminders(db: Session, now: datetime) -> dict:
         or_(WorkdaySchedule.leave_override.is_(None), WorkdaySchedule.leave_override != "APPROVED"),
     )))
     sessions = schedules.sessions_near(db, rows)
+    # Part-day leave with no known time: the check-in time is unknown, so no late reminder.
+    late_ok = {r.id for r in rows if not (r.approved_leave_minutes or 0)}
     for row in rows:
         start, end = schedules._aware(row.expected_start), schedules._aware(row.expected_end)
         matched = schedules.first_check_in(row, sessions)
         grace_end = start + timedelta(minutes=row.grace_minutes)
-        if matched is None and grace_end < now < min(start + LATE_REMINDER_WINDOW, end):
+        if matched is None and row.id in late_ok and grace_end < now < min(start + LATE_REMINDER_WINDOW, end):
             result["late_checkin"] += _enqueue_once(
                 db, f"atwork:sched:late:{row.id}", "ATWORK_LATE_CHECKIN",
                 "You haven't checked in yet",

@@ -129,7 +129,37 @@ class MyScheduleOut(BaseModel):
     late_minutes: int | None = None
     # Leave requested in BambooHR for this day, not yet approved. It changes nothing above.
     pending_leave: bool = False
+    leave_timing: str | None = None
+    scheduled_minutes: int | None = None
+    approved_leave_minutes: int = 0
+    required_minutes: int | None = None
+    worked_minutes: int = 0
+    break_minutes: int = 0
+    remaining_minutes: int | None = None
     server_time: datetime
+
+
+class WorkdayOut(BaseModel):
+    """One day of the caller's schedule with its hour breakdown (My Time)."""
+
+    work_date: date
+    kind: str
+    status: str
+    reason: str | None = None
+    shift: str | None = None
+    time_zone: str | None = None
+    expected_start: datetime | None = None
+    expected_end: datetime | None = None
+    check_in_at: datetime | None = None
+    late_minutes: int | None = None
+    pending_leave: bool = False
+    leave_timing: str | None = None
+    scheduled_minutes: int | None = None
+    approved_leave_minutes: int = 0
+    required_minutes: int | None = None
+    worked_minutes: int = 0
+    break_minutes: int = 0
+    remaining_minutes: int | None = None
 
 
 class LeaveDayIn(BaseModel):

@@ -33,7 +33,10 @@ MATCH_BEFORE = timedelta(hours=4)  # earliest check-in that can count for a shif
 ON_TIME, LATE, MISSING = "ON_TIME", "LATE", "MISSING"
 APPROVED_LEAVE, NON_WORKING, UNAVAILABLE = "APPROVED_LEAVE", "HOLIDAY_OR_NON_WORKING", "SCHEDULE_UNAVAILABLE"
 LOOKBACK_DAYS = 7  # late BambooHR decisions are applied to frozen days this far back
-NOT_DUE, OVERDUE = "NOT_DUE", "NOT_CHECKED_IN_YET"  # live states, before the result is final
+NOT_DUE, OVERDUE = "NOT_DUE", "NOT_CHECKED_IN_YET"
+# Checked in on a day with part-day approved leave whose time BambooHR doesn't give: lateness is
+# not judged, and the day is measured by required hours instead.
+PARTIAL_LEAVE = "PARTIAL_LEAVE"  # live states, before the result is final
 
 
 def _aware(value: datetime | None) -> datetime | None:
@@ -79,21 +82,51 @@ def _classify(fact: dict | None, cal: dict | None, day: date, policy: Attendance
     if shift is None:
         return {**base, "kind": "NON_WORKING"}
     base |= {"expected_start": shift.start, "expected_end": shift.end}
-    shift_hours = (shift.end - shift.start).total_seconds() / 3600
-    # BambooHR's full day is its default hours for the weekday (often shorter than a shift that
-    # includes lunch). Unknown default: the whole shift must be covered.
+    span = (shift.end - shift.start).total_seconds() / 3600
+    paid = paid_hours(cal, day, span)
+    base["scheduled_paid_minutes"] = round(paid * 60) if paid is not None else None
+    full = paid if paid is not None else span  # what a full day of leave must cover
+
+    approved = leave_minutes(info.get("leave") if info else None, paid)
+    if approved is None:
+        return {**base, "kind": "UNAVAILABLE", "reason": "PARTIAL_LEAVE"}  # days-unit leave with no hours known
+    if approved >= round(full * 60) - 0.5 and approved > 0:
+        return {**base, "kind": "APPROVED_LEAVE", "approved_leave_minutes": round(full * 60)}
+    pending = leave_minutes(info.get("pending_leave") if info else None, paid) or 0
+    if approved > 0:
+        if paid is None:
+            # Without paid hours the remaining requirement can't be worked out: never guessed.
+            return {**base, "kind": "UNAVAILABLE", "reason": "PARTIAL_LEAVE"}
+        # BambooHR gives the amount, never the time of day: hours are deducted, but the expected
+        # check-in time is unknown, so lateness is not judged and no late reminder is sent.
+        return {**base, "kind": "SCHEDULED", "approved_leave_minutes": approved, "leave_timing": "UNKNOWN_INTERVAL",
+                "pending_leave": pending >= round(full * 60) - 0.5}
+    return {**base, "kind": "SCHEDULED", "approved_leave_minutes": 0, "pending_leave": pending >= round(full * 60) - 0.5}
+
+
+def paid_hours(cal: dict, day: date, span: float) -> float | None:
+    """Paid hours for the day: BambooHR's company default hours for the weekday, when they fit in
+    the shift. BambooHR has no employee-specific paid-hours field; anything else is unknown."""
     default = (cal.get("default_hours") or {}).get(day.strftime("%A"))
-    hours = min(shift_hours, default) if default and default > 0 else shift_hours
+    if default is None or default <= 0 or default > span + 1e-9:
+        return None
+    return float(default)
 
-    def full_day(items: list[dict]) -> bool:
-        return any((x["unit"] == "DAYS" and x["amount"] >= 1) or (x["unit"] == "HOURS" and x["amount"] >= hours)
-                   for x in items)
 
-    if info and info.get("leave"):
-        # Part-day leave has no times in BambooHR, so the remaining interval is unknown: never guessed.
-        return {**base, "kind": "APPROVED_LEAVE"} if full_day(info["leave"]) else {
-            **base, "kind": "UNAVAILABLE", "reason": "PARTIAL_LEAVE"}
-    return {**base, "kind": "SCHEDULED", "pending_leave": bool(info and full_day(info.get("pending_leave") or []))}
+def leave_minutes(items: list[dict] | None, paid: float | None) -> int | None:
+    """Total leave minutes for a day, summing separate requests once each. Days are converted with
+    the day's paid hours; None if that conversion is impossible."""
+    total = 0.0
+    for x in items or []:
+        if x["unit"] == "HOURS":
+            total += x["amount"] * 60
+        elif x["unit"] == "DAYS":
+            if paid is None:
+                if x["amount"] >= 1:
+                    return 10**6  # a whole day or more: full day whatever the hours
+                return None
+            total += x["amount"] * paid * 60
+    return round(total)
 
 
 def refresh(db: Session, policy: AttendancePolicy, now: datetime) -> dict:
@@ -140,8 +173,9 @@ def refresh(db: Session, policy: AttendancePolicy, now: datetime) -> dict:
                 row = WorkdaySchedule(platform_user_id=user_id, work_date=day)
                 db.add(row)
             for key in ("kind", "reason", "bamboohr_id", "time_zone", "expected_start", "expected_end",
-                        "shift_label", "holiday_calendar"):
+                        "shift_label", "holiday_calendar", "scheduled_paid_minutes", "leave_timing"):
                 setattr(row, key, values.get(key))
+            row.approved_leave_minutes = int(values.get("approved_leave_minutes") or 0)
             row.pending_leave = bool(values.get("pending_leave"))
             row.grace_minutes = policy.grace_minutes
             row.refreshed_at = now
@@ -163,6 +197,10 @@ def _apply_late_decision(row: WorkdaySchedule, values: dict) -> None:
         row.leave_override = None
     if row.kind == "SCHEDULED":
         row.pending_leave = bool(values.get("pending_leave"))
+        if values.get("kind") == "SCHEDULED":
+            # A later part-day decision changes only the hour totals, never times already recorded.
+            row.approved_leave_minutes = int(values.get("approved_leave_minutes") or 0)
+            row.leave_timing = values.get("leave_timing")
 
 
 def _started(values: dict, now: datetime) -> bool:
@@ -220,6 +258,10 @@ def evaluate(row: WorkdaySchedule | None, sessions: list[AttendanceSession], now
     start, end = _aware(row.expected_start), _aware(row.expected_end)
     grace = timedelta(minutes=row.grace_minutes)
     session = first_check_in(row, sessions)
+    if (row.approved_leave_minutes or 0) > 0:
+        if session is not None:
+            return DayResult(PARTIAL_LEAVE, session.check_in_at, None, session.id)
+        return DayResult(NOT_DUE) if now < end else DayResult(MISSING)
     if session is not None:
         elapsed = _aware(session.check_in_at) - start
         if elapsed > grace:
@@ -245,7 +287,7 @@ def sessions_near(db: Session, rows: list[WorkdaySchedule]) -> list[AttendanceSe
     )))
 
 
-REPORT_STATUSES = (ON_TIME, LATE, MISSING, APPROVED_LEAVE, NON_WORKING, UNAVAILABLE, OVERDUE, NOT_DUE)
+REPORT_STATUSES = (ON_TIME, LATE, PARTIAL_LEAVE, MISSING, APPROVED_LEAVE, NON_WORKING, UNAVAILABLE, OVERDUE, NOT_DUE)
 
 
 def report_rows(db: Session, flt, now: datetime, status: str | None = None) -> list[dict]:
@@ -271,6 +313,7 @@ def report_rows(db: Session, flt, now: datetime, status: str | None = None) -> l
         out.append({
             "platform_user_id": r.platform_user_id,
             "work_date": r.work_date,
+            "kind": r.kind,
             "status": result.status,
             "reason": "LEAVE_CANCELLED_AFTER_START" if r.leave_override == "CANCELLED" else r.reason,
             "shift": r.shift_label,
@@ -284,6 +327,8 @@ def report_rows(db: Session, flt, now: datetime, status: str | None = None) -> l
             "pending_leave": bool(r.pending_leave),
             "holiday_calendar": r.holiday_calendar,
             "session_id": result.session_id,
+            "leave_timing": r.leave_timing,
+            **day_hours(r, sessions, now),
         })
     return out
 
@@ -320,3 +365,36 @@ def sort_rows(rows: list[dict], name_of) -> list[dict]:
     """Newest work date first, then employee name, then user id (stable for paging and exports)."""
     return sorted(rows, key=lambda r: (-r["work_date"].toordinal(), name_of(r["platform_user_id"]).lower(),
                                        r["platform_user_id"]))
+
+
+def day_hours(row: WorkdaySchedule | None, sessions: list[AttendanceSession], now: datetime) -> dict:
+    """Minutes for one workday. Approved leave exempts work; it is never counted as worked.
+
+    required = max(0, scheduled paid - approved leave); worked = matched sessions minus breaks
+    (sessions awaiting a correction count nowhere); remaining = max(0, required - worked).
+    Unknown paid hours make scheduled, required and remaining unknown (None), never guessed."""
+    from app.services.time_accounting import is_pending, session_totals
+
+    out = {"scheduled_minutes": None, "approved_leave_minutes": 0, "required_minutes": None,
+           "worked_minutes": 0, "break_minutes": 0, "remaining_minutes": None}
+    if row is None or row.expected_start is None or row.expected_end is None:
+        return out
+    start, end = _aware(row.expected_start), _aware(row.expected_end)
+    for s in sessions:
+        if s.platform_user_id == row.platform_user_id and start - MATCH_BEFORE <= _aware(s.check_in_at) <= end \
+                and not is_pending(s):
+            totals = session_totals(s, now)
+            out["worked_minutes"] += totals.net_seconds // 60
+            out["break_minutes"] += totals.break_seconds // 60
+    scheduled = row.scheduled_paid_minutes
+    leave = row.approved_leave_minutes or 0
+    if row.kind == "APPROVED_LEAVE" or row.leave_override == "APPROVED":
+        leave = scheduled if scheduled is not None else leave
+    if row.kind in ("HOLIDAY", "NON_WORKING"):
+        return out | {"scheduled_minutes": 0, "required_minutes": 0, "remaining_minutes": 0}
+    if scheduled is None:
+        return out | {"approved_leave_minutes": leave}
+    leave = min(leave, scheduled)  # never deduct more than the scheduled day
+    required = max(0, scheduled - leave)
+    return out | {"scheduled_minutes": scheduled, "approved_leave_minutes": leave, "required_minutes": required,
+                  "remaining_minutes": max(0, required - out["worked_minutes"])}

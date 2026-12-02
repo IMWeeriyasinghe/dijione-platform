@@ -27,6 +27,7 @@ from app.schemas.attendance import (
     StatusOut,
     TodayOut,
     TotalsOut,
+    WorkdayOut,
 )
 from app.services.attendance_policy import AttendancePolicy, get_policy
 from app.services.attendance_service import AttendanceService, Clock, open_break, system_clock
@@ -257,6 +258,8 @@ def my_schedule(claims: AuthClaims = Depends(can_read), service: AttendanceServi
         check_in_at=result.check_in_at,
         late_minutes=result.late_minutes,
         pending_leave=bool(row.pending_leave),
+        leave_timing=row.leave_timing,
+        **schedules.day_hours(row, schedules.sessions_near(service.db, [row]), now),
         server_time=now,
     )
 
@@ -301,3 +304,20 @@ def my_leave(claims: AuthClaims = Depends(can_read), service: AttendanceService 
     from app.services import leave
 
     return leave.my_requests(service.db, claims.user_id, service.local_date(service.now()))
+
+
+@router.get("/workdays", response_model=list[WorkdayOut])
+def my_workdays(
+    date_from: date, date_to: date, claims: AuthClaims = Depends(can_read), service: AttendanceService = Depends(get_service)
+) -> list[WorkdayOut]:
+    """The caller's recorded workdays (snapshots) with results and hour breakdowns. Days before
+    schedules were recorded simply have no entry."""
+    from app.services import schedules
+    from app.services.reporting import ReportFilter
+
+    if date_to < date_from or (date_to - date_from).days > 62:
+        raise AttendanceError("INVALID_DATE_RANGE", "Choose up to 62 days, ending on or after the start.", 422)
+    rows = schedules.report_rows(service.db, ReportFilter(date_from, date_to, user_ids=frozenset({claims.user_id})),
+                                 service.now())
+    return [WorkdayOut(**{k: v for k, v in r.items() if k in WorkdayOut.model_fields})
+            for r in sorted(rows, key=lambda r: r["work_date"], reverse=True)]

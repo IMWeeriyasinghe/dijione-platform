@@ -92,6 +92,7 @@ export type Overview = {
   date: string; time_zone: string; server_time: string; working_count: number; on_break_count: number;
   completed_today: number; exception_count: number; pending_corrections: number | null; totals: Totals;
   schedule_counts?: Record<string, number>; open_past_shift_end?: number;
+  required_minutes?: number | null; worked_minutes?: number; pending_leave_count?: number;
   working: LiveEmployee[]; on_break: LiveEmployee[];
   completed: { platform_user_id: number; employee_name: string; session: Session }[];
   exceptions: MissedCheckout[];
@@ -125,7 +126,7 @@ export type LateMissingItem = {
   shift: string | null; time_zone: string | null; expected_start: string | null; expected_end: string | null;
   check_in_at: string | null; late_minutes: number | null; grace_minutes: number; holiday_calendar: string | null;
   session_id: string | null; pending_leave?: boolean;
-};
+} & Partial<WorkdayHours>;
 export type LateMissingReport = {
   date_from: string; date_to: string; total: number; limit: number; offset: number;
   by_status: Record<string, number>; items: LateMissingItem[];
@@ -135,6 +136,15 @@ export type MySchedule = {
   shift: string | null; time_zone: string | null; holiday_calendar: string | null; expected_start: string | null;
   expected_end: string | null; ends_next_day: boolean; grace_minutes: number | null; check_in_at: string | null;
   late_minutes: number | null; pending_leave?: boolean; server_time: string;
+} & Partial<WorkdayHours>;
+export type WorkdayHours = {
+  leave_timing: string | null; scheduled_minutes: number | null; approved_leave_minutes: number;
+  required_minutes: number | null; worked_minutes: number; break_minutes: number; remaining_minutes: number | null;
+};
+export type Workday = WorkdayHours & {
+  work_date: string; kind: string; status: string; reason: string | null; shift: string | null; time_zone: string | null;
+  expected_start: string | null; expected_end: string | null; check_in_at: string | null; late_minutes: number | null;
+  pending_leave: boolean;
 };
 export type LeaveCategory = {
   id: string; name: string; units: "hours" | "days" | string; balance: number; policy_type: string; balance_controlled: boolean;
@@ -166,6 +176,7 @@ const M = "/api/atwork/management";
 export const attendance = {
   policy: () => json<Policy>(`${A}/policy`),
   schedule: () => json<MySchedule>(`${A}/schedule`),
+  workdays: (date_from: string, date_to: string) => json<Workday[]>(`${A}/workdays${qs({ date_from, date_to })}`),
   leaveOptions: (date_from: string, date_to: string) => json<LeaveOptions>(`${A}/leave/options${qs({ date_from, date_to })}`),
   requestLeave: (body: {
     client_request_id: string; category_id: string; date_from: string; date_to: string;

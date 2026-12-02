@@ -42,5 +42,11 @@ class WorkdaySchedule(TimestampMixin, Base):
     pending_leave: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     # Leave decided after the snapshot froze: APPROVED or CANCELLED. Timestamps are never rewritten.
     leave_override: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # Paid hours for the day (BambooHR company default for the weekday, if it fits the shift).
+    scheduled_paid_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Approved leave on this day, in minutes (never requested-only leave).
+    approved_leave_minutes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # UNKNOWN_INTERVAL: part-day leave whose time of day BambooHR doesn't give.
+    leave_timing: Mapped[str | None] = mapped_column(String(20), nullable=True)
     frozen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     refreshed_at: Mapped[datetime] = mapped_column(UTCDateTime())
