@@ -42,8 +42,60 @@ export function scheduleLine(s: MySchedule): string {
   }
 }
 
-export function TodaysScheduleView({ schedule, format }: { schedule: MySchedule; format: TimeFormat }) {
+/** Latest check-in that still counts as on time: shift start + the grace frozen on this shift. */
+export function latestOnTime(start: string, graceMinutes: number): string {
+  return new Date(new Date(start).getTime() + graceMinutes * 60_000).toISOString();
+}
+
+function Fact({ label, children, source }: { label: string; children: React.ReactNode; source?: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">
+      <dt className="text-xs font-medium text-dt-text-secondary sm:w-44 sm:shrink-0">{label}</dt>
+      <dd className="text-sm">{children}{source && <span className="ml-2 text-xs text-dt-text-secondary">{source}</span>}</dd>
+    </div>
+  );
+}
+
+export function ScheduleFacts({ schedule, format }: { schedule: MySchedule; format: TimeFormat }) {
   const zone = schedule.time_zone;
+  const scheduled = schedule.kind === "SCHEDULED" && schedule.expected_start && schedule.expected_end && zone;
+  // Part-day leave at an unknown time: no adjusted deadline is invented and lateness isn't judged.
+  const unknownLeave = (schedule.approved_leave_minutes ?? 0) > 0 && schedule.leave_timing === "UNKNOWN_INTERVAL";
+  return (
+    <dl className="space-y-1.5 rounded-lg border border-dt-border bg-dt-surface-warm/40 p-3">
+      {scheduled && (
+        <Fact label="Scheduled shift">
+          <span className="font-medium">{time(schedule.expected_start!, zone!, format)} – {time(schedule.expected_end!, zone!, format)}</span>
+          {schedule.ends_next_day ? " (next day)" : ""} <span className="text-xs text-dt-text-secondary">{zone}</span>
+        </Fact>
+      )}
+      {schedule.shift && <Fact label="Work Pattern" source="Synced from BambooHR">{schedule.shift}</Fact>}
+      {schedule.holiday_calendar && <Fact label="Holiday calendar" source="BambooHR">{schedule.holiday_calendar}</Fact>}
+      {scheduled && schedule.grace_minutes != null && (
+        <>
+          <Fact label="Grace period" source="DijiAtWork policy">{schedule.grace_minutes} minute{schedule.grace_minutes === 1 ? "" : "s"}</Fact>
+          <Fact label="Latest on-time check-in">
+            {unknownLeave ? <span className="text-dt-text-secondary">Not judged today (part-day leave time unknown)</span>
+              : <span className="font-medium">{time(latestOnTime(schedule.expected_start!, schedule.grace_minutes), zone!, format)}</span>}
+          </Fact>
+        </>
+      )}
+    </dl>
+  );
+}
+
+function NextShift({ schedule, format }: { schedule: MySchedule; format: TimeFormat }) {
+  const { next_work_date: d, next_expected_start: s, next_expected_end: e, next_time_zone: z } = schedule;
+  if (!d || !s || !e || !z) return null;
+  return (
+    <p className="pt-1 text-sm">
+      <span className="text-xs font-medium text-dt-text-secondary">Next scheduled shift: </span>
+      {new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}, {time(s, z, format)} – {time(e, z, format)}
+    </p>
+  );
+}
+
+export function TodaysScheduleView({ schedule, format }: { schedule: MySchedule; format: TimeFormat }) {
   const unavailable = !schedule.available;
   return (
     <Card className="p-5">
@@ -58,23 +110,13 @@ export function TodaysScheduleView({ schedule, format }: { schedule: MySchedule;
             </>
           ) : (
             <>
-              {schedule.expected_start && schedule.expected_end && zone && (
-                <p className="text-base font-medium">
-                  {time(schedule.expected_start, zone, format)} – {time(schedule.expected_end, zone, format)}
-                  {schedule.ends_next_day ? " (next day)" : ""} <span className="text-sm font-normal text-dt-text-secondary">{zone}</span>
-                </p>
-              )}
-              <p className="text-sm text-dt-text-secondary">
-                {[schedule.shift, schedule.holiday_calendar ? `${schedule.holiday_calendar} holidays` : null, schedule.work_date].filter(Boolean).join(" · ")}
-              </p>
+              <ScheduleFacts schedule={schedule} format={format} />
               {(schedule.approved_leave_minutes ?? 0) > 0 && schedule.kind === "SCHEDULED" && <p className="text-sm">Approved leave today: {hm(schedule.approved_leave_minutes)}{schedule.leave_timing === "UNKNOWN_INTERVAL" ? " (BambooHR doesn't say which part of the day)" : ""}.</p>}
               {schedule.pending_leave && <p className="text-sm text-dt-text-secondary">You&apos;ve requested leave for today. Until BambooHR approves it, normal check-in rules apply.</p>}
               <p role="status" className={`text-sm ${schedule.status === "LATE" || schedule.status === "NOT_CHECKED_IN_YET" || schedule.status === "MISSING" ? "font-medium text-dt-warning" : ""}`}>{scheduleLine(schedule)}</p>
-              {schedule.grace_minutes != null && schedule.kind === "SCHEDULED" && (
-                <p className="text-xs text-dt-text-secondary">Check-ins up to {schedule.grace_minutes} minutes after the start are on time. From BambooHR.</p>
-              )}
             </>
           )}
+          <NextShift schedule={schedule} format={format} />
           <Link href="/leave" className="inline-block pt-1 text-sm font-medium text-dt-burnt-orange underline underline-offset-2">On leave?</Link>
         </div>
       </div>

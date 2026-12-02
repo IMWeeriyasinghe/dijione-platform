@@ -340,25 +340,45 @@ def status_counts(rows: list[dict]) -> dict[str, int]:
     return counts
 
 
-def my_day(db: Session, user_id: int, now: datetime) -> tuple[WorkdaySchedule | None, DayResult]:
-    """The current shift (from 4h before its start until it ends), else the next one, else today."""
-    rows = list(db.scalars(select(WorkdaySchedule).where(
+def _my_rows(db: Session, user_id: int, now: datetime) -> list[WorkdaySchedule]:
+    return list(db.scalars(select(WorkdaySchedule).where(
         WorkdaySchedule.platform_user_id == user_id,
         WorkdaySchedule.work_date >= now.date() - timedelta(days=1),
-        WorkdaySchedule.work_date <= now.date() + timedelta(days=2),
+        WorkdaySchedule.work_date <= now.date() + timedelta(days=7),
     ).order_by(WorkdaySchedule.work_date)))
+
+
+def _local_today(r: WorkdaySchedule, now: datetime) -> date:
+    return now.astimezone(ZoneInfo(r.time_zone or "UTC")).date()
+
+
+def my_day(db: Session, user_id: int, now: datetime) -> tuple[WorkdaySchedule | None, DayResult]:
+    """The shift in progress (from 4h before its start until it ends, so an overnight shift stays
+    current after midnight), else today's row in the employee's own time zone.
+
+    Never falls through to tomorrow: once today's shift has ended, or when today's snapshot is
+    missing, today is still today. The next shift is reported separately by ``next_shift``.
+    """
+    rows = _my_rows(db, user_id, now)
     sessions = sessions_near(db, rows)
     for r in rows:
         start, end = _aware(r.expected_start), _aware(r.expected_end)
-        if start and start - MATCH_BEFORE <= now <= end:
+        if start and end and start - MATCH_BEFORE <= now <= end:
             return r, evaluate(r, sessions, now)
-    upcoming = [r for r in rows if r.expected_start and _aware(r.expected_start) > now]
-    if upcoming:
-        return upcoming[0], evaluate(upcoming[0], sessions, now)
-    today = [r for r in rows if r.work_date == now.astimezone(ZoneInfo(r.time_zone or "UTC")).date()]
+    today = [r for r in rows if r.work_date == _local_today(r, now)]
     if today:
         return today[0], evaluate(today[0], sessions, now)
     return None, DayResult(UNAVAILABLE)
+
+
+def next_shift(db: Session, user_id: int, now: datetime, current: WorkdaySchedule | None) -> WorkdaySchedule | None:
+    """The next scheduled shift that starts after now and after the current workday."""
+    after = current.work_date if current is not None else None
+    for r in _my_rows(db, user_id, now):
+        start = _aware(r.expected_start)
+        if r.kind == "SCHEDULED" and start and start > now and (after is None or r.work_date > after):
+            return r
+    return None
 
 
 def sort_rows(rows: list[dict], name_of) -> list[dict]:

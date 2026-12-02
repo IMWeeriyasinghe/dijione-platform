@@ -136,6 +136,7 @@ export type MySchedule = {
   shift: string | null; time_zone: string | null; holiday_calendar: string | null; expected_start: string | null;
   expected_end: string | null; ends_next_day: boolean; grace_minutes: number | null; check_in_at: string | null;
   late_minutes: number | null; pending_leave?: boolean; server_time: string;
+  next_work_date?: string | null; next_expected_start?: string | null; next_expected_end?: string | null; next_time_zone?: string | null;
 } & Partial<WorkdayHours>;
 export type WorkdayHours = {
   leave_timing: string | null; scheduled_minutes: number | null; approved_leave_minutes: number;
