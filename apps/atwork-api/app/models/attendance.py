@@ -55,7 +55,7 @@ class AttendanceSession(TimestampMixin, Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     platform_user_id: Mapped[int] = mapped_column(Integer)
     work_mode: Mapped[str] = mapped_column(String(16))
-    status: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(32))  # PENDING_CORRECTION is 18 characters
     check_in_at: Mapped[datetime] = mapped_column(UTCDateTime())
     check_out_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     # When the session stopped being OPEN while its check-out awaits a correction.

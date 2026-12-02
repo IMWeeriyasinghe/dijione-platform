@@ -25,6 +25,8 @@ depends_on = None
 
 def upgrade() -> None:
     with op.batch_alter_table("attendance_sessions") as batch:
+        # PENDING_CORRECTION (18 characters) does not fit the original VARCHAR(16).
+        batch.alter_column("status", existing_type=sa.String(16), type_=sa.String(32), existing_nullable=False)
         batch.add_column(sa.Column("pending_correction_at", sa.DateTime(timezone=True), nullable=True))
         batch.drop_constraint("ck_attendance_sessions_status", type_="check")
         batch.create_check_constraint(
@@ -50,3 +52,4 @@ def downgrade() -> None:
         batch.drop_constraint("ck_attendance_sessions_status", type_="check")
         batch.create_check_constraint("ck_attendance_sessions_status", "status IN ('OPEN', 'COMPLETED')")
         batch.drop_column("pending_correction_at")
+        batch.alter_column("status", existing_type=sa.String(32), type_=sa.String(16), existing_nullable=False)
