@@ -183,7 +183,9 @@ class Reporting:
     def local_iso(self, value: str | None) -> datetime | None:
         return self.local(datetime.fromisoformat(value)) if value else None
 
-    def table(self, report: str, flt: ReportFilter, *, name_filter: str | None = None) -> tuple[list[str], list[list]]:
+    def table(
+        self, report: str, flt: ReportFilter, *, name_filter: str | None = None, status: str | None = None
+    ) -> tuple[list[str], list[list]]:
         if report == "employee_summary":
             head = [
                 "Employee",
@@ -307,7 +309,7 @@ class Reporting:
         if report == "late_missing":
             from app.services import schedules
 
-            items = schedules.report_rows(self.db, flt, self.now)
+            items = schedules.report_rows(self.db, flt, self.now, status)
             names = employee_names(self.db, {r["platform_user_id"] for r in items})
             if name_filter:
                 nf = name_filter.strip().lower()

@@ -428,10 +428,10 @@ function MissedCheckoutsTab({ filters }: { filters: ReportFilters }) {
 
 // ─── Late & missing tab ───────────────────────────────────────────────────────
 
-function LateMissingTab({ filters, offset, onOffset }: { filters: ReportFilters; offset: number; onOffset: (n: number) => void }) {
+function LateMissingTab({ filters, offset, onOffset, status, setStatus }: {
+  filters: ReportFilters; offset: number; onOffset: (n: number) => void; status: string; setStatus: (s: string) => void;
+}) {
   const { format } = useDisplay();
-  const [status, setStatus] = useState(() =>
-    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("status") ?? "");
   const limit = 50;
   const query = useQuery({
     queryKey: ["atwork", "report-late-missing", filters, status, offset],
@@ -629,7 +629,13 @@ function Screen() {
     q: debouncedQ || undefined,
   };
 
-  const download = useMutation({ mutationFn: (f: "csv" | "xlsx") => management.download(activeTab, f, filters) });
+  // The Late & Missing result filter also applies to its downloads, so they match the screen.
+  const [lmStatus, setLmStatus] = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("status") ?? "");
+  const download = useMutation({
+    mutationFn: (f: "csv" | "xlsx") =>
+      management.download(activeTab, f, activeTab === "late_missing" && lmStatus ? { ...filters, status: lmStatus } : filters),
+  });
 
   const activeTabInfo = REPORT_TABS.find((t) => t.key === activeTab)!;
 
@@ -747,7 +753,7 @@ function Screen() {
           <MissedCheckoutsTab filters={filters} />
         )}
         {activeTab === "late_missing" && (
-          <LateMissingTab filters={filters} offset={offset} onOffset={setOffset} />
+          <LateMissingTab filters={filters} offset={offset} onOffset={setOffset} status={lmStatus} setStatus={setLmStatus} />
         )}
         {activeTab === "corrections" && (
           <CorrectionsTab filters={filters} offset={offset} onOffset={setOffset} />

@@ -353,3 +353,35 @@ def test_leave_writes_are_disabled_and_own_only(api_client, db):
     assert r.status_code == 503 and r.json()["code"] == "LEAVE_WRITES_DISABLED"
     assert post(api_client, f"{A}/leave-requests", hdr(), **body, employee_id=99).status_code == 422
     assert post(api_client, f"{A}/leave-requests", hdr(), **(body | {"date_to": "2026-12-01"})).status_code == 422
+
+
+def test_a_change_seen_after_the_shift_started_never_rewrites_it(db, people):
+    """Unfrozen before the start, changed in BambooHR, next run after the start: original kept."""
+    employee(db)
+    schedules.refresh(db, POLICY, datetime(2026, 12, 7, 2, 50, tzinfo=UTC))  # 08:20 Colombo; shift 08:30
+    people["cal"] = [cal([{"date": "2026-12-07", "holiday": "NO", "leave": [{"amount": 1, "unit": "DAYS"}]}])]
+    schedules.refresh(db, AttendancePolicy(business_time_zone="Asia/Colombo", grace_minutes=30),
+                      datetime(2026, 12, 7, 3, 10, tzinfo=UTC))  # 08:40, after the start
+    r = db.scalars(select(WorkdaySchedule).where(WorkdaySchedule.work_date == MON)).one()
+    assert (r.kind, r.grace_minutes, r.frozen_at is not None) == ("SCHEDULED", 5, True)
+
+
+def test_export_applies_the_same_result_filter_as_the_screen(api_client, db, clock):
+    clock.value = START + timedelta(hours=10)
+    for uid, name in ((7, "Amal"), (8, "Bimal")):
+        db.add(AttendanceEmployee(platform_user_id=uid, full_name=name, email=f"u{uid}@x.com"))
+        snapshot(db, uid)
+    checkin(db, 7, START + timedelta(minutes=17))
+    params = {"date_from": "2026-12-07", "date_to": "2026-12-07", "report": "late_missing", "format": "csv", "status": "LATE"}
+    csv = api_client.get(f"{M}/reports/export", params=params, headers=MGR).content.decode("utf-8-sig")
+    assert "Amal" in csv and "Bimal" not in csv
+
+
+def test_stage_one_is_kept_for_shifts_before_reminders_were_switched_on(db, monkeypatch):
+    start_at = START + timedelta(hours=1)
+    monkeypatch.setattr(get_settings(), "schedule_reminders_start_at", start_at.isoformat())
+    snapshot(db, 7)  # started before start_at, so it never gets a shift-end reminder
+    checkin(db, 7, START)
+    session = db.scalars(select(AttendanceSession)).one()
+    assert notifications._sessions_with_frozen_shift(db, [session], start_at) == set()
+    assert notifications._sessions_with_frozen_shift(db, [session], START - timedelta(hours=1)) == {session.id}

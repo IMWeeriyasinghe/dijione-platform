@@ -199,7 +199,7 @@ export const management = {
     send(`${M}/bp/${bp_user_id}/scope/${employee_user_id}`, { method: "DELETE" }),
   settings: () => json<Settings>(`${M}/settings`),
   saveSettings: (body: Settings) => json<Settings>(`${M}/settings`, { method: "PUT", body: JSON.stringify(body) }),
-  async download(report: string, format: "csv" | "xlsx", filters: ReportFilters & { q?: string }) {
+  async download(report: string, format: "csv" | "xlsx", filters: ReportFilters & { q?: string; status?: string }) {
     const res = await send(`${M}/reports/export${qs({ report, format, ...filters })}`);
     const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? `dijiatwork-${report}.${format}`;
     const url = URL.createObjectURL(await res.blob());

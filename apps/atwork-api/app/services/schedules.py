@@ -105,6 +105,9 @@ def refresh(db: Session, policy: AttendancePolicy, now: datetime) -> dict:
         for r in db.scalars(select(WorkdaySchedule).where(
             WorkdaySchedule.work_date >= today - timedelta(days=1), WorkdaySchedule.work_date <= today + timedelta(days=2)))
     }
+    # Freeze first, from the stored values: a shift that has started is never rewritten, even if
+    # this run is the first to see a BambooHR change made after it began.
+    freeze_due(db, now)
     written = 0
     for email, user_id in by_email.items():
         fact = facts.get(email)
@@ -146,6 +149,7 @@ def freeze_due(db: Session, now: datetime) -> int:
         if start is not None:
             due = start <= now
         else:
+            # Rows with no zone (e.g. IDENTITY_UNMAPPED) freeze at UTC midnight; they are never judged.
             zone = ZoneInfo(row.time_zone or "UTC")
             due = datetime.combine(row.work_date, datetime.min.time(), zone) <= now
         if due:

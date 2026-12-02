@@ -664,13 +664,14 @@ def report_export(
     work_mode: str | None = None,
     client: str | None = None,
     q: str | None = None,
+    status: str | None = Query(default=None, pattern="^[A-Z_]{3,32}$"),
     ms: ManagementScope = Depends(bp_export),
     service: AttendanceService = Depends(_service),
 ) -> Response:
     claims = ms.claims
     flt = _filter(service, date_from, date_to, user_id, work_mode, ms.scope, client)
     now = service.now()
-    head, rows = Reporting(service.db, service.policy, now).table(report, flt, name_filter=q or None)
+    head, rows = Reporting(service.db, service.policy, now).table(report, flt, name_filter=q or None, status=status)
     info = ExportInfo(
         report,
         flt.date_from,
@@ -696,6 +697,7 @@ def report_export(
                 "date_to": flt.date_to.isoformat(),
                 "user_id": user_id,
                 "work_mode": work_mode,
+                "status": status,
                 "rows": len(rows),
             },
         )

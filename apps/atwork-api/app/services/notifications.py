@@ -325,7 +325,8 @@ def _enqueue_staged_reminders(
     names_map = employee_names(db, user_ids)
 
     s1_count = s2_count = s3_count = email_sent = 0
-    shift_matched = _sessions_with_frozen_shift(db, sessions) if schedule_reminders_start(now) else set()
+    start_at = schedule_reminders_start(now)
+    shift_matched = _sessions_with_frozen_shift(db, sessions, start_at) if start_at else set()
 
     for session in sessions:
         sid = session.id
@@ -784,7 +785,8 @@ def _stage_claimed(db: Session, session_id: str) -> bool:
     return bool(db.scalar(select(NotificationOutbox.id).where(NotificationOutbox.dedupe_key.in_(keys))))
 
 
-def _sessions_with_frozen_shift(db: Session, sessions: list[AttendanceSession]) -> set[str]:
+def _sessions_with_frozen_shift(db: Session, sessions: list[AttendanceSession], start_at: datetime) -> set[str]:
+    """Sessions that will get a shift-end reminder instead of stage 1 (shift eligible for reminders)."""
     from app.models.schedules import WorkdaySchedule
     from app.services import schedules
 
@@ -793,6 +795,6 @@ def _sessions_with_frozen_shift(db: Session, sessions: list[AttendanceSession]) 
         return set()
     rows = list(db.scalars(select(WorkdaySchedule).where(
         WorkdaySchedule.platform_user_id.in_(users), WorkdaySchedule.kind == "SCHEDULED",
-        WorkdaySchedule.frozen_at.is_not(None))))
+        WorkdaySchedule.frozen_at.is_not(None), WorkdaySchedule.expected_start >= start_at)))
     matched = {schedules.first_check_in(r, sessions) for r in rows}
     return {m.id for m in matched if m is not None}
