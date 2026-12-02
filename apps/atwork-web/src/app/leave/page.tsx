@@ -108,15 +108,19 @@ function RequestForm({ onSent }: { onSent: () => void }) {
               <ul className="mt-2 divide-y divide-dt-border rounded-lg border border-dt-border">
                 {days.map((d) => (
                   <li key={d.date} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                    <label htmlFor={`amt-${d.date}`}>{new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</label>
+                    <label htmlFor={`amt-${d.date}`}>{new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</label>
                     {d.working ? (
-                      <Input id={`amt-${d.date}`} type="number" className="w-24" min={0} max={category?.units === "days" ? 1 : 24} step={category?.units === "days" ? 0.5 : 0.25}
-                        value={current[d.date] ?? 0} onChange={(e) => setAmounts({ ...current, [d.date]: Math.max(0, Number(e.target.value) || 0) })} />
+                      <span className="flex items-center gap-2">
+                        <Input id={`amt-${d.date}`} type="number" className="w-24" min={0} max={category?.units === "days" ? 1 : 24} step={category?.units === "days" ? 0.5 : 0.25}
+                          aria-describedby={`unit-${d.date}`}
+                          value={current[d.date] ?? 0} onChange={(e) => setAmounts({ ...current, [d.date]: Math.max(0, Number(e.target.value) || 0) })} />
+                        <span id={`unit-${d.date}`} className="w-12 text-dt-text-secondary">{category?.units === "days" ? "days" : "hours"}</span>
+                      </span>
                     ) : <span className="text-dt-text-secondary">{NOTE[d.note ?? ""] ?? "—"}</span>}
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-sm font-medium" aria-live="polite">Total: {category ? unitLabel(category.units, total) : total}</p>
+              <p className="mt-2 text-sm font-medium" aria-live="polite">Total requested: {unitLabel(category?.units ?? "hours", total)}</p>
             </fieldset>
             <FormField label="Note (optional)" htmlFor="leave-note"><Input id="leave-note" maxLength={1024} value={note} onChange={(e) => setNote(e.target.value)} /></FormField>
             {category && total > 0 && (
@@ -150,7 +154,7 @@ function MyLeaveList({ refreshKey }: { refreshKey: number }) {
       {submissions.filter((s) => s.state === "OUTCOME_UNKNOWN" || s.state === "SUBMITTING").map((s) => (
         <div key={s.id} className="mt-3"><Notice tone="info">A request for {s.start_date}{s.end_date !== s.start_date ? ` to ${s.end_date}` : ""} hasn&apos;t been confirmed by BambooHR yet. It can be checked from the form above.</Notice></div>
       ))}
-      {requests.length === 0 ? <div className="mt-4"><EmptyState title="No leave requests" description="Requests you make here or in BambooHR will appear here." /></div> : (
+      {requests.length === 0 ? <div className="mt-4"><EmptyState title="No leave requests yet" description="When you request time off here or in BambooHR, it appears here with its status." /></div> : (
         <ul className="mt-4 space-y-2">
           {requests.map((r) => (
             <li key={r.request_id} className="flex flex-col gap-1 rounded-lg border border-dt-border p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -167,12 +171,40 @@ function MyLeaveList({ refreshKey }: { refreshKey: number }) {
   );
 }
 
+function Balances() {
+  const today = new Date().toLocaleDateString("en-CA");
+  const q = useQuery({ queryKey: ["atwork", "leave-options", today, today], queryFn: () => attendance.leaveOptions(today, today) });
+  if (q.isLoading) return <LoadingState label="Loading your balances from BambooHR…" />;
+  if (!q.data) return <QueryError error={q.error} retry={() => q.refetch()} />;
+  const cats = q.data.categories;
+  return (
+    <section aria-labelledby="balances-title" className="mb-6">
+      <h2 id="balances-title" className="text-lg font-semibold">Your balances</h2>
+      <p className="text-sm text-dt-text-secondary">As of {q.data.as_of}, from BambooHR.</p>
+      {cats.length === 0 ? <p className="mt-3 text-sm text-dt-text-secondary">No time off categories are available for your account.</p> : (
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {cats.map((c) => (
+            <li key={c.id}><Card className="p-4">
+              <p className="text-sm font-medium">{c.name}</p>
+              {c.balance_controlled
+                ? <p className={`mt-1 text-2xl font-semibold ${c.balance <= 0 ? "text-dt-text-secondary" : ""}`}>{unitLabel(c.units, c.balance)}</p>
+                : <p className="mt-1 text-sm text-dt-text-secondary">No accrued balance; BambooHR applies its own rules.</p>}
+              {c.balance_controlled && c.balance <= 0 && <p className="text-xs text-dt-text-secondary">None available</p>}
+            </Card></li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function LeaveScreen() {
   const client = useQueryClient();
   const [refresh, setRefresh] = useState(0);
   return (
     <>
       <PageHeader title="On Leave" description="Request time off in BambooHR without leaving DijiAtWork. Approval happens in BambooHR as usual." />
+      <Balances />
       <div className="grid gap-6 lg:grid-cols-2">
         <RequestForm onSent={() => { setRefresh((n) => n + 1); client.invalidateQueries({ queryKey: ["atwork", "schedule"] }); }} />
         <MyLeaveList refreshKey={refresh} />

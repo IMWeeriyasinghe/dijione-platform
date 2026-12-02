@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Card, EmptyState, FormField, LoadingState, PageHeader, Select, StatusBadge } from "@dijione/design-system";
+import { Button, Card, EmptyState, LoadingState, PageHeader, StatusBadge } from "@dijione/design-system";
 import { CORRECTION_TITLE, CorrectionComparison, Notice, Page, Pager, QueryError, RequirePermission } from "@/components/ui";
 import { corrections, errorMessage } from "@/lib/api";
 import { dateTime } from "@/lib/format";
@@ -11,6 +11,7 @@ import { PERM } from "@/lib/atwork-scope";
 import { useDisplay } from "@/lib/hooks";
 
 const LIMIT = 20;
+const STATUSES: [string, string][] = [["", "All"], ["PENDING", "Pending"], ["APPROVED", "Approved"], ["REJECTED", "Rejected"], ["WITHDRAWN", "Withdrawn"]];
 const NEXT: Record<string, string> = {
   PENDING: "Next: Management reviews it. You can withdraw it until then.",
   APPROVED: "Approved: your attendance record has been updated.",
@@ -31,15 +32,16 @@ function Requests() {
       <p className="mb-4 text-sm"><Link href="/leave" className="font-medium text-dt-burnt-orange underline underline-offset-2">Go to My Leave</Link> for time-off requests.</p>
       {withdraw.isError && <Notice tone="error">{errorMessage(withdraw.error)}</Notice>}
       {withdraw.isSuccess && <Notice tone="success">Your request was withdrawn.</Notice>}
-      <div className="mb-4 max-w-xs">
-        <FormField label="Status" htmlFor="status-filter">
-          <Select id="status-filter" value={status} onChange={(e) => { setStatus(e.target.value); setOffset(0); }}>
-            <option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="WITHDRAWN">Withdrawn</option>
-          </Select>
-        </FormField>
+      <div role="radiogroup" aria-label="Filter by status" className="mb-4 flex flex-wrap gap-2">
+        {STATUSES.map(([value, label]) => (
+          <button key={value} type="button" role="radio" aria-checked={status === value} onClick={() => { setStatus(value); setOffset(0); }}
+            className={`rounded-full border px-3 py-1 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-dt-orange ${status === value ? "border-dt-orange bg-dt-cream text-dt-text-primary" : "border-dt-border text-dt-text-secondary hover:text-dt-text-primary"}`}>
+            {label}
+          </button>
+        ))}
       </div>
       {query.isLoading ? <LoadingState /> : !query.data ? <QueryError error={query.error} retry={() => query.refetch()} /> : query.data.items.length === 0 ? (
-        <EmptyState title="No correction requests" description="Open a session to request a correction, or request a missing session." />
+        <EmptyState title={status ? "No requests with this status" : "No correction requests"} description="To fix a recorded session, open it from My Time. To add time that wasn't recorded, request a missing session." action={<span className="flex flex-wrap justify-center gap-2"><Link href="/attendance"><Button size="sm" variant="secondary">Go to My Time</Button></Link><Link href="/requests/new"><Button size="sm">Request missing session</Button></Link></span>} />
       ) : (
         <div className="space-y-3">
           {query.data.items.map((item) => (
