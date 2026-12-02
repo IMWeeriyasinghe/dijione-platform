@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     # and the BambooHR ids explicitly approved for a controlled test (comma-separated).
     bamboohr_leave_writes_enabled: bool = False
     bamboohr_leave_write_employee_ids: str = ""
+    # Owner-approved general availability (HR confirmed): with the switch on, every employee may
+    # create their OWN time-off request. Off by default; the allowlist still works when this is off.
+    bamboohr_leave_write_all_employees: bool = False
+
+    def leave_write_allowed(self, bamboohr_id: str) -> bool:
+        if not self.bamboohr_leave_writes_enabled:
+            return False
+        return self.bamboohr_leave_write_all_employees or bamboohr_id in self.leave_write_allowlist
 
     @property
     def leave_write_allowlist(self) -> frozenset[str]:

@@ -90,6 +90,26 @@ def test_writes_are_off_by_default_and_need_the_allowlist(db, monkeypatch):
     assert client.posts == [] and db.query(TimeOffWriteAttempt).count() == 0
 
 
+def test_all_employees_setting_needs_the_master_switch(db, monkeypatch):
+    client = Fake()
+    monkeypatch.setattr(get_settings(), "bamboohr_leave_write_all_employees", True)
+    with pytest.raises(time_off.TimeOffError) as off:  # all-employees alone never enables writes
+        time_off.create(db, lambda: client, body(), NOW)
+    assert off.value.code == "LEAVE_WRITES_DISABLED" and client.posts == []
+
+
+def test_all_employees_setting_lets_anyone_create_their_own_request(db, monkeypatch):
+    client = Fake()
+    monkeypatch.setattr(get_settings(), "bamboohr_leave_writes_enabled", True)
+    monkeypatch.setattr(get_settings(), "bamboohr_leave_write_all_employees", True)
+    monkeypatch.setattr(get_settings(), "bamboohr_leave_write_employee_ids", "")
+    out = time_off.create(db, lambda: client, body(), NOW)
+    assert out["state"] == "ACCEPTED" and len(client.posts) == 1
+    # Replay with the same correlation id still never posts twice.
+    time_off.create(db, lambda: client, body(), NOW)
+    assert len(client.posts) == 1
+
+
 def test_accepted_request_is_recorded_and_replay_never_posts_twice(db, writes):
     client = Fake()
     first = time_off.create(db, lambda: client, body(), NOW)

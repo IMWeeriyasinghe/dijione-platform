@@ -23,6 +23,12 @@ The create endpoint refuses (`403 LEAVE_WRITES_DISABLED`) unless **both** are se
 - `BAMBOOHR_LEAVE_WRITES_ENABLED=true`
 - `BAMBOOHR_LEAVE_WRITE_EMPLOYEE_IDS` lists the BambooHR id of the **explicitly approved** test
   employee(s).
+- `BAMBOOHR_LEAVE_WRITE_ALL_EMPLOYEES` (default `false`) lets **every** employee create their
+  **own** request once the switch is on. It was approved by the owner, with HR's confirmation, for
+  Production on 2026-12-03. It never works without `BAMBOOHR_LEAVE_WRITES_ENABLED`, and the
+  BambooHR id is always the caller's own, resolved server-side. Requests are created as
+  *Requested*; approval stays in BambooHR. Turning off `BAMBOOHR_LEAVE_WRITES_ENABLED` stops
+  all writes at once.
 
 Both are unset by default in every environment. Turning them on requires the owner's explicit
 authorization for the specific employee, category, dates and request, and HR's permission.

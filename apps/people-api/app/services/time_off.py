@@ -156,7 +156,7 @@ def _validate(client: BambooHRTimeOffClient, body: CreateIn) -> None:
 
 def create(db: Session, client_factory, body: CreateIn, now: datetime) -> dict:
     settings = get_settings()
-    if not settings.bamboohr_leave_writes_enabled or body.bamboohr_id not in settings.leave_write_allowlist:
+    if not settings.leave_write_allowed(body.bamboohr_id):
         raise TimeOffError(403, "LEAVE_WRITES_DISABLED",
                            "Sending leave requests to BambooHR is turned off. Request leave in BambooHR as usual.")
     digest = _hash(body)

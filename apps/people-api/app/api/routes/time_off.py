@@ -2,7 +2,8 @@
 
 The caller supplies the BambooHR id it has verified for its own signed-in user; this service
 never lets a browser choose one. Creating a request is refused unless BAMBOOHR_LEAVE_WRITES_ENABLED
-is on AND the id is in BAMBOOHR_LEAVE_WRITE_EMPLOYEE_IDS (an explicitly approved test identity).
+is on AND either BAMBOOHR_LEAVE_WRITE_ALL_EMPLOYEES is on or the id is in
+BAMBOOHR_LEAVE_WRITE_EMPLOYEE_IDS. The id is always the caller's own, resolved server-side.
 """
 
 from __future__ import annotations
