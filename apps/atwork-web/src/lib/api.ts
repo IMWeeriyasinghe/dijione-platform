@@ -124,7 +124,7 @@ export type LateMissingItem = {
   platform_user_id: number; employee_name: string; work_date: string; status: string; reason: string | null;
   shift: string | null; time_zone: string | null; expected_start: string | null; expected_end: string | null;
   check_in_at: string | null; late_minutes: number | null; grace_minutes: number; holiday_calendar: string | null;
-  session_id: string | null;
+  session_id: string | null; pending_leave?: boolean;
 };
 export type LateMissingReport = {
   date_from: string; date_to: string; total: number; limit: number; offset: number;
@@ -134,9 +134,25 @@ export type MySchedule = {
   available: boolean; status: string; reason: string | null; work_date: string | null; kind: string | null;
   shift: string | null; time_zone: string | null; holiday_calendar: string | null; expected_start: string | null;
   expected_end: string | null; ends_next_day: boolean; grace_minutes: number | null; check_in_at: string | null;
-  late_minutes: number | null; server_time: string;
+  late_minutes: number | null; pending_leave?: boolean; server_time: string;
 };
-export type LeaveOptions = { writes_enabled: boolean; message: string };
+export type LeaveCategory = {
+  id: string; name: string; units: "hours" | "days" | string; balance: number; policy_type: string; balance_controlled: boolean;
+};
+export type LeaveDay = { date: string; default_hours: number; working: boolean; note: string | null };
+export type LeaveOptions = {
+  writes_enabled: boolean; as_of: string; categories: LeaveCategory[]; days: LeaveDay[];
+  work_pattern: string | null; holiday_calendar: string | null;
+};
+export type LeaveSubmission = {
+  id: number; state: string; failure: string | null; bamboohr_request_id: string | null; bamboohr_status: string | null;
+  category_id: string; start_date: string; end_date: string; daily: [string, number][]; submitted_at: string;
+};
+export type LeaveRequestItem = {
+  request_id: string; category_id: string; category_name: string | null; start_date: string; end_date: string;
+  status: string; amount: number; unit: string; origin: "DIJIATWORK" | "BAMBOOHR";
+};
+export type MyLeave = { requests: LeaveRequestItem[]; submissions: LeaveSubmission[] };
 export type ReportFilters = { date_from?: string; date_to?: string; user_id?: string; work_mode?: string; client?: string; q?: string };
 export type ReportSortParams = { sort_by?: string; sort_dir?: "asc" | "desc" };
 export type SessionReportItem = { platform_user_id: number; employee_name: string; session: Session; period_totals: Totals };
@@ -150,9 +166,13 @@ const M = "/api/atwork/management";
 export const attendance = {
   policy: () => json<Policy>(`${A}/policy`),
   schedule: () => json<MySchedule>(`${A}/schedule`),
-  leaveOptions: () => json<LeaveOptions>(`${A}/leave/options`),
-  requestLeave: (body: { date_from: string; date_to: string; note?: string; client_request_id: string }) =>
-    post<unknown>(`${A}/leave-requests`, body),
+  leaveOptions: (date_from: string, date_to: string) => json<LeaveOptions>(`${A}/leave/options${qs({ date_from, date_to })}`),
+  requestLeave: (body: {
+    client_request_id: string; category_id: string; date_from: string; date_to: string;
+    daily: { date: string; amount: number }[]; note?: string;
+  }) => post<LeaveSubmission>(`${A}/leave-requests`, body),
+  reconcileLeave: (id: number) => post<LeaveSubmission>(`${A}/leave-requests/${id}/reconcile`, {}),
+  myLeave: () => json<MyLeave>(`${A}/leave/requests`),
   status: () => json<Status>(`${A}/status`),
   today: () => json<Today>(`${A}/today`),
   history: (p: RangeParams) => json<History>(`${A}/history${qs(p)}`),
@@ -228,6 +248,11 @@ const MESSAGES: Record<string, string> = {
   CORRECTION_STALE: "The session changed after this request was made. Reject it and ask the employee for a new one.",
   CORRECTION_NOT_PENDING: "This request has already been decided or withdrawn.",
   LEAVE_WRITES_DISABLED: "Sending leave requests to BambooHR is turned off. Request leave in BambooHR as usual.",
+  LEAVE_IDENTITY_UNAVAILABLE: "Your account isn't linked to a BambooHR record yet.",
+  LEAVE_OUTCOME_UNKNOWN: "We're still confirming your previous request with BambooHR. Check My Leave first.",
+  INSUFFICIENT_BALANCE: "You don't have enough balance for this request.",
+  CATEGORY_NOT_AVAILABLE: "This leave category isn't available to you in BambooHR.",
+  OVERLAPPING_REQUEST: "You already have leave requested or approved on these dates.",
   PREVIOUS_SESSION_UNRESOLVED: "Finish your previous workday first: send a new check-out request for it.",
   SELF_DECISION_FORBIDDEN: "You cannot decide a correction to your own attendance.",
   SETTINGS_CONFLICT: "Someone else changed the settings. Reload them and try again.",

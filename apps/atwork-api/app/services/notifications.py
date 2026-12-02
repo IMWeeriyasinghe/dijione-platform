@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from auth_client_py import PlatformClient
 from mail_client_py import MailClient, MailOutcome
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -754,6 +754,8 @@ def _enqueue_schedule_reminders(db: Session, now: datetime) -> dict:
         WorkdaySchedule.expected_start >= start_at,
         WorkdaySchedule.expected_start <= now,
         WorkdaySchedule.expected_end >= now - SHIFT_END_WINDOW,
+        # Leave approved after the shift began exempts the day, exactly as the report shows it.
+        or_(WorkdaySchedule.leave_override.is_(None), WorkdaySchedule.leave_override != "APPROVED"),
     )))
     sessions = schedules.sessions_near(db, rows)
     for row in rows:
@@ -795,6 +797,7 @@ def _sessions_with_frozen_shift(db: Session, sessions: list[AttendanceSession], 
         return set()
     rows = list(db.scalars(select(WorkdaySchedule).where(
         WorkdaySchedule.platform_user_id.in_(users), WorkdaySchedule.kind == "SCHEDULED",
-        WorkdaySchedule.frozen_at.is_not(None), WorkdaySchedule.expected_start >= start_at)))
+        WorkdaySchedule.frozen_at.is_not(None), WorkdaySchedule.expected_start >= start_at,
+        or_(WorkdaySchedule.leave_override.is_(None), WorkdaySchedule.leave_override != "APPROVED"))))
     matched = {schedules.first_check_in(r, sessions) for r in rows}
     return {m.id for m in matched if m is not None}

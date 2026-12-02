@@ -20,7 +20,8 @@ const REASONS: Record<string, string> = {
   HOLIDAYS_STALE: "Holidays haven't been synced recently.",
   LEAVE_STALE: "Leave hasn't been synced recently.",
   HOLIDAY_UNKNOWN: "A public holiday may apply to you today.",
-  PARTIAL_LEAVE: "You have part-day leave, and BambooHR doesn't say which part.",
+  PARTIAL_LEAVE: "You have part-day leave, and BambooHR doesn't say which part of the day.",
+  LEAVE_CANCELLED_AFTER_START: "Your leave was cancelled after the day began.",
   DST_AMBIGUOUS: "Your shift falls on a daylight-saving change.",
 };
 
@@ -63,6 +64,7 @@ export function TodaysScheduleView({ schedule, format }: { schedule: MySchedule;
               <p className="text-sm text-dt-text-secondary">
                 {[schedule.shift, schedule.holiday_calendar ? `${schedule.holiday_calendar} holidays` : null, schedule.work_date].filter(Boolean).join(" · ")}
               </p>
+              {schedule.pending_leave && <p className="text-sm text-dt-text-secondary">You&apos;ve requested leave for today. Until BambooHR approves it, normal check-in rules apply.</p>}
               <p role="status" className={`text-sm ${schedule.status === "LATE" || schedule.status === "NOT_CHECKED_IN_YET" || schedule.status === "MISSING" ? "font-medium text-dt-warning" : ""}`}>{scheduleLine(schedule)}</p>
               {schedule.grace_minutes != null && schedule.kind === "SCHEDULED" && (
                 <p className="text-xs text-dt-text-secondary">Check-ins up to {schedule.grace_minutes} minutes after the start are on time. From BambooHR.</p>

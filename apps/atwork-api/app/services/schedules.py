@@ -32,6 +32,7 @@ MATCH_BEFORE = timedelta(hours=4)  # earliest check-in that can count for a shif
 # Report statuses.
 ON_TIME, LATE, MISSING = "ON_TIME", "LATE", "MISSING"
 APPROVED_LEAVE, NON_WORKING, UNAVAILABLE = "APPROVED_LEAVE", "HOLIDAY_OR_NON_WORKING", "SCHEDULE_UNAVAILABLE"
+LOOKBACK_DAYS = 7  # late BambooHR decisions are applied to frozen days this far back
 NOT_DUE, OVERDUE = "NOT_DUE", "NOT_CHECKED_IN_YET"  # live states, before the result is final
 
 
@@ -78,13 +79,21 @@ def _classify(fact: dict | None, cal: dict | None, day: date, policy: Attendance
     if shift is None:
         return {**base, "kind": "NON_WORKING"}
     base |= {"expected_start": shift.start, "expected_end": shift.end}
+    shift_hours = (shift.end - shift.start).total_seconds() / 3600
+    # BambooHR's full day is its default hours for the weekday (often shorter than a shift that
+    # includes lunch). Unknown default: the whole shift must be covered.
+    default = (cal.get("default_hours") or {}).get(day.strftime("%A"))
+    hours = min(shift_hours, default) if default and default > 0 else shift_hours
+
+    def full_day(items: list[dict]) -> bool:
+        return any((x["unit"] == "DAYS" and x["amount"] >= 1) or (x["unit"] == "HOURS" and x["amount"] >= hours)
+                   for x in items)
+
     if info and info.get("leave"):
-        hours = (shift.end - shift.start).total_seconds() / 3600
-        full = any((x["unit"] == "DAYS" and x["amount"] >= 1) or (x["unit"] == "HOURS" and x["amount"] >= hours)
-                   for x in info["leave"])
-        # Part-day leave has no times in BambooHR, so the expected start is unknown.
-        return {**base, "kind": "APPROVED_LEAVE"} if full else {**base, "kind": "UNAVAILABLE", "reason": "PARTIAL_LEAVE"}
-    return {**base, "kind": "SCHEDULED"}
+        # Part-day leave has no times in BambooHR, so the remaining interval is unknown: never guessed.
+        return {**base, "kind": "APPROVED_LEAVE"} if full_day(info["leave"]) else {
+            **base, "kind": "UNAVAILABLE", "reason": "PARTIAL_LEAVE"}
+    return {**base, "kind": "SCHEDULED", "pending_leave": bool(info and full_day(info.get("pending_leave") or []))}
 
 
 def refresh(db: Session, policy: AttendancePolicy, now: datetime) -> dict:
@@ -98,12 +107,13 @@ def refresh(db: Session, policy: AttendancePolicy, now: datetime) -> dict:
     facts = {f["work_email"]: f for f in workforce_client.work_schedules(sorted(by_email))}
     ids = sorted({f["bamboohr_id"] for f in facts.values()})
     today = now.date()
+    first = today - timedelta(days=LOOKBACK_DAYS + 1)
     cals = {c["bamboohr_id"]: c for c in workforce_client.calendar(
-        ids, (today - timedelta(days=1)).isoformat(), (today + timedelta(days=2)).isoformat())} if ids else {}
+        ids, first.isoformat(), (today + timedelta(days=2)).isoformat())} if ids else {}
     existing = {
         (r.platform_user_id, r.work_date): r
         for r in db.scalars(select(WorkdaySchedule).where(
-            WorkdaySchedule.work_date >= today - timedelta(days=1), WorkdaySchedule.work_date <= today + timedelta(days=2)))
+            WorkdaySchedule.work_date >= first, WorkdaySchedule.work_date <= today + timedelta(days=2)))
     }
     # Freeze first, from the stored values: a shift that has started is never rewritten, even if
     # this run is the first to see a BambooHR change made after it began.
@@ -114,11 +124,16 @@ def refresh(db: Session, policy: AttendancePolicy, now: datetime) -> dict:
         cal = cals.get(fact["bamboohr_id"]) if fact else None
         zone = work_patterns.calendar_zone((fact or {}).get("holiday_calendar")) or policy.business_time_zone
         local_today = now.astimezone(ZoneInfo(zone)).date()
+        for back in range(LOOKBACK_DAYS, 0, -1):
+            past = existing.get((user_id, local_today - timedelta(days=back)))
+            if past is not None and past.frozen_at is not None and cal is not None:
+                _apply_late_decision(past, _classify(fact, cal, past.work_date, policy))
         for day in (local_today, local_today + timedelta(days=1)):
             row = existing.get((user_id, day))
-            if row is not None and row.frozen_at is not None:
-                continue
             values = _classify(fact, cal, day, policy)
+            if row is not None and row.frozen_at is not None:
+                _apply_late_decision(row, values)
+                continue
             if row is None:
                 if day == local_today and _started(values, now):
                     continue  # never create a snapshot for a shift that has already started
@@ -127,12 +142,27 @@ def refresh(db: Session, policy: AttendancePolicy, now: datetime) -> dict:
             for key in ("kind", "reason", "bamboohr_id", "time_zone", "expected_start", "expected_end",
                         "shift_label", "holiday_calendar"):
                 setattr(row, key, values.get(key))
+            row.pending_leave = bool(values.get("pending_leave"))
             row.grace_minutes = policy.grace_minutes
             row.refreshed_at = now
             written += 1
     freeze_due(db, now)
     db.commit()
     return {"employees": len(by_email), "written": written}
+
+
+def _apply_late_decision(row: WorkdaySchedule, values: dict) -> None:
+    """A frozen day keeps its shift and timestamps; only a later leave decision is recorded."""
+    if values.get("reason") in ("HOLIDAYS_STALE", "LEAVE_STALE", "IDENTITY_UNMAPPED"):
+        return  # no reliable answer now: keep what we had
+    if row.kind == "SCHEDULED" and values.get("kind") == "APPROVED_LEAVE":
+        row.leave_override = "APPROVED"
+    elif row.kind == "APPROVED_LEAVE" and values.get("kind") == "SCHEDULED":
+        row.leave_override = "CANCELLED"
+    elif values.get("kind") == row.kind:
+        row.leave_override = None
+    if row.kind == "SCHEDULED":
+        row.pending_leave = bool(values.get("pending_leave"))
 
 
 def _started(values: dict, now: datetime) -> bool:
@@ -178,6 +208,11 @@ def first_check_in(row: WorkdaySchedule, sessions: list[AttendanceSession]) -> A
 def evaluate(row: WorkdaySchedule | None, sessions: list[AttendanceSession], now: datetime) -> DayResult:
     if row is None or row.kind == "UNAVAILABLE":
         return DayResult(UNAVAILABLE)
+    if row.leave_override == "APPROVED":
+        session = first_check_in(row, sessions)
+        return DayResult(APPROVED_LEAVE, session.check_in_at if session else None, None, session.id if session else None)
+    if row.leave_override == "CANCELLED":
+        return DayResult(UNAVAILABLE)  # approved leave withdrawn after the day began: for review, never late
     if row.kind == "APPROVED_LEAVE":
         return DayResult(APPROVED_LEAVE)
     if row.kind in ("HOLIDAY", "NON_WORKING"):
@@ -237,7 +272,7 @@ def report_rows(db: Session, flt, now: datetime, status: str | None = None) -> l
             "platform_user_id": r.platform_user_id,
             "work_date": r.work_date,
             "status": result.status,
-            "reason": r.reason,
+            "reason": "LEAVE_CANCELLED_AFTER_START" if r.leave_override == "CANCELLED" else r.reason,
             "shift": r.shift_label,
             "time_zone": r.time_zone,
             "expected_start": _aware(r.expected_start),
@@ -245,6 +280,8 @@ def report_rows(db: Session, flt, now: datetime, status: str | None = None) -> l
             "check_in_at": _aware(result.check_in_at),
             "late_minutes": result.late_minutes,
             "grace_minutes": r.grace_minutes,
+            # Requested, not approved, in BambooHR: a note only. Only approved leave exempts anyone.
+            "pending_leave": bool(r.pending_leave),
             "holiday_calendar": r.holiday_calendar,
             "session_id": result.session_id,
         })

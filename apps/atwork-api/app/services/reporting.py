@@ -316,7 +316,8 @@ class Reporting:
                 items = [r for r in items if nf in display_name(names, r["platform_user_id"]).lower()]
             items = schedules.sort_rows(items, lambda uid: display_name(names, uid))
             head = ["Employee", "User ID", "Work date", "Status", "Shift", "Shift time zone", "Expected start",
-                    "Expected end", "Check-in", "Late minutes", "Grace minutes", "Holiday calendar", "Reason"]
+                    "Expected end", "Check-in", "Late minutes", "Grace minutes", "Holiday calendar", "Reason",
+                    "Leave requested (not approved)"]
 
             def shift_local(value, zone):
                 return value.astimezone(ZoneInfo(zone)).replace(tzinfo=None) if value and zone else None
@@ -336,6 +337,7 @@ class Reporting:
                     r["grace_minutes"],
                     r["holiday_calendar"] or "",
                     r["reason"] or "",
+                    "Yes" if r["pending_leave"] else "",
                 ]
                 for r in items
             ]

@@ -42,7 +42,8 @@ const REASON_LABEL: Record<string, string> = {
   PATTERN_UNREADABLE: "Work Pattern could not be read", NO_ZONE: "Holiday calendar has no time zone",
   ZONE_MISMATCH: "Work Pattern time zone does not match the calendar", NO_HOLIDAY_CALENDAR: "Holiday calendar unknown",
   HOLIDAYS_STALE: "Holidays not synced recently", LEAVE_STALE: "Leave not synced recently",
-  HOLIDAY_UNKNOWN: "A holiday may apply", PARTIAL_LEAVE: "Part-day leave", DST_AMBIGUOUS: "Daylight-saving change",
+  HOLIDAY_UNKNOWN: "A holiday may apply", PARTIAL_LEAVE: "Part-day leave (times not known)", DST_AMBIGUOUS: "Daylight-saving change",
+  LEAVE_CANCELLED_AFTER_START: "Leave cancelled after the day began — review",
 };
 
 // ─── Inline SVG bar chart ─────────────────────────────────────────────────────
@@ -476,7 +477,7 @@ function LateMissingTab({ filters, offset, onOffset, status, setStatus }: {
                   <Td>{at(r.expected_start, r.time_zone)}</Td>
                   <Td>{at(r.check_in_at, r.time_zone)}</Td>
                   <Td>{r.status === "LATE" && r.late_minutes != null ? `${r.late_minutes} min` : "—"}</Td>
-                  <Td className="text-xs text-dt-text-secondary">{r.reason ? REASON_LABEL[r.reason] ?? r.reason : ""}</Td>
+                  <Td className="text-xs text-dt-text-secondary">{[r.reason ? REASON_LABEL[r.reason] ?? r.reason : "", r.pending_leave ? "Leave requested, not approved" : ""].filter(Boolean).join(" · ")}</Td>
                 </Tr>
               ))}
             </tbody>
