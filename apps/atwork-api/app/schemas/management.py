@@ -50,6 +50,10 @@ class OverviewOut(BaseModel):
     schedule_counts: dict[str, int] = {}
     # Open sessions whose matched shift has ended.
     open_past_shift_end: int = 0
+    # Today's totals in minutes, within scope; None when any scheduled day's paid hours are unknown.
+    required_minutes: int | None = None
+    worked_minutes: int = 0
+    pending_leave_count: int = 0
 
 
 class EmployeeOut(BaseModel):
@@ -259,6 +263,13 @@ class LateMissingItemOut(BaseModel):
     holiday_calendar: str | None = None
     session_id: str | None = None
     pending_leave: bool = False
+    leave_timing: str | None = None
+    scheduled_minutes: int | None = None
+    approved_leave_minutes: int = 0
+    required_minutes: int | None = None
+    worked_minutes: int = 0
+    break_minutes: int = 0
+    remaining_minutes: int | None = None
 
 
 class LateMissingReportOut(BaseModel):

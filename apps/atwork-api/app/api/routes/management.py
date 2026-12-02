@@ -209,7 +209,14 @@ def _schedule_overview(db: Session, day, scope, now) -> dict:
     open_ids = {s.id for s in db.scalars(select(AttendanceSession).where(
         AttendanceSession.status == STATUS_OPEN, AttendanceSession.id.in_([r["session_id"] for r in sched if r["session_id"]])))}
     past_end = sum(1 for r in sched if r["session_id"] in open_ids and r["expected_end"] <= now)
-    return {"schedule_counts": schedules.status_counts(rows), "open_past_shift_end": past_end}
+    known = [r for r in sched if r["required_minutes"] is not None]
+    return {
+        "schedule_counts": schedules.status_counts(rows),
+        "open_past_shift_end": past_end,
+        "required_minutes": sum(r["required_minutes"] for r in known) if len(known) == len(sched) else None,
+        "worked_minutes": sum(r["worked_minutes"] for r in sched),
+        "pending_leave_count": sum(1 for r in rows if r["pending_leave"]),
+    }
 
 
 @router.get("/employees", response_model=EmployeeListOut)

@@ -317,7 +317,12 @@ class Reporting:
             items = schedules.sort_rows(items, lambda uid: display_name(names, uid))
             head = ["Employee", "User ID", "Work date", "Status", "Shift", "Shift time zone", "Expected start",
                     "Expected end", "Check-in", "Late minutes", "Grace minutes", "Holiday calendar", "Reason",
-                    "Leave requested (not approved)"]
+                    "Leave requested (not approved)", "Scheduled hours", "Approved leave hours",
+                    "Required hours", "Worked hours", "Remaining hours", "Break hours"]
+
+            def h(minutes):
+                return round(minutes / 60, 2) if minutes is not None else ""
+
 
             def shift_local(value, zone):
                 return value.astimezone(ZoneInfo(zone)).replace(tzinfo=None) if value and zone else None
@@ -338,6 +343,8 @@ class Reporting:
                     r["holiday_calendar"] or "",
                     r["reason"] or "",
                     "Yes" if r["pending_leave"] else "",
+                    h(r["scheduled_minutes"]), h(r["approved_leave_minutes"]), h(r["required_minutes"]),
+                    h(r["worked_minutes"]), h(r["remaining_minutes"]), h(r["break_minutes"]),
                 ]
                 for r in items
             ]
@@ -369,6 +376,7 @@ STATUS_LABELS = {
     "LATE": "Late",
     "MISSING": "Missing Check-in",
     "APPROVED_LEAVE": "Approved Leave",
+    "PARTIAL_LEAVE": "Part-day Leave (timing not known)",
     "HOLIDAY_OR_NON_WORKING": "Holiday / Non-working Day",
     "SCHEDULE_UNAVAILABLE": "Schedule Unavailable",
     "NOT_CHECKED_IN_YET": "Not Checked In Yet",

@@ -57,6 +57,7 @@ ROUTE_POLICY: dict[str, str] = {
     "GET /api/atwork/attendance/status": READ,
     "GET /api/atwork/attendance/today": READ,
     "GET /api/atwork/attendance/schedule": READ,
+    "GET /api/atwork/attendance/workdays": READ,
     "GET /api/atwork/attendance/leave/options": READ,
     "GET /api/atwork/attendance/leave/requests": READ,
     "GET /api/atwork/corrections": READ,
