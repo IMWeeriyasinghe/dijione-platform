@@ -11,6 +11,15 @@ import { BPAccessContent } from "@/app/management/bp/page";
 
 // ─── General Settings ─────────────────────────────────────────────────────────
 
+function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return (
+    <Card className="space-y-4 p-5">
+      <div><h2 className="text-base font-semibold">{title}</h2><p className="text-sm text-dt-text-secondary">{description}</p></div>
+      {children}
+    </Card>
+  );
+}
+
 function SettingsForm({ initial }: { initial: Settings }) {
   const client = useQueryClient();
   const [v, setV] = useState(initial);
@@ -20,15 +29,24 @@ function SettingsForm({ initial }: { initial: Settings }) {
     <form onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(); }}>
       {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
       {save.isSuccess && <Notice tone="success">Settings saved.</Notice>}
-      <Card className="max-w-xl space-y-4 p-5">
-        <fieldset><legend className="text-sm font-medium">Enabled work modes</legend><div className="mt-2 space-y-1">{ALL_WORK_MODES.map((m) => <label key={m} className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-dt-orange" checked={v.enabled_work_modes.includes(m)} onChange={() => toggle(m)} />{WORK_MODE_LABEL[m]}</label>)}</div></fieldset>
-        <FormField label="Business time zone" htmlFor="tz" hint="An IANA name, such as Asia/Colombo. Daily totals and reports use this zone." required><Input id="tz" value={v.business_time_zone} onChange={(e) => setV({ ...v, business_time_zone: e.target.value })} /></FormField>
-        <FormField label="Missed check-out threshold (hours)" htmlFor="threshold" hint="Sessions open longer are flagged. Nobody is checked out automatically." required><Input id="threshold" type="number" min={1} max={72} value={v.missed_checkout_hours} onChange={(e) => setV({ ...v, missed_checkout_hours: Number(e.target.value) })} /></FormField>
-        <FormField label="Time format" htmlFor="format"><Select id="format" value={v.time_format} onChange={(e) => setV({ ...v, time_format: e.target.value as Settings["time_format"] })}><option value="24h">24-hour</option><option value="12h">12-hour</option></Select></FormField>
-        <FormField label="Late check-in grace period (minutes)" htmlFor="grace" hint="A check-in this many minutes after the scheduled start is still on time; later is late. Applies to shifts that have not started yet." required><Input id="grace" type="number" min={0} max={60} value={v.grace_minutes ?? 5} onChange={(e) => setV({ ...v, grace_minutes: Number(e.target.value) })} /></FormField>
-        <FormField label="Default history range (days)" htmlFor="days" required><Input id="days" type="number" min={7} max={90} value={v.default_history_days} onChange={(e) => setV({ ...v, default_history_days: Number(e.target.value) })} /></FormField>
-        <Button type="submit" loading={save.isPending} disabled={v.enabled_work_modes.length === 0}>Save settings</Button>
-      </Card>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section title="Attendance" description="How people record their working time.">
+          <fieldset><legend className="text-sm font-medium">Enabled work modes</legend><div className="mt-2 space-y-1">{ALL_WORK_MODES.map((m) => <label key={m} className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-dt-orange" checked={v.enabled_work_modes.includes(m)} onChange={() => toggle(m)} />{WORK_MODE_LABEL[m]}</label>)}</div>
+            {v.enabled_work_modes.length === 0 && <p className="mt-1 text-xs text-dt-danger">Choose at least one work mode.</p>}</fieldset>
+          <FormField label="Missed check-out threshold (hours)" htmlFor="threshold" hint="Sessions open longer are flagged. Nobody is checked out automatically." required><Input id="threshold" type="number" min={1} max={72} value={v.missed_checkout_hours} onChange={(e) => setV({ ...v, missed_checkout_hours: Number(e.target.value) })} /></FormField>
+        </Section>
+        <Section title="Schedules and lateness" description="Applies to shifts that have not started yet.">
+          <FormField label="Late check-in grace period (minutes)" htmlFor="grace" hint="A check-in this many minutes after the scheduled start is still on time; later is late." required><Input id="grace" type="number" min={0} max={60} value={v.grace_minutes ?? 5} onChange={(e) => setV({ ...v, grace_minutes: Number(e.target.value) })} /></FormField>
+        </Section>
+        <Section title="Time and display" description="How times and dates appear across DijiAtWork.">
+          <FormField label="Business time zone" htmlFor="tz" hint="An IANA name, such as Asia/Colombo. Daily totals and reports use this zone." required><Input id="tz" value={v.business_time_zone} onChange={(e) => setV({ ...v, business_time_zone: e.target.value })} /></FormField>
+          <FormField label="Time format" htmlFor="format"><Select id="format" value={v.time_format} onChange={(e) => setV({ ...v, time_format: e.target.value as Settings["time_format"] })}><option value="24h">24-hour</option><option value="12h">12-hour</option></Select></FormField>
+        </Section>
+        <Section title="History" description="What people see when they open their history.">
+          <FormField label="Default history range (days)" htmlFor="days" required><Input id="days" type="number" min={7} max={90} value={v.default_history_days} onChange={(e) => setV({ ...v, default_history_days: Number(e.target.value) })} /></FormField>
+        </Section>
+      </div>
+      <div className="mt-6 flex justify-end"><Button type="submit" loading={save.isPending} disabled={v.enabled_work_modes.length === 0}>Save settings</Button></div>
     </form>
   );
 }

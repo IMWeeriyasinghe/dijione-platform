@@ -9,19 +9,13 @@ import { DayCard } from "@/components/time/day-card";
 import { presetRange, RangePicker, type Range } from "@/components/time/range-picker";
 import { StatTile } from "@/components/time/stat-tile";
 import { attendance } from "@/lib/api";
-import { addDays, localDate, shortDuration } from "@/lib/format";
+import { localDate, shortDuration } from "@/lib/format";
 import { hm } from "@/lib/hours";
-import { summarize } from "@/lib/time-summary";
+import { summarize, workdayWindow } from "@/lib/time-summary";
 import { hasPermission, PERM, useAtworkScope } from "@/lib/atwork-scope";
 import { useDisplay, usePolicy } from "@/lib/hooks";
 
 const SIZE = 50;
-
-/** Workdays are served for at most 62 days; longer ranges show schedules for the latest 62. */
-function workdayWindow(r: Range): Range {
-  const earliest = addDays(r.to, -61);
-  return { from: r.from > earliest ? r.from : earliest, to: r.to };
-}
 
 function MyTime({ today }: { today: string }) {
   const { scope } = useAtworkScope();
@@ -45,7 +39,8 @@ function MyTime({ today }: { today: string }) {
     return [...dates].filter((d) => d >= range.from && d <= range.to).sort().reverse();
   }, [daily, workdays.data, range]);
   const canCorrect = hasPermission(scope, PERM.REQUEST_OWN);
-  const s = summarize(daily, workdays.data ?? [], sessions);
+  const s = summarize(daily, workdays.data ?? [], sessions, { scheduleComplete: !win.truncated && !workdays.isError, sessionsComplete: !history.hasNextPage });
+  const scheduleNote = workdays.isError ? "Schedules unavailable" : win.truncated ? `Latest 62 days only (from ${win.from})` : null;
 
   return (
     <>
@@ -57,10 +52,10 @@ function MyTime({ today }: { today: string }) {
         <>
           <section aria-label="Summary" className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
             <StatTile label="Worked" value={shortDuration(s.worked)} hint="Breaks excluded" tone="brand" />
-            <StatTile label="Required" value={hm(s.required)} hint={s.required == null ? "No schedule with known hours" : s.partial ? "Days with known hours only" : "Scheduled minus approved leave"} />
-            <StatTile label="Approved leave" value={hm(s.leave)} />
-            <StatTile label="Remaining" value={hm(s.remaining)} tone={(s.remaining ?? 0) > 0 ? "warn" : undefined} hint={s.remaining == null ? "Not known" : undefined} />
-            <StatTile label="Needs attention" value={String(s.exceptions)} tone={s.exceptions ? "warn" : "ok"} hint={s.unverified ? `${shortDuration(s.unverified)} unverified` : "Late, missing, unverified or pending"} />
+            <StatTile label="Required" value={hm(s.required)} hint={scheduleNote ?? (s.required == null ? "No schedule with known hours" : s.partial ? "Days with known hours only" : "Scheduled minus approved leave")} />
+            <StatTile label="Approved leave" value={workdays.isError ? "—" : hm(s.leave)} hint={scheduleNote ?? undefined} />
+            <StatTile label="Remaining" value={hm(s.remaining)} tone={(s.remaining ?? 0) > 0 ? "warn" : undefined} hint={scheduleNote ?? (s.remaining == null ? "Not known" : undefined)} />
+            <StatTile label="Needs attention" value={s.exceptionsComplete ? String(s.exceptions) : `${s.exceptions}+`} tone={s.exceptions ? "warn" : "ok"} hint={!s.exceptionsComplete ? "At least; load all sessions for the full count" : s.unverified ? `${shortDuration(s.unverified)} unverified` : "Late, missing, unverified or pending"} />
           </section>
           {days.length === 0 ? (
             <EmptyState title="Nothing recorded in this range" description="Pick another range, or request a missing session if you worked and forgot to check in." />

@@ -32,3 +32,21 @@ describe("summarize", () => {
     expect(summarize([], [wd({}), wd({ required_minutes: null })], []).partial).toBe(true);
   });
 });
+
+import { workdayWindow } from "@/lib/time-summary";
+
+describe("workday window and coverage", () => {
+  it("keeps ranges up to 62 days whole", () => {
+    expect(workdayWindow({ from: "2026-10-02", to: "2026-12-02" })).toEqual({ from: "2026-10-02", to: "2026-12-02", truncated: false });
+  });
+  it("cuts longer ranges to the latest 62 days and flags it", () => {
+    expect(workdayWindow({ from: "2026-09-01", to: "2026-12-02" })).toEqual({ from: "2026-10-02", to: "2026-12-02", truncated: true });
+  });
+  it("never reports truncated schedules or partially loaded sessions as complete", () => {
+    const s = summarize([], [wd({})], [], { scheduleComplete: false, sessionsComplete: true });
+    expect(s.partial).toBe(true);
+    expect(s.scheduleComplete).toBe(false);
+    expect(s.exceptionsComplete).toBe(false);
+    expect(summarize([], [], [], { scheduleComplete: true, sessionsComplete: false }).exceptionsComplete).toBe(false);
+  });
+});
