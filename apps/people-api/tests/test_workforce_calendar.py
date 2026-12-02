@@ -178,3 +178,85 @@ def test_endpoint_limits_and_token(db):
     assert got.status_code == 200 and [i["bamboohr_id"] for i in got.json()] == ["1"]
     assert api.post(url, json={**body, "date_to": "2027-03-01"}, headers=internal_headers()).status_code == 422
     assert api.post(url, json={**body, "bamboohr_ids": ["x"] * 501}, headers=internal_headers()).status_code == 422
+
+
+class _Malformed(Fake):
+    def list_holidays(self, start, end):
+        return http_module.BambooHRCalendarHttpClient.list_holidays(self, start, end)  # parses rows below
+
+    def _pages(self, path, params):
+        return [{"id": 1, "startDate": "2026-13-45", "countryCodes": ["AU"], "audience": {"mode": "ALL_EMPLOYEES"}}]
+
+
+def _run_full_sync(db, monkeypatch, client):
+    """A whole workforce run with the given calendar client; returns the stored run."""
+    import app.integrations.factory as factory
+    from app.core.constants import SyncTriggerType
+    from app.models.workforce import WorkforceSyncRun
+    from app.services.workforce_sync_service import WorkforceSyncService
+
+    monkeypatch.setattr(factory, "get_bamboohr_calendar_client", lambda: client)
+    run, _ = WorkforceSyncService(db).request_sync(trigger_type=SyncTriggerType.SCHEDULED, requested_by_application="t")
+    WorkforceSyncService.execute_run(run.run_id)
+    db.expire_all()
+    return db.query(WorkforceSyncRun).filter_by(run_id=run.run_id).one()
+
+
+def _seed_previous(db):
+    sync_calendar(db, Fake(holidays=[SourceHoliday("old", D, D, ("AU",), "ALL_EMPLOYEES")]), NOW)
+    db.commit()
+    return db.get(WorkforceCalendarState, 1).holidays_synced_at
+
+
+@pytest.mark.parametrize("client_name", ["malformed", "conflict", "db_error"])
+def test_calendar_failures_never_discard_the_directory_update(db, monkeypatch, client_name):
+    from app.services import calendar_sync as module
+
+    before = _seed_previous(db)
+    if client_name == "malformed":
+        client = _Malformed()
+    elif client_name == "conflict":
+        client = Fake(holidays=[SourceHoliday("x", D, D, ("AU",), "ALL_EMPLOYEES"),
+                                SourceHoliday("x", D, D, ("LK",), "ALL_EMPLOYEES")])
+    else:
+        from sqlalchemy.exc import OperationalError
+
+        def broken(*_a, **_k):
+            raise OperationalError("stmt", {}, Exception("boom"))
+
+        monkeypatch.setattr(module, "resolve_audience", broken)
+        client = Fake(holidays=[SourceHoliday("y", D, D, ("AU",), "ALL_EMPLOYEES")])
+    run = _run_full_sync(db, monkeypatch, client)
+    assert run.status == "PARTIAL" and "holidays and leave FAILED" in run.error_summary
+    assert db.query(WorkforceDirectoryEntry).count() > 0  # directory update committed
+    assert [h.bamboohr_holiday_id for h in db.query(WorkforceHoliday).all()] == ["old"]
+    assert db.get(WorkforceCalendarState, 1).holidays_synced_at == before
+
+
+def test_identical_repeated_holiday_is_kept_once(db):
+    h = SourceHoliday("x", D, D, ("AU",), "ALL_EMPLOYEES")
+    assert sync_calendar(db, Fake(holidays=[h, h]), NOW) == "OK"
+    db.commit()
+    assert db.query(WorkforceHoliday).count() == 1
+
+
+def test_leave_outside_the_window_is_removed_on_the_next_sync(db):
+    db.add(WorkforceLeaveDay(request_id="ancient", bamboohr_id="1", day=date(2020, 1, 1), amount=1, unit="DAYS"))
+    db.commit()
+    sync_calendar(db, Fake(), NOW)
+    db.commit()
+    assert db.query(WorkforceLeaveDay).count() == 0
+
+
+def test_holiday_read_has_a_lower_date_bound():
+    seen = {}
+
+    class Http:
+        def get(self, path, params=None):
+            seen.update(params)
+            return httpx.Response(200, json={"data": [], "meta": {"totalPages": 1}}, request=httpx.Request("GET", "https://x"))
+
+    client = http_module.BambooHRCalendarHttpClient.__new__(http_module.BambooHRCalendarHttpClient)
+    client._http = Http()
+    client.list_holidays(date(2026, 12, 1), date(2026, 12, 31))
+    assert "startDate ge '2026-10-02'" in seen["filter"] and "startDate le '2026-12-31'" in seen["filter"]

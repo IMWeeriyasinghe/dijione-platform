@@ -9,7 +9,7 @@ list-time-off-requests-v1, list-list-fields). Never logs the key or any record.
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import httpx
@@ -31,7 +31,10 @@ _MAX_PAGES = 50
 def _date(value: Any) -> date:
     if not isinstance(value, str):
         raise CalendarSourceError("bad date")
-    return date.fromisoformat(value[:10])
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError as exc:
+        raise CalendarSourceError("bad date") from exc
 
 
 def _ids(value: Any) -> tuple[str, ...]:
@@ -79,7 +82,7 @@ class BambooHRCalendarHttpClient(BambooHRCalendarClient):
     def list_holidays(self, start: date, end: date) -> list[SourceHoliday]:
         rows = self._pages("/holidays", {
             "select": "id,startDate,endDate,countryCodes,audience",
-            "filter": f"startDate le '{end.isoformat()}'",
+            "filter": f"startDate ge '{(start - timedelta(days=60)).isoformat()}' and startDate le '{end.isoformat()}'",
             "pageSize": "100",
         })
         result = []

@@ -15,6 +15,7 @@ from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.integrations.bamboohr.calendar_client import BambooHRCalendarClient, CalendarSourceError, SourceHoliday
@@ -80,29 +81,41 @@ def sync_calendar(db: Session, client: BambooHRCalendarClient, now: datetime) ->
     except CalendarSourceError as exc:
         logger.warning("calendar read failed; previous data kept: %s", exc.__class__.__name__)
         return "FAILED"
+    unique: dict[str, SourceHoliday] = {}
+    for h in holidays:
+        if h.id in unique and unique[h.id] != h:
+            logger.warning("calendar read returned conflicting copies of one holiday; previous data kept")
+            return "FAILED"
+        unique[h.id] = h
+    holidays = list(unique.values())
     options: dict[int, list[tuple[str | None, str]]] = {}
     for o in option_rows:
         options.setdefault(o.option_id, []).append((o.list_alias, o.option_name))
 
-    with db.begin_nested():
-        db.execute(delete(WorkforceHoliday))
-        for h in holidays:
-            db.add(WorkforceHoliday(
-                bamboohr_holiday_id=h.id, start_date=h.start, end_date=h.end,
-                country_codes=sorted(set(h.country_codes)), applies=resolve_audience(h, options),
-            ))
-        db.execute(delete(WorkforceLeaveDay).where(WorkforceLeaveDay.day >= l_from, WorkforceLeaveDay.day <= l_to))
-        seen: set[tuple[str, date]] = set()
-        for item in leave:
-            for day, amount in item.daily:
-                if l_from <= day <= l_to and amount > 0 and (item.request_id, day) not in seen:
-                    seen.add((item.request_id, day))
-                    db.add(WorkforceLeaveDay(
-                        request_id=item.request_id, bamboohr_id=item.employee_id, day=day, amount=amount, unit=item.unit,
-                    ))
-        state = _state(db)
-        state.holidays_synced_at, state.holidays_from, state.holidays_to = now, h_from, h_to
-        state.leave_synced_at, state.leave_from, state.leave_to = now, l_from, l_to
+    try:
+        with db.begin_nested():
+            db.execute(delete(WorkforceHoliday))
+            for h in holidays:
+                db.add(WorkforceHoliday(
+                    bamboohr_holiday_id=h.id, start_date=h.start, end_date=h.end,
+                    country_codes=sorted(set(h.country_codes)), applies=resolve_audience(h, options),
+                ))
+            db.execute(delete(WorkforceLeaveDay))  # the read covers the whole window; nothing older is kept
+            seen: set[tuple[str, date]] = set()
+            for item in leave:
+                for day, amount in item.daily:
+                    if l_from <= day <= l_to and amount > 0 and (item.request_id, day) not in seen:
+                        seen.add((item.request_id, day))
+                        db.add(WorkforceLeaveDay(
+                            request_id=item.request_id, bamboohr_id=item.employee_id, day=day, amount=amount, unit=item.unit,
+                        ))
+            state = _state(db)
+            state.holidays_synced_at, state.holidays_from, state.holidays_to = now, h_from, h_to
+            state.leave_synced_at, state.leave_from, state.leave_to = now, l_from, l_to
+    except SQLAlchemyError as exc:
+        # The savepoint already undid this step; the directory and work patterns are kept.
+        logger.warning("calendar write failed; previous data kept: %s", exc.__class__.__name__)
+        return "FAILED"
     kinds = Counter(resolve_audience(h, options)["kind"] for h in holidays)
     logger.info("calendar sync: holidays=%s kinds=%s leave_requests=%s", len(holidays), dict(kinds), len(leave))
     return "OK"
