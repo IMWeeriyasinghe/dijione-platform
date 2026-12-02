@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 from pydantic import BaseModel
 
 
@@ -63,6 +65,27 @@ class WorkforceWorkScheduleItem(BaseModel):
     holiday_calendar: str | None = None
     state: str | None = None
     synced_at: str | None = None
+
+
+class WorkforceCalendarIn(BaseModel):
+    """Internal: holiday and approved-leave days for up to 500 employees over at most 62 days."""
+    bamboohr_ids: list[str]
+    date_from: date
+    date_to: date
+
+
+class WorkforceCalendarDay(BaseModel):
+    date: str
+    holiday: str  # YES | UNKNOWN (audience could not be resolved) | NO
+    leave: list[dict]  # [{"amount": float, "unit": "DAYS" | "HOURS"}], approved only
+
+
+class WorkforceCalendarItem(BaseModel):
+    bamboohr_id: str
+    country: str | None
+    holiday_coverage: str  # OK | STALE | NO_CALENDAR | UNKNOWN_CALENDAR
+    leave_coverage: str  # OK | STALE
+    days: list[WorkforceCalendarDay]
 
 
 class WorkforceClientCountItem(BaseModel):
