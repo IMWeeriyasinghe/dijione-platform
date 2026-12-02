@@ -34,7 +34,7 @@ import {
   type SortDirection,
 } from "@dijione/design-system";
 
-const DAYS_OPTIONS = [7, 14, 30, 60];
+const DAYS_OPTIONS = [7, 14, 30, 45, 60];
 const PAGE_SIZE = 25;
 
 // Provinces observed live for this tenant's Sri Lanka roster (see
@@ -240,7 +240,7 @@ export default function UpcomingPage() {
   const scope = useBirthdayScope();
   const router = useRouter();
   const qc = useQueryClient();
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(45);
   // string, not Group | "ALL": a comma-list is a real supported value now
   // (Phase 1.6 §16) — "ALL" (empty filter) stays available in the Select.
   const [groupFilter, setGroupFilter] = useState<string>(DEFAULT_GROUP_FILTER);

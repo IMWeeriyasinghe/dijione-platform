@@ -148,7 +148,7 @@ def test_ad_hoc_workflow_internal_user_creates_order(api_client, db):
         "employee_number": "601",
         "employee_name": "Ad Hoc Employee",
         "employee_email": "adhoc@example.com",
-        "birthday_date": str(date.today() + timedelta(days=20)),
+        "birthday_date": str(date.today() + timedelta(days=10)),
         "office_location": "Kandy",
     }
     created = api_client.post("/api/birthday/orders", json=payload, headers=admin).json()
@@ -303,7 +303,7 @@ def test_exception_missing_fulfilment_info_blocks_verify_release(api_client, db)
         "employee_id": "exc-missing-info",
         "employee_name": "Missing Info",
         "employee_email": "missinginfo@example.com",
-        "birthday_date": str(date.today() + timedelta(days=20)),
+        "birthday_date": str(date.today() + timedelta(days=10)),
         "office_location": "Colombo",
     }
     created = api_client.post("/api/birthday/orders", json=payload, headers=admin).json()
@@ -324,7 +324,7 @@ def test_exception_cancelled_path(api_client, db):
         "employee_id": "exc-reject-cancel",
         "employee_name": "Reject Cancel",
         "employee_email": "rc@example.com",
-        "birthday_date": str(date.today() + timedelta(days=20)),
+        "birthday_date": str(date.today() + timedelta(days=10)),
         "office_location": "Galle",
     }
     created = api_client.post("/api/birthday/orders", json=payload, headers=admin).json()
@@ -393,7 +393,7 @@ def test_readiness_requires_confirmed_delivery_date(api_client, db):
         "employee_id": "needs-delivery-date",
         "employee_name": "Needs Date",
         "employee_email": "needsdate@example.com",
-        "birthday_date": str(date.today() + timedelta(days=20)),
+        "birthday_date": str(date.today() + timedelta(days=10)),
         "office_location": "Matara",
     }
     created = api_client.post("/api/birthday/orders", json=payload, headers=admin).json()
@@ -428,7 +428,7 @@ def test_exception_supplier_unable_to_fulfil(api_client, db):
         "employee_number": "2400",
         "employee_name": "Unable Fulfil",
         "employee_email": "unable@example.com",
-        "birthday_date": str(date.today() + timedelta(days=20)),
+        "birthday_date": str(date.today() + timedelta(days=10)),
         "office_location": "Colombo",
     }
     created = api_client.post("/api/birthday/orders", json=payload, headers=admin).json()

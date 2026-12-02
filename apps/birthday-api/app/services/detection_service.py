@@ -10,6 +10,7 @@ import json
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.constants import (
@@ -22,6 +23,7 @@ from app.core.constants import (
 )
 from app.integrations.people_source.client import EmployeeSourceClient, EmployeeSourceUnavailableError
 from app.integrations.people_source.mapper import map_employee
+from app.models.birthday_order import BirthdayOrder
 from app.models.detection_config import BirthdayDetectionConfig
 from app.models.order_event import OrderEvent
 from app.models.scan_run import ScanRun
@@ -145,6 +147,61 @@ def determine_initial_status(
         return OrderStatus.PENDING_VERIFICATION, None
 
     return OrderStatus.ON_HOLD, None
+
+
+def _release_prepared_early_orders(
+    db: Session,
+    config: BirthdayDetectionConfig,
+    today: date,
+) -> int:
+    """Auto-release PREPARED_EARLY orders that have entered the Supplier Release
+    Window since they were prepared. Called at the end of every scan run so
+    P&C does not need to manually revisit every order they prepared early.
+
+    Re-evaluates the full flag set before releasing: if another blocking flag
+    remains (corrected address, changed quantity, etc.) the order stays in
+    REQUIRES_REVIEW under its new primary flag rather than being auto-released.
+    Idempotent — an order already past REQUIRES_REVIEW is ignored.
+    """
+    from app.services import order_email_service, readiness_service
+    from app.services.address_verification_service import _classify_flags
+
+    stmt = select(BirthdayOrder).where(
+        BirthdayOrder.status == OrderStatus.REQUIRES_REVIEW.value,
+        BirthdayOrder.exception_reason == ExceptionReason.PREPARED_EARLY.value,
+    )
+    candidates = list(db.execute(stmt).scalars().all())
+    released = 0
+    for order in candidates:
+        try:
+            days_until = (order.birthday_date - today).days
+            if days_until > config.supplier_release_window_days:
+                continue
+
+            readiness = readiness_service.check(order)
+            if not readiness.ready:
+                continue
+
+            # Re-classify without the PREPARED_EARLY timing constraint —
+            # it has cleared; check only the persistent flags.
+            remaining_flags = _classify_flags(
+                order, corrected=False, config=config, today=today
+            )
+            # Remove PREPARED_EARLY itself (already cleared above by days check).
+            remaining_flags = [f for f in remaining_flags if f != ExceptionReason.PREPARED_EARLY.value]
+
+            if remaining_flags or not config.auto_release_enabled:
+                order.exception_reason = remaining_flags[0] if remaining_flags else None
+                db.commit()
+                continue
+
+            order.exception_reason = None
+            order_email_service.auto_release_order(db, order)
+            released += 1
+        except Exception:  # noqa: BLE001 - one order failing must not abort the sweep
+            db.rollback()
+
+    return released
 
 
 def run_daily_scan(
@@ -355,6 +412,12 @@ def run_daily_scan(
             exceptions += 1
             errors.append({"employee_id": getattr(raw_employee, "id", None), "error": str(exc)})
 
+    # Auto-release PREPARED_EARLY orders that have now entered the release
+    # window. Done after the main employee loop so new orders created this
+    # run (at exactly window_lookahead_days) are also considered if they
+    # happen to already be within the release window.
+    prepared_early_released = _release_prepared_early_orders(db, config, today)
+
     scan_run.finished_at = datetime.now(UTC)
     scan_run.status = ScanRunStatus.COMPLETED.value
     scan_run.employees_scanned = employees_scanned
@@ -374,5 +437,6 @@ def run_daily_scan(
         "exceptions": exceptions,
         "ineligible_skipped": ineligible_skipped,
         "pre_launch_skipped": pre_launch_skipped,
+        "prepared_early_released": prepared_early_released,
         "errors": errors,
     }

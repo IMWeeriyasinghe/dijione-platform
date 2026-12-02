@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # Year-independent sanity window for the operational start date: within a
 # year either side of today (works in any year without code changes).
@@ -11,6 +11,8 @@ MAX_SUPPLIER_LEAD_TIME_DAYS = 60
 MAX_ALERT_RECIPIENTS = 20
 MIN_ORDER_CREATION_WINDOW_DAYS = 1
 MAX_ORDER_CREATION_WINDOW_DAYS = 90
+MIN_SUPPLIER_RELEASE_WINDOW_DAYS = 1
+MAX_SUPPLIER_RELEASE_WINDOW_DAYS = 60
 
 
 class DetectionConfigRead(BaseModel):
@@ -33,6 +35,7 @@ class DetectionConfigRead(BaseModel):
     clean_start_applied_by: int | None = None
     clean_start_excluded_count: int | None = None
     clean_start_first_eligible: date | None = None
+    supplier_release_window_days: int = 14
     ops_alert_recipients: str | None = None
     updated_by: int | None
 
@@ -51,6 +54,9 @@ class DetectionConfigUpdate(BaseModel):
     auto_release_enabled: bool | None = None
     operational_start_date: date | None = None
     supplier_lead_time_days: int | None = Field(default=None, ge=0, le=MAX_SUPPLIER_LEAD_TIME_DAYS)
+    supplier_release_window_days: int | None = Field(
+        default=None, ge=MIN_SUPPLIER_RELEASE_WINDOW_DAYS, le=MAX_SUPPLIER_RELEASE_WINDOW_DAYS
+    )
     # P&C operational alert recipients (comma/semicolon/newline separated).
     ops_alert_recipients: str | None = Field(default=None, max_length=4000)
 
@@ -81,6 +87,18 @@ class DetectionConfigUpdate(BaseModel):
                 f"Operational start date must be within {OPERATIONAL_START_WINDOW_DAYS} days of today"
             )
         return value
+
+    @model_validator(mode="after")
+    def _preparation_at_least_release(self) -> DetectionConfigUpdate:
+        prep = self.window_lookahead_days
+        release = self.supplier_release_window_days
+        if prep is not None and release is not None and prep < release:
+            raise ValueError(
+                f"Order Preparation Window ({prep} days) must be greater than or equal to "
+                f"the Supplier Release Window ({release} days) so that orders exist before "
+                "the release window opens."
+            )
+        return self
 
 
 class CleanStartPreview(BaseModel):

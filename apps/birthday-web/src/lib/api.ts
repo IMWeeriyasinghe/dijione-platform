@@ -311,6 +311,7 @@ export type DetectionConfig = {
   urgent_threshold_days: number;
   window_lookback_days: number;
   window_lookahead_days: number;
+  supplier_release_window_days: number;
   default_quantity: number;
   verify_buffer_days: number;
   acknowledgement_sla_hours: number;

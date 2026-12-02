@@ -18,7 +18,7 @@ def _create_order(api_client, headers, employee_id="emp-appr-1"):
         "employee_number": employee_id.replace("emp-appr-", "9000"),
         "employee_name": "Approval Test",
         "employee_email": "approval.test@example.com",
-        "birthday_date": str(date.today() + timedelta(days=20)),
+        "birthday_date": str(date.today() + timedelta(days=10)),
         "office_location": "Colombo",
     }
     return api_client.post("/api/birthday/orders", json=payload, headers=headers).json()
