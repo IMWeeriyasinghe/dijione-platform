@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_atwork_permission
+from app.core.config import get_settings
 from app.core.constants import PERM_ATTENDANCE_READ_OWN, PERM_ATTENDANCE_RECORD_OWN, STATUS_OPEN
 from app.core.errors import AttendanceError
 from app.db.session import get_db
@@ -18,6 +19,7 @@ from app.schemas.attendance import (
     CheckInIn,
     DayTotalsOut,
     HistoryOut,
+    PendingSessionOut,
     PolicyOut,
     SessionOut,
     StatusOut,
@@ -27,6 +29,7 @@ from app.schemas.attendance import (
 from app.services.attendance_policy import AttendancePolicy, get_policy
 from app.services.attendance_service import AttendanceService, Clock, open_break, system_clock
 from app.services.employee_directory import remember_employee
+from app.services.pending_sessions import is_previous_workday, pending_sessions
 from app.services.time_accounting import Totals, is_unverified, session_totals
 
 router = APIRouter(prefix="/api/atwork/attendance", tags=["attendance"])
@@ -112,11 +115,29 @@ def policy(_claims: AuthClaims = Depends(can_read), service: AttendanceService =
 def status(claims: AuthClaims = Depends(can_read), service: AttendanceService = Depends(get_service)) -> StatusOut:
     now = service.now()
     session = service.current(claims.user_id)
+    pending = pending_sessions(service.db, claims.user_id)
+    previous_open = (
+        session is not None
+        and get_settings().pending_sessions_enabled
+        and is_previous_workday(session, service.local_date(now), service.policy.zone)
+    )
     return StatusOut(
         state=_state(session),
         server_time=now,
         time_zone=service.policy.business_time_zone,
         session=_session(session, now, service.policy.unverified_after_seconds) if session else None,
+        pending_sessions=[
+            PendingSessionOut(
+                session_id=item.session.id,
+                work_mode=item.session.work_mode,
+                check_in_at=item.session.check_in_at,
+                pending_since=item.session.pending_correction_at,
+                correction_state="NEEDS_RESUBMIT" if item.needs_resubmit else "PENDING",
+                correction_id=item.live_correction_id,
+            )
+            for item in pending
+        ],
+        previous_session_check_out_available=previous_open,
     )
 
 

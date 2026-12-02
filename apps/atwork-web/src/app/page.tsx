@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button, Card, EmptyState, LoadingState, PageHeader, StatusBadge } from "@dijione/design-system";
 import { AlertTriangle, Coffee, LogIn, LogOut, Play } from "lucide-react";
 import { CheckoutDialog } from "@/components/checkout-dialog";
+import { PreviousWorkday } from "@/components/previous-workday";
 import { DayHeading, Notice, OfflineBanner, Page, QueryError, RequirePermission, SessionRow, TotalsCards } from "@/components/ui";
 import type { Session, Today, WorkMode } from "@/lib/api";
 import { ALL_WORK_MODES, duration, localDate, time, WORK_MODE_LABEL, type TimeFormat } from "@/lib/format";
@@ -131,6 +132,7 @@ function TodayScreen() {
       <PageHeader title="Today" description={`Times are shown in ${status.data.time_zone}.`} action={<StatusBadge status={state === "NOT_CHECKED_IN" ? "NOT_STARTED" : state === "WORKING" ? "ACTIVE" : "ON_HOLD"} label={state === "NOT_CHECKED_IN" ? "Not checked in" : state === "WORKING" ? "Working" : "On break"} />} />
       <OfflineBanner />
       {(status.isError || today.isError) && <Notice tone="info" action={<Button size="sm" variant="secondary" onClick={() => { status.refetch(); today.refetch(); }}>Refresh</Button>}>We could not refresh your attendance. The details below may be out of date.</Notice>}
+      <PreviousWorkday status={status.data} format={format} serverNow={serverNow} />
       {action.notice && <Notice tone={action.notice.tone} action={action.retryable ? <Button size="sm" variant="secondary" disabled={disabled} onClick={action.retry}>Retry</Button> : undefined}>{action.notice.text}</Notice>}
 
       {session && policy.data && totals && totals.gross >= policy.data.missed_checkout_hours * 3600 && (

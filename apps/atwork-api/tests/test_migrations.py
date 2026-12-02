@@ -31,7 +31,7 @@ def alembic(url, *args):
 def test_upgrade_constraints_downgrade_and_reupgrade(tmp_path):
     url = f"sqlite:///{tmp_path / 'migration.db'}"
     heads = alembic(url, "heads")
-    assert heads.stdout.split() == ["0005_atwork_bp_role", "(head)"]
+    assert heads.stdout.split() == ["0006_atwork_pending_sessions", "(head)"]
     up = alembic(url, "upgrade", "head")
     assert up.returncode == 0, up.stderr
     engine = create_engine(url)
@@ -68,4 +68,29 @@ def test_upgrade_constraints_downgrade_and_reupgrade(tmp_path):
     down = alembic(url, "downgrade", "base")
     assert down.returncode == 0, down.stderr
     assert not TABLES & set(inspect(create_engine(url)).get_table_names())
+    assert alembic(url, "upgrade", "head").returncode == 0
+
+
+def test_pending_sessions_migration_refuses_downgrade_while_sessions_await_a_correction(tmp_path):
+    url = f"sqlite:///{tmp_path / 'pending.db'}"
+    assert alembic(url, "upgrade", "head").returncode == 0
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO attendance_sessions (id, platform_user_id, work_mode, status, check_in_at,"
+                " pending_correction_at, time_zone, check_in_request_id, created_by_user_id, updated_by_user_id,"
+                " version, created_at, updated_at) VALUES ('p1', 1, 'OFFICE', 'PENDING_CORRECTION', '2026-11-09',"
+                " '2026-11-10', 'Asia/Colombo', 'p1', 1, 1, 1, '2026-11-09', '2026-11-09')"
+            )
+        )
+        # A pending session can never carry an official check-out.
+        with pytest.raises(IntegrityError):
+            with conn.begin_nested():
+                conn.execute(text("UPDATE attendance_sessions SET check_out_at = '2026-11-10' WHERE id = 'p1'"))
+    down = alembic(url, "downgrade", "0005_atwork_bp_role")
+    assert down.returncode != 0 and "awaiting a correction" in down.stderr
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE attendance_sessions SET status = 'OPEN', pending_correction_at = NULL"))
+    assert alembic(url, "downgrade", "0005_atwork_bp_role").returncode == 0
     assert alembic(url, "upgrade", "head").returncode == 0

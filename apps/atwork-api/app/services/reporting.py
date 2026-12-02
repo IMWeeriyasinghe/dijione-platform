@@ -11,7 +11,7 @@ from openpyxl.utils import get_column_letter
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.core.constants import STATUS_OPEN
+from app.core.constants import STATUS_OPEN, STATUS_PENDING_CORRECTION
 from app.core.errors import AttendanceError
 from app.models.attendance import AttendanceSession
 from app.models.corrections import CorrectionRequest
@@ -131,7 +131,9 @@ class Reporting:
     def missed_checkouts(self, flt: ReportFilter | None = None) -> list[dict]:
         """Open sessions past the threshold. Flagged only: nothing is closed."""
         cutoff = self.now - timedelta(hours=self.policy.missed_checkout_hours)
-        stmt = select(AttendanceSession).where(AttendanceSession.status == STATUS_OPEN, AttendanceSession.check_in_at <= cutoff)
+        stmt = select(AttendanceSession).where(
+            AttendanceSession.status.in_((STATUS_OPEN, STATUS_PENDING_CORRECTION)), AttendanceSession.check_in_at <= cutoff
+        )
         if flt is not None:
             checked_range(flt.date_from, flt.date_to)
             zone = self.policy.zone
@@ -151,8 +153,10 @@ class Reporting:
                 "employee_name": display_name(names, s.platform_user_id),
                 "work_mode": s.work_mode,
                 "check_in_at": s.check_in_at,
-                "open_seconds": int((self.now - s.check_in_at).total_seconds()),
-                "break_open": any(b.ended_at is None for b in s.breaks),
+                # A session awaiting a correction stopped counting when it became pending.
+                "open_seconds": int(((s.pending_correction_at or self.now) - s.check_in_at).total_seconds()),
+                "break_open": s.status == STATUS_OPEN and any(b.ended_at is None for b in s.breaks),
+                "status": s.status,
             }
             for s in sessions
         ]
@@ -249,7 +253,7 @@ class Reporting:
                 )
             return head, rows
         if report == "missed_checkouts":
-            head = ["Employee", "User ID", "Work mode", "Work date", "Check-in date/time", "Open hours", "Break open"]
+            head = ["Employee", "User ID", "Work mode", "Work date", "Check-in date/time", "Open hours", "Break open", "Status"]
             rows = [
                 [
                     r["employee_name"],
@@ -259,6 +263,7 @@ class Reporting:
                     self.local(r["check_in_at"]),
                     hours(r["open_seconds"]),
                     "Yes" if r["break_open"] else "No",
+                    "Awaiting correction" if r["status"] == STATUS_PENDING_CORRECTION else "Open",
                 ]
                 for r in self.missed_checkouts(flt)
             ]

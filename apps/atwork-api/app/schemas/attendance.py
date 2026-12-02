@@ -46,11 +46,27 @@ class SessionOut(BaseModel):
     elapsed_seconds: int = 0
 
 
+class PendingSessionOut(BaseModel):
+    """A previous workday whose check-out awaits a correction. No hours are counted for it."""
+
+    session_id: str
+    work_mode: WorkMode
+    check_in_at: datetime
+    pending_since: datetime
+    # PENDING: a correction is waiting for review. NEEDS_RESUBMIT: it was rejected or
+    # withdrawn, so the employee must send a new check-out request before checking in.
+    correction_state: Literal["PENDING", "NEEDS_RESUBMIT"]
+    correction_id: str | None
+
+
 class StatusOut(BaseModel):
     state: Literal["NOT_CHECKED_IN", "WORKING", "ON_BREAK"]
     server_time: datetime
     time_zone: str
     session: SessionOut | None
+    pending_sessions: list[PendingSessionOut] = []
+    # True when an earlier day's open session can be finished by a check-out request.
+    previous_session_check_out_available: bool = False
 
 
 class ActionOut(BaseModel):

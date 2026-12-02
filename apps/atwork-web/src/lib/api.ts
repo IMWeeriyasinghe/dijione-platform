@@ -41,14 +41,21 @@ export type Totals = { gross_seconds: number; break_seconds: number; net_seconds
 export type DayTotals = Totals & { date: string };
 export type Break = { id: string; started_at: string; ended_at: string | null };
 export type Session = {
-  id: string; work_mode: WorkMode; status: "OPEN" | "COMPLETED"; check_in_at: string; check_out_at: string | null;
+  id: string; work_mode: WorkMode; status: "OPEN" | "PENDING_CORRECTION" | "COMPLETED"; check_in_at: string; check_out_at: string | null;
   time_zone: string; origin: string; correction_count: number; breaks: Break[]; totals: Totals;
   /** Longer than the missed check-out threshold and not yet confirmed by Management.
    * Its totals then count nothing; the raw duration is elapsed_seconds. */
   unverified?: boolean;
   elapsed_seconds?: number;
 };
-export type Status = { state: AttendanceState; server_time: string; time_zone: string; session: Session | null };
+export type PendingSession = {
+  session_id: string; work_mode: WorkMode; check_in_at: string; pending_since: string;
+  correction_state: "PENDING" | "NEEDS_RESUBMIT"; correction_id: string | null;
+};
+export type Status = {
+  state: AttendanceState; server_time: string; time_zone: string; session: Session | null;
+  pending_sessions?: PendingSession[]; previous_session_check_out_available?: boolean;
+};
 export type ActionResult = { replayed: boolean; state: AttendanceState; server_time: string; session: Session };
 export type Today = { date: string; time_zone: string; server_time: string; session_count: number; totals: Totals; sessions: Session[] };
 export type History = {
@@ -79,7 +86,7 @@ export type CorrectionInput = {
 export type LiveEmployee = { platform_user_id: number; employee_name: string; state: "WORKING" | "ON_BREAK"; session: Session; overdue: boolean };
 export type MissedCheckout = {
   session_id: string; platform_user_id: number; employee_name: string; work_mode: WorkMode;
-  check_in_at: string; open_seconds: number; break_open: boolean;
+  check_in_at: string; open_seconds: number; break_open: boolean; status?: "OPEN" | "PENDING_CORRECTION";
 };
 export type Overview = {
   date: string; time_zone: string; server_time: string; working_count: number; on_break_count: number;
@@ -196,6 +203,7 @@ const MESSAGES: Record<string, string> = {
   SESSION_OVERLAP: "These times overlap another attendance session.",
   CORRECTION_STALE: "The session changed after this request was made. Reject it and ask the employee for a new one.",
   CORRECTION_NOT_PENDING: "This request has already been decided or withdrawn.",
+  PREVIOUS_SESSION_UNRESOLVED: "Finish your previous workday first: send a new check-out request for it.",
   SELF_DECISION_FORBIDDEN: "You cannot decide a correction to your own attendance.",
   SETTINGS_CONFLICT: "Someone else changed the settings. Reload them and try again.",
 };
