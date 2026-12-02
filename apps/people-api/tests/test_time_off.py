@@ -203,7 +203,8 @@ def test_http_create_posts_once_with_the_documented_body_and_maps_failures():
                        "employeeNote": "note"}
     assert "status" not in payload  # BambooHR creates it as REQUESTED; we never send a status
 
-    for status, exc in ((422, TimeOffRejected), (403, TimeOffRejected), (500, TimeOffOutcomeUnknown)):
+    for status, exc in ((422, TimeOffRejected), (403, TimeOffRejected), (409, TimeOffOutcomeUnknown),
+                        (500, TimeOffOutcomeUnknown), (202, TimeOffOutcomeUnknown)):
         client._http = httpx.Client(base_url="https://x/api/v1", transport=httpx.MockTransport(
             lambda req, s=status: httpx.Response(s, json={})))
         with pytest.raises(exc):
@@ -217,6 +218,10 @@ def test_http_create_posts_once_with_the_documented_body_and_maps_failures():
         client.create_request("42", "77", D1, D2, [(D1, 8.0)], None)
     with pytest.raises(TimeOffRejected):
         client.create_request("../42", "77", D1, D2, [(D1, 8.0)], None)
+    client._http = httpx.Client(base_url="https://x/api/v1", transport=httpx.MockTransport(
+        lambda req: httpx.Response(201, content=b"not json")))
+    with pytest.raises(TimeOffOutcomeUnknown):  # created, but we can't read which request it was
+        client.create_request("42", "77", D1, D2, [(D1, 8.0)], None)
 
 
 def test_http_client_never_follows_redirects(monkeypatch):
