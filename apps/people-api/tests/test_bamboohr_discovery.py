@@ -584,3 +584,94 @@ def test_setting_names_falls_back_to_the_gateway_host(monkeypatch, capsys, http_
     report = json.loads(capsys.readouterr().out)
     assert report["host"] == "gateway" and report["fields"][0]["name"] == "Shift"
     assert not {p for _, _, p, _ in seen} & tool.RECORD_PATHS
+
+
+# --- Pattern values (owner-approved) --------------------------------------------
+
+
+def pattern_rows(groups: dict[str, int], start: int = 0, key: str = "customWorkPattern1") -> list[dict]:
+    rows, n = [], start
+    for value, count in groups.items():
+        for _ in range(count):
+            n += 1
+            rows.append({"id": f"row{n}", "employeeId": f"{PERSON}{n}", key: value, "customPublicHolidayCalendar": "AU"})
+    return rows
+
+
+def pattern_report(rows) -> dict:
+    page = httpx.MockTransport(lambda _r: httpx.Response(200, json=rows))
+    return tool.pattern_values(tool.Reader("company", SUB, KEY, transport=page))
+
+
+def test_pattern_values_prints_only_common_values_with_coarse_counts():
+    rows = pattern_rows({"Mon-Fri 09:00-17:30 Australia/Brisbane": 25, "US Evening": 5, PERSON: 2, "Rare": 1})
+    report = pattern_report(rows)
+    assert report["work_pattern"] == {
+        "Mon-Fri 09:00-17:30 Australia/Brisbane": "20-99",
+        "OTHER": "<5",
+        "US Evening": "5-19",
+    }
+    assert report["holiday_calendar"] == {"AU": "20-99"}
+    assert report["employees_with_rows"] == "20-99"
+    text = json.dumps(report)
+    assert PERSON not in text and "Rare" not in text and "row1" not in text
+
+
+def test_pattern_values_counts_employees_not_rows():
+    rows = pattern_rows({"Weekdays": 3})
+    rows += [dict(r, id=r["id"] + "b") for r in rows]  # each employee has the value twice
+    report = pattern_report(rows)
+    assert report["work_pattern"] == {"OTHER": "<5"}
+    assert report["employees_with_several_rows"] == "<5"
+
+
+def test_pattern_values_accepts_field_id_keys_and_cleans_values():
+    rows = pattern_rows({"Shift‮ A\n": 6}, key="4590")
+    report = pattern_report(rows)
+    assert report["work_pattern"] == {"Shift A": "5-19"}
+    assert "4590" in report["keys_found"]
+
+
+@pytest.mark.parametrize("body", [{"data": PERSON}, PERSON, [PERSON], None])
+def test_pattern_values_unexpected_shapes_print_only_a_code(monkeypatch, capsys, http_loggers, body):
+    real = tool.Reader
+    page = httpx.MockTransport(lambda _r: httpx.Response(200, json=body))
+    monkeypatch.setattr(tool, "get_settings", settings)
+    monkeypatch.setattr(tool, "Reader", lambda h, s, k: real(h, s, k, transport=page))
+    assert tool.main(["--pattern-values"]) == 0
+    out = capsys.readouterr().out
+    assert json.loads(out)["pattern_values"]["status"] != "OK" and PERSON not in out
+
+
+def test_pattern_values_reads_one_fixed_path_on_the_company_host(monkeypatch, capsys, http_loggers):
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, str(request.url)))
+        return httpx.Response(200, json=pattern_rows({"Weekdays": 6}))
+
+    real = tool.Reader
+    monkeypatch.setattr(tool, "get_settings", settings)
+    monkeypatch.setattr(tool, "Reader", lambda h, s, k: real(h, s, k, transport=httpx.MockTransport(handler)))
+    assert tool.main(["--pattern-values"]) == 0
+    assert seen == [("GET", f"https://{SUB}.bamboohr.com/api/v1/employees/all/tables/customWorkPattern")]
+    out = capsys.readouterr()
+    for secret in (KEY, SUB, PERSON):
+        assert secret not in out.out + out.err
+
+
+@pytest.mark.parametrize("env", ["uat", "prod", ""])
+def test_pattern_values_runs_only_in_dev(monkeypatch, capsys, http_loggers, env):
+    def refuse(*_a, **_k):
+        raise AssertionError("no reader outside DEV")
+
+    monkeypatch.setattr(tool, "get_settings", lambda: settings(app_env=env))
+    monkeypatch.setattr(tool, "Reader", refuse)
+    assert tool.main(["--pattern-values"]) == 1
+    assert json.loads(capsys.readouterr().out) == {"status": "PATTERN_VALUES_DEV_ONLY"}
+
+
+def test_the_default_report_never_reads_the_pattern_table():
+    seen = []
+    run(seen=seen)
+    assert "employees/all/tables/customWorkPattern" not in {p for _, _, p, _ in seen}
