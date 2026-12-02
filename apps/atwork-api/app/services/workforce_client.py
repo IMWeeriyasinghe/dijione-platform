@@ -89,3 +89,21 @@ def resolve_client_for_users(db: Session, user_ids: set[int]) -> dict[int, str]:
     emails = {uid: (row.email or "").strip().lower() for uid, row in employee_names(db, set(user_ids)).items()}
     clients = _clients_by_email({email for email in emails.values() if email})
     return {uid: clients.get(emails.get(uid, ""), UNASSIGNED) for uid in user_ids}
+
+
+def work_schedules(emails: list[str]) -> list[dict]:
+    """Work pattern facts per uniquely matched email, in batches of 500. Never cached."""
+    out: list[dict] = []
+    for i in range(0, len(emails), 500):
+        batch = emails[i : i + 500]
+        out.extend(_read("work schedules", lambda c, b=batch: c.work_schedules(b)))
+    return out
+
+
+def calendar(bamboohr_ids: list[str], date_from: str, date_to: str) -> list[dict]:
+    """Holiday coverage and holiday / approved-leave days per employee, in batches of 500."""
+    out: list[dict] = []
+    for i in range(0, len(bamboohr_ids), 500):
+        batch = bamboohr_ids[i : i + 500]
+        out.extend(_read("calendar", lambda c, b=batch: c.calendar(b, date_from, date_to)))
+    return out

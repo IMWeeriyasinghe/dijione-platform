@@ -31,7 +31,7 @@ def alembic(url, *args):
 def test_upgrade_constraints_downgrade_and_reupgrade(tmp_path):
     url = f"sqlite:///{tmp_path / 'migration.db'}"
     heads = alembic(url, "heads")
-    assert heads.stdout.split() == ["0006_atwork_pending_sessions", "(head)"]
+    assert heads.stdout.split() == ["0007_atwork_schedules", "(head)"]
     up = alembic(url, "upgrade", "head")
     assert up.returncode == 0, up.stderr
     engine = create_engine(url)

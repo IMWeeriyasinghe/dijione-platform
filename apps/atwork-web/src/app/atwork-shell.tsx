@@ -4,7 +4,7 @@ import { AppShell, AuthGate, EmptyState, ErrorState, LoadingState, VersionFooter
 import type { NavSection } from "@dijione/design-system";
 
 type NavItem = NavSection["items"][number];
-import { BarChart3, CalendarClock, ClipboardCheck, FilePenLine, History, KeyRound, PieChart, ScrollText, Settings, ShieldCheck, Users } from "lucide-react";
+import { BarChart3, CalendarClock, ClipboardCheck, FilePenLine, History, KeyRound, PieChart, ScrollText, Settings, ShieldCheck, Users, Plane } from "lucide-react";
 import { canFullyManage, canManage, hasPermission, PERM, useAtworkScope, type AtworkScope } from "@/lib/atwork-scope";
 
 export function buildSections(scope: AtworkScope | null): NavSection[] {
@@ -15,6 +15,7 @@ export function buildSections(scope: AtworkScope | null): NavSection[] {
     mine.push({ label: "My Time", href: "/attendance", icon: History });
   }
   if (can(PERM.REQUEST_OWN)) mine.push({ label: "My Requests", href: "/requests", icon: FilePenLine });
+  if (can(PERM.RECORD_OWN)) mine.push({ label: "On Leave", href: "/leave", icon: Plane });
   const sections: NavSection[] = mine.length ? [{ items: mine }] : [];
   const hasMgmtAccess = can(PERM.MANAGEMENT) || can(PERM.BP_ACCESS);
   if (hasMgmtAccess) {

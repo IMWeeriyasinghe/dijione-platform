@@ -40,6 +40,8 @@ ROUTE_POLICY: dict[str, str] = {
     "GET /api/atwork/management/bp/{bp_user_id}/scope": SENSITIVE,
     "POST /api/atwork/management/bp/{bp_user_id}/scope": SENSITIVE,
     "DELETE /api/atwork/management/bp/{bp_user_id}/scope/{employee_user_id}": SENSITIVE,
+    "GET /api/atwork/management/reports/late-missing": SENSITIVE,
+    "POST /api/atwork/attendance/leave-requests": SENSITIVE,
     # --- OWN (6)
     "POST /api/atwork/attendance/breaks/end": OWN,
     "POST /api/atwork/attendance/breaks/start": OWN,
@@ -53,6 +55,8 @@ ROUTE_POLICY: dict[str, str] = {
     "GET /api/atwork/attendance/sessions/{session_id}": READ,
     "GET /api/atwork/attendance/status": READ,
     "GET /api/atwork/attendance/today": READ,
+    "GET /api/atwork/attendance/schedule": READ,
+    "GET /api/atwork/attendance/leave/options": READ,
     "GET /api/atwork/corrections": READ,
     "GET /api/atwork/corrections/{request_id}": READ,
     "GET /api/atwork/management/access": READ,

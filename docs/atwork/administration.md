@@ -100,3 +100,39 @@ record that `atwork-api` image as the rollback floor, then turn the setting on. 
 pending session exists, never deploy `atwork-api` older than that floor (it would count
 pending time as worked), and never edit those rows to allow a rollback. The migration's
 downgrade refuses while pending sessions exist.
+
+## Schedules, late check-ins and leave (DEV)
+
+DijiAtWork reads each employee's expected shift from BambooHR through People API (Work Pattern
+text, Public Holiday Calendar, holidays and approved leave) and keeps a dated snapshot per
+employee and work date (migration `0007_atwork_schedules`). Pages read only the snapshot.
+
+- **Refresh.** The existing notification job refreshes today's and tomorrow's snapshots for
+  employees who have used DijiAtWork, matched by work email (unique match in People API). If
+  People API is down, snapshots are left as they are.
+- **Shift.** `Mon - Fri, 09:00 AM - 05:00 PM | AEST` → weekdays, start and end. The time zone
+  comes from the holiday calendar (Sri Lankan → Asia/Colombo, Australian | QLD →
+  Australia/Brisbane, and so on); the label is only a cross-check. "Australian | National" has
+  no state, so no zone.
+- **Schedule unavailable** (never late, missing or reminded): no matching BambooHR record, not
+  employed that day, no or several Work Patterns, unreadable pattern, zone mismatch, unknown
+  calendar, holidays or leave not synced in the last 36 hours, a holiday whose audience can't be
+  resolved, part-day leave (BambooHR gives no times), or a shift on a daylight-saving change.
+- **Freezing.** A snapshot freezes when its shift starts, with the grace period in force then.
+  Later changes in BambooHR or Settings never make someone late retroactively. A shift that had
+  already started when first seen gets no snapshot.
+- **Late.** `check-in − expected start > grace`. Exactly at the grace period is on time. Late
+  minutes are whole minutes since the start. The first check-in from 4 hours before the start
+  to the end of the shift counts. Grace is in Settings (0–60 minutes, default 5).
+- **Report.** Reports → *Late & Missing Check-ins*: one row per scheduled day with its result,
+  shift, zone, expected start, check-in, late minutes and reason. Filters (dates, employee,
+  client, result) and BP scope apply equally on screen, in CSV and in Excel.
+- **Overview.** Today's scheduled, on time, late, not checked in, on leave and open past shift end.
+- **Reminders** (in-app). Off until `SCHEDULE_REMINDERS_START_AT` (an ISO UTC time) is set on
+  `atwork-api`; only shifts starting after it qualify. *Not checked in* goes out after the grace
+  period until 2 hours after the start (or the shift end). *Shift ended* goes out once after the
+  shift ends if still checked in, unless a stage 2/3 missed check-out reminder was already sent;
+  the 10-hour stage 1 reminder is skipped for those sessions. **Nothing checks anyone out.**
+- **On Leave.** The page explains how leave works. Sending leave requests to BambooHR is **not
+  enabled**: the API validates and always refuses, and stores nothing. Approved leave from
+  BambooHR is used automatically.
