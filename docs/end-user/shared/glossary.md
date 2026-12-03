@@ -58,3 +58,5 @@ Plain-English definitions of terms used across the DijiOne manuals. The applicat
 | **Unverified time** *(DijiAtWork)* | Time from a too-long session; not counted until confirmed. |
 | **Work mode** *(DijiAtWork)* | Office, Remote or Client Site. |
 | **ZKBioTime ID** *(Diji On-site)* | The ID a fingerprint terminal uses for a person. |
+| **Active request** *(DijiTalentFlow)* | An Approved or In Progress request whose Lever posting is still open. Active Requests, Active Applications and Offers in Progress count only active requests. |
+| **Sync status** *(DijiTalentFlow)* | The state of the latest Lever sync and DijiTalentFlow update: Syncing, Up to date, Delayed, Partially failed, Failed or Status unavailable. |

@@ -6,12 +6,12 @@
 |---|---|
 | Document title | DijiTalentFlow: User Manual |
 | Document purpose | Explains how Dijital Team staff run talent requests from Lever postings and control what clients see, and how client contacts use the Client Talent Review Workspace. |
-| Document version | 1.6 |
+| Document version | 1.7 |
 | Publication date | 3 December 2026 |
 | Document status | Final. No formal review or approval process applies to these manuals. Hosted UAT verification was not performed (see section K). |
-| Application version | DijiTalentFlow: Talent Acquisition Workspace v1.5.0 (`talent-web`), Client Talent Review Workspace v1.1.0 (`talentflow-portal-web`) |
+| Application version | DijiTalentFlow: Talent Acquisition Workspace v1.6.0 (`talent-web`), Client Talent Review Workspace v1.1.0 (`talentflow-portal-web`) |
 | Platform name | DijiOne by Dijital Team |
-| Release reference | Pull request #243 (`fix/talent-otp-security`): email verification codes for client access links, Copy link and link remediation |
+| Release reference | Pull request #243 (verification codes, Copy link) and pull request #244 (`fix/lever-sync`: Lever sync reliability, end-to-end sync status, active-work counts) |
 | Solutions Architect & Development Engineer | Madushanka Weeriyasinghe |
 | Business owner | Dijital Team |
 | Document owner | Madushanka Weeriyasinghe |
@@ -31,7 +31,8 @@ Dates are the dates of the documentation commits in the repository; all revision
 | 1.3 | 15 November 2026 | Final quality pass: redesigned and split diagrams, annotated close-ups, PDF contents with page numbers, role screens, supplier and client explanations, implementation-checked corrections. (documentation commit `7171c00`) | Madushanka Weeriyasinghe | No formal review |
 | 1.4 | 15 November 2026 | Document control and revision history added; information classification and distribution stated; footer shows version and classification. (documentation commit `41923a1`) | Madushanka Weeriyasinghe | No formal review |
 | 1.5 | 15 November 2026 | Document control corrected: confirmed Solutions Architect & Development Engineer, business owner and document owner; review and approval fields removed (no formal review process applies); standard hyphens used throughout. (documentation commit on `docs/end-user-manuals`) | Madushanka Weeriyasinghe | No formal review |
-| 1.6 | 3 December 2026 | Client access links: mandatory recipient email, emailed 6-digit verification code on every sign-in, Copy link, remediation of links without a recipient, session behaviour, security guidance and troubleshooting; new and replaced screenshots; access-link lifecycle and verification diagrams. (this revision) | Madushanka Weeriyasinghe | No formal review |
+| 1.6 | 3 December 2026 | Client access links: mandatory recipient email, emailed 6-digit verification code on every sign-in, Copy link, remediation of links without a recipient, session behaviour, security guidance and troubleshooting; new and replaced screenshots; access-link lifecycle and verification diagrams. (documentation commit `ab17ae0`) | Madushanka Weeriyasinghe | No formal review |
+| 1.7 | 3 December 2026 | Recruitment data panel: end-to-end sync states (Syncing, Up to date, Delayed, Partially failed, Failed, Status unavailable) and what to do, the out-of-date warning, precise meaning of Active requests, Active applications and Offers in progress; troubleshooting and known limitations. (this revision) | Madushanka Weeriyasinghe | No formal review |
 
 **DijiTalentFlow by Dijital Team**: talent operations and client recruitment visibility.
 
@@ -191,8 +192,42 @@ The top bar reads **Talent Acquisition Workspace**.
 
 ![Operations Dashboard after a sync](screenshots/03-dashboard-synced.png)
 
-- **Recruitment data (Lever)** panel: **Last synced** (for example "just now"), a status (**Up to date**, **Syncing**, **Last sync failed**, **Last sync incomplete**, **Not yet synced** or **Sync status unavailable**), the exact time of the last successful sync, the schedule ("every 6 h") and **Sync now**.
-- Tiles: **Clients**, **Active Requests**, **Active Applications**, **Interviews Scheduled**, **Offers in Progress**. Select a tile to open the matching list.
+- **Recruitment data (Lever)** panel: **Last successful sync** (for example "2 hours ago"), a status, the exact time, the schedule ("every 6 h") and **Sync now**. The time is when the data now in DijiTalentFlow was read from Lever **and** applied to DijiTalentFlow, not when a sync was requested. See [Sync status](#sync-status).
+- Tiles: **Clients**, **Active Requests**, **Active Applications**, **Interviews Scheduled**, **Offers in Progress**. Select a tile to open the matching list. The note under the tiles states what "active" means (see [What the counts mean](#what-the-counts-mean)).
+
+![What the active counts mean](screenshots/09-dashboard-active-definition.png)
+
+#### Sync status
+
+DijiTalentFlow reads Lever automatically every 6 hours (00:00, 06:00, 12:00 and 18:00 UTC) and applies the changes about 15 minutes later.
+
+| Status | Meaning | What to do |
+|---|---|---|
+| **Syncing** | Lever is being read now. A full read can take more than an hour. | Nothing. The counts update when it finishes. |
+| **Up to date** | The last read from Lever and the update of DijiTalentFlow both completed, within the last 7 hours. | Nothing. |
+| **Delayed** | No complete sync in the last 7 hours, or the last one has not been fully applied yet. | Wait for the next scheduled sync, or select **Sync now**. If it stays Delayed for a day, tell a TA Manager. |
+| **Partially failed** | The last sync or update finished only part of the work. What was read is kept; the rest is picked up next time. | Usually clears at the next sync. If it repeats, tell a TA Manager. |
+| **Failed** | The last sync or update did not complete. The earlier data is kept. | Try **Sync now** later; tell a TA Manager if it persists. |
+| **Status unavailable** | DijiTalentFlow cannot reach the recruitment service. | Try again later; tell a TA Manager if it persists. |
+
+![Up to date](screenshots/06-sync-up-to-date.png)
+
+When the data is more than 7 hours old, an amber warning appears under the status: "Recruitment data may be out of date: the last complete sync from Lever was over 7 hours ago. Figures below reflect Lever as of that time." Treat the figures as a snapshot of that time.
+
+![Delayed, with the out-of-date warning](screenshots/07-sync-delayed-stale.png)
+![Failed](screenshots/08-sync-failed.png)
+
+#### What the counts mean
+
+An **active request** is a request that is **Approved** or **In Progress** and whose Lever posting is still open (not closed and not archived in Lever).
+
+| Tile | Counts |
+|---|---|
+| **Active Requests** | Active requests for clients in your client scope. |
+| **Active Applications** | Applications on active requests that are still in the running: Active, Shortlisted, Client Review or Offer. |
+| **Offers in Progress** | Applications on active requests that are at the offer stage and still in the running. |
+
+Rejected, hired and withdrawn applications, applications archived in Lever, and applications on closed postings are kept as history but not counted. Lever records the outcome when it archives an opportunity (for example Hired or Withdrew), and DijiTalentFlow copies that outcome at the next sync.
 - **NEEDS ATTENTION — PENDING CUSTOMER SUCCESS REVIEW**: requests waiting for Customer Success review. Because requests come from Lever already approved, this is normally empty ("Nothing pending review").
 - When postings need mapping attention, a link such as "N postings need client mapping review →" appears.
 
@@ -349,7 +384,7 @@ Each level must be switched on for the client to see it. A valid access link giv
 
 **Expected result:** Counts and lists reflect Lever as of the sync time.
 
-**Possible problems:** "Last sync failed" or "Last sync incomplete": the previous good data is kept; wait and try later, or tell a TA Manager. "Not yet synced" appears only in a brand-new environment.
+**Possible problems:** **Failed**, **Partially failed** or **Delayed**: the previous good data is kept; see [Sync status](#sync-status). "No successful sync recorded yet" appears only in a brand-new environment. A manual sync reads all client postings and can take a long time; the status shows **Syncing** until it ends.
 
 ![Dashboard before any sync](screenshots/01-dashboard-not-synced.png)
 
@@ -967,7 +1002,9 @@ Open the second request → **Add Candidate** → choose the existing candidate.
 |---|---|---|
 | "No DijiTalentFlow access" | No DijiTalentFlow role | Ask a Platform Admin. |
 | A client or request I expect is missing | Outside your client scope, or the posting is not mapped | Check **Recruitment Postings**; ask an admin about your scope. |
-| Dashboard says "Last sync failed" / "incomplete" | Lever or the recruitment service had a problem | Earlier data is kept. Try **Sync now** later; tell a TA Manager if it persists. |
+| Dashboard says **Failed** or **Partially failed** | Lever or the recruitment service had a problem, or a sync ran out of time | Earlier data is kept. Try **Sync now** later; tell a TA Manager if it persists. |
+| Dashboard says **Delayed**, with the out-of-date warning | No complete sync in the last 7 hours | Wait for the next scheduled sync or **Sync now**; tell a TA Manager if it lasts a day. |
+| **Active Applications** dropped sharply | Rejected, hired, withdrawn and closed-posting applications are no longer counted (from release 1.6.0) | Expected. They remain as history in **Applications**. |
 | New Lever changes not visible | Next scheduled sync has not run | **Sync now**, or wait (every 6 hours). |
 | Stage or status cannot be edited on a candidate | It comes from Lever ("Synced from Lever") | Change it in Lever. |
 | The client cannot see a candidate | **Client Visible** not ticked, or posting not mapped | Tick it; verify the posting mapping. |

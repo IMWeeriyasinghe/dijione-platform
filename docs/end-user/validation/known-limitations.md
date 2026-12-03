@@ -51,3 +51,10 @@ To be run by someone with UAT access (an administrator plus, ideally, one ordina
 - New and replaced access-link and portal screenshots were taken from the release code running against the local test harness with synthetic data, not from a hosted environment.
 - The visible sender name of the verification email is the display name of the shared mailbox appassistant@dijitalteam.com; it is not set by DijiTalentFlow.
 - On narrower desktop widths the access-link actions wrap, so **Revoke** appears on a second line under **Copy link**, **Extend** and **Regenerate**.
+
+
+## Release 1.6.0 (Lever sync reliability)
+
+- Sync-status screenshots (06–08) were taken from the release code with simulated status responses; the dashboard counts in other screenshots predate the new definition of active work.
+- The first syncs after this release work through the backlog of archived Lever opportunities and may show **Partially failed** until it clears.
+- Active Applications counts applications on active requests only; history is no longer included, so the figure is much lower than before this release.
