@@ -59,6 +59,11 @@ export function TaDashboardView() {
           href={data.offers_in_progress > 0 ? "/applications?status=OFFER" : undefined}
         />
       </div>
+      <p className="-mt-3 mb-6 text-xs text-dt-text-secondary" data-testid="active-definition">
+        Active requests, applications and offers count only approved or in-progress requests whose Lever
+        posting is still open. Rejected, hired, withdrawn and archived applications, and those on closed
+        postings, are kept as history but not counted.
+      </p>
 
       <div className="mb-8 flex items-center justify-between">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-dt-text-secondary">

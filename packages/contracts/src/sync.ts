@@ -31,3 +31,36 @@ export type SourceFreshness = {
   last_successful_sync_at: string | null;
   latest_run: SyncRunSummary | null;
 };
+
+/** End-to-end recruitment data state: Lever ingestion AND the DijiTalentFlow
+ * reconcile that applied it. A request being accepted never counts. */
+export type RecruitmentFreshnessState =
+  | "SYNCING"
+  | "UP_TO_DATE"
+  | "DELAYED"
+  | "PARTIAL"
+  | "FAILED"
+  | "UNAVAILABLE";
+
+/** GET /api/talent/integrations/recruitment/freshness */
+export type RecruitmentFreshness = SourceFreshness & {
+  available: boolean;
+  state: RecruitmentFreshnessState;
+  /** True when the last end-to-end success is older than threshold_hours (or absent). */
+  stale: boolean;
+  threshold_hours: number;
+  /** When the Lever data now in DijiTalentFlow was read from Lever. */
+  last_end_to_end_success_at: string | null;
+  ingestion: {
+    last_success_at: string | null;
+    latest_status: SyncStatus | null;
+    latest_completed_at: string | null;
+  };
+  reconcile: {
+    last_success_at: string | null;
+    last_success_upstream_completed_at: string | null;
+    latest_outcome: "SUCCEEDED" | "PARTIAL" | "FAILED" | null;
+    latest_completed_at: string | null;
+    latest_reasons: string[];
+  };
+};

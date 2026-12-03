@@ -105,7 +105,9 @@ def test_source_down_is_a_safe_noop(db, two_tenant_world, platform_calls):
 
     down = RecruitmentConsumerService(db, client=FakeRecruitmentClient(down=True))
     assert down.refresh_projection_and_reconcile() == {"refreshed": False, "reason": "source_unavailable"}
-    assert down.freshness() == {"available": False, "provider": "LEVER", "last_successful_sync_at": None}
+    body = down.freshness()
+    assert (body["available"], body["provider"], body["last_successful_sync_at"]) == (False, "LEVER", None)
+    assert body["state"] == "UNAVAILABLE"
     # projection is untouched
     assert [r.title for r in db.query(RecruitmentPostingRef).all()] == ["Kept"]
 

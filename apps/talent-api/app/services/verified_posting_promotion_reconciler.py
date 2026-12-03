@@ -52,7 +52,7 @@ from app.repositories.talent_request_repo import TalentRequestRepository
 from app.services.audit_service import AuditService
 from app.services.candidate_service import CandidateService
 from app.services.client_access_service import retire_request, withdraw_request_access
-from app.services.talent_request_service import TalentRequestService
+from app.services.talent_request_service import ACTIVE_APPLICATION_STATUSES, TalentRequestService
 
 logger = logging.getLogger("talent-api.promotion_reconciler")
 
@@ -95,13 +95,15 @@ def _safe_status(status: str | None) -> str:
 
 def _pick_candidacy(rows: list[dict]) -> dict:
     """Deterministic choice when more than one Lever opportunity exists for
-    the same (person, posting) pair: the most-advanced canonical stage,
-    then the most recently synced, then the largest external id — never
-    arbitrary dict/list order, so a re-run always converges on the same
-    row."""
+    the same (person, posting) pair: an open opportunity before an archived
+    one (so a candidate re-opened on a fresh opportunity is active again),
+    then the most-advanced canonical stage, then the most recently synced,
+    then the largest external id — never arbitrary dict/list order, so a
+    re-run always converges on the same row."""
     return max(
         rows,
         key=lambda r: (
+            _safe_status(r.get("status")) in ACTIVE_APPLICATION_STATUSES,
             _stage_rank(r.get("current_stage") or ""),
             r.get("synced_at") or "",
             r.get("external_id") or "",

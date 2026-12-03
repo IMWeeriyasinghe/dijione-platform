@@ -27,6 +27,17 @@ const run = (status: string) => ({
 
 const absolute = () => screen.getByTestId("last-sync-absolute");
 
+function fresh(state: string, at: string | null, extra: Record<string, unknown> = {}) {
+  return {
+    provider: "LEVER", available: state !== "UNAVAILABLE", state, stale: false, threshold_hours: 7,
+    last_end_to_end_success_at: at, last_successful_sync_at: at, latest_run: run("SUCCEEDED"),
+    ingestion: { last_success_at: at, latest_status: "SUCCEEDED", latest_completed_at: at },
+    reconcile: { last_success_at: at, last_success_upstream_completed_at: at, latest_outcome: "SUCCEEDED",
+      latest_completed_at: at, latest_reasons: [] },
+    ...extra,
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   api.listRecruitmentPostingsPaged.mockResolvedValue({
@@ -39,9 +50,11 @@ afterEach(() => vi.useRealTimers());
 describe("RecruitmentSyncStatus — exact last successful sync time", () => {
   it("shows relative time, status and the absolute local timestamp with an accessible zone label", async () => {
     const t = new Date(Date.now() - 3 * 3_600_000).toISOString();
-    api.getRecruitmentFreshness.mockResolvedValue({ provider: "LEVER", last_successful_sync_at: t, latest_run: run("SUCCEEDED") });
+    api.getRecruitmentFreshness.mockResolvedValue(fresh("UP_TO_DATE", t));
     wrap(<RecruitmentSyncStatus />);
-    expect(await screen.findByText(/Last synced: 3 hrs ago · Up to date/)).toBeInTheDocument();
+    expect(await screen.findByText(/Last successful sync: 3 hrs ago/)).toBeInTheDocument();
+    expect(screen.getByTestId("sync-state")).toHaveTextContent("Up to date");
+    expect(screen.queryByRole("alert")).toBeNull();
     const el = absolute().closest("time")!;
     expect(el).toHaveAttribute("dateTime", new Date(t).toISOString());
     expect(el.textContent).toMatch(/^\d{1,2} [A-Z][a-z]{2} \d{4}, \d{1,2}:\d{2} (AM|PM)$/);
@@ -53,16 +66,17 @@ describe("RecruitmentSyncStatus — exact last successful sync time", () => {
 
   it("keeps the last SUCCESSFUL timestamp when the latest run failed", async () => {
     const t = "2026-11-13T05:00:00+00:00";
-    api.getRecruitmentFreshness.mockResolvedValue({ provider: "LEVER", last_successful_sync_at: t, latest_run: run("FAILED") });
+    api.getRecruitmentFreshness.mockResolvedValue(fresh("FAILED", t, { stale: true }));
     wrap(<RecruitmentSyncStatus />);
-    expect(await screen.findByText(/· Last sync failed/)).toBeInTheDocument();
+    expect(await screen.findByTestId("sync-state")).toHaveTextContent("Failed");
     expect(absolute().closest("time")).toHaveAttribute("dateTime", "2026-11-13T05:00:00.000Z");
   });
 
   it("shows a placeholder, never an invented date, when nothing has succeeded", async () => {
-    api.getRecruitmentFreshness.mockResolvedValue({ provider: "LEVER", last_successful_sync_at: null, latest_run: run("FAILED") });
+    api.getRecruitmentFreshness.mockResolvedValue(fresh("FAILED", null, { stale: true }));
     wrap(<RecruitmentSyncStatus />);
-    expect(await screen.findByText(/Last synced: never · Last sync failed/)).toBeInTheDocument();
+    expect(await screen.findByText(/Last successful sync: never/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/has not completed a sync/);
     expect(absolute()).toHaveTextContent("No successful sync recorded yet");
     expect(document.querySelector("time")).toBeNull();
   });
@@ -72,8 +86,8 @@ describe("RecruitmentSyncStatus — exact last successful sync time", () => {
     const before = "2026-11-13T05:00:00+00:00";
     const after = "2026-11-13T11:00:00+00:00";
     api.getRecruitmentFreshness
-      .mockResolvedValueOnce({ provider: "LEVER", last_successful_sync_at: before, latest_run: run("SUCCEEDED") })
-      .mockResolvedValue({ provider: "LEVER", last_successful_sync_at: after, latest_run: run("SUCCEEDED") });
+      .mockResolvedValueOnce(fresh("UP_TO_DATE", before))
+      .mockResolvedValue(fresh("UP_TO_DATE", after));
     api.requestRecruitmentSync.mockResolvedValue({ run_id: "r2", status: "QUEUED", started: true, message: "" });
     api.getRecruitmentSyncRun.mockResolvedValue({ run: run("SUCCEEDED") });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -82,7 +96,7 @@ describe("RecruitmentSyncStatus — exact last successful sync time", () => {
     expect(absolute().closest("time")).toHaveAttribute("dateTime", "2026-11-13T05:00:00.000Z");
     await user.click(screen.getByRole("button", { name: /Sync now/ }));
     await act(async () => { vi.advanceTimersByTime(3_100); });
-    expect(await screen.findByText(/Recruitment data updated/)).toBeInTheDocument();
+    expect(await screen.findByText(/Lever read finished/)).toBeInTheDocument();
     expect(absolute().closest("time")).toHaveAttribute("dateTime", "2026-11-13T11:00:00.000Z");
   });
 
@@ -91,5 +105,38 @@ describe("RecruitmentSyncStatus — exact last successful sync time", () => {
     wrap(<RecruitmentSyncStatus />);
     expect(await screen.findByText(/3 postings need client mapping review/)).toBeInTheDocument();
     expect(api.listRecruitmentPostingsPaged).toHaveBeenCalledWith({ view: "review", page: 1, page_size: 20 });
+  });
+});
+
+describe("RecruitmentSyncStatus — end-to-end state", () => {
+  it.each([
+    ["SYNCING", "Syncing"],
+    ["DELAYED", "Delayed"],
+    ["PARTIAL", "Partially failed"],
+    ["FAILED", "Failed"],
+    ["UNAVAILABLE", "Status unavailable"],
+  ])("labels %s as %s", async (state, label) => {
+    api.getRecruitmentFreshness.mockResolvedValue(fresh(state, "2026-11-28T00:15:00+00:00"));
+    wrap(<RecruitmentSyncStatus />);
+    expect(await screen.findByTestId("sync-state")).toHaveTextContent(label);
+  });
+
+  it("warns prominently and never says up to date when the data is stale", async () => {
+    api.getRecruitmentFreshness.mockResolvedValue(
+      fresh("DELAYED", "2026-11-28T00:15:00+00:00", { stale: true }),
+    );
+    wrap(<RecruitmentSyncStatus />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/may be out of date.*over 7 hours ago/);
+    expect(screen.queryByText("Up to date")).toBeNull();
+  });
+
+  it("shows the end-to-end time, not the latest Lever read, as the last successful sync", async () => {
+    api.getRecruitmentFreshness.mockResolvedValue(
+      fresh("UP_TO_DATE", "2026-11-13T05:00:00+00:00", { last_successful_sync_at: "2026-11-13T11:00:00+00:00" }),
+    );
+    wrap(<RecruitmentSyncStatus />);
+    expect((await screen.findByTestId("last-sync-absolute")).closest("time")).toHaveAttribute(
+      "dateTime", "2026-11-13T05:00:00.000Z",
+    );
   });
 });

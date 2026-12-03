@@ -170,10 +170,10 @@ export const listIntegrationEvents = () =>
   request<Record<string, unknown>[]>("/api/talent/integrations/events");
 
 // --- Recruitment Source (Lever) sync -------------------------------
-import type { SourceFreshness, SyncRunSummary } from "@dijione/contracts";
+import type { RecruitmentFreshness, SyncRunSummary } from "@dijione/contracts";
 
 export const getRecruitmentFreshness = () =>
-  request<SourceFreshness>("/api/talent/integrations/recruitment/freshness");
+  request<RecruitmentFreshness>("/api/talent/integrations/recruitment/freshness");
 
 // --- Recruitment postings (staff — Recruitment Source posting -> client mapping) ---
 // Posting facts are a thin local projection of recruitment-api's canonical
