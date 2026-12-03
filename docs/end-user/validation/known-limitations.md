@@ -30,7 +30,8 @@ To be run by someone with UAT access (an administrator plus, ideally, one ordina
 | U4 | User menu | Single action **Switch persona** that returns to the sign-in screen | Platform C, E3 (PF-01) |
 | U5 | DijiTalentFlow interview time | Booked time shown unchanged (local run showed a UTC shift) | TalentFlow E7 (PF-04) |
 | U6 | DijiTalentFlow with real Lever data | Dashboard, postings mapping states, request cards as documented | TalentFlow C, E1-E3 |
-| U7 | Client Talent Review Workspace via a UAT access link | Overview, Requests, Interviews as documented | TalentFlow E11 |
+| U7 | Client Talent Review Workspace via a UAT access link | Verification code email arrives from appassistant@dijitalteam.com; Overview, Requests, Interviews as documented | TalentFlow E11 |
+| U7a | Copy link and link remediation in UAT | Copy link copies the same link; a no-recipient link reissues with an email | TalentFlow E10 |
 | U8 | Supplier Portal sign-in with a B2B guest account | **Sign in with Microsoft**, own orders only | Birthday B, E12 |
 | U9 | Supplier order timeline | Email shown readably (local run showed raw HTML) | Birthday E12 (PF-05) |
 | U10 | Diji On-site with the live feed | Feed live, mappings and Identity Management as documented | On-site C, E6, E7 |
@@ -43,3 +44,10 @@ To be run by someone with UAT access (an administrator plus, ideally, one ordina
 - **DijiSpark** (registered as Coming Soon; no functionality).
 - Developer, deployment and API documentation (see `docs/platform`, `docs/onsite`, `docs/atwork`, `docs/birthday`, `docs/talent-flow`).
 - DIJI Birthday **Email Safety** page (non-production administration only).
+
+
+## Release 1.5.0 / 1.1.0 (verification codes and Copy link)
+
+- New and replaced access-link and portal screenshots were taken from the release code running against the local test harness with synthetic data, not from a hosted environment.
+- The visible sender name of the verification email is the display name of the shared mailbox appassistant@dijitalteam.com; it is not set by DijiTalentFlow.
+- On narrower desktop widths the access-link actions wrap, so **Revoke** appears on a second line under **Copy link**, **Extend** and **Regenerate**.

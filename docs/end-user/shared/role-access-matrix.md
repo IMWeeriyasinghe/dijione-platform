@@ -11,7 +11,7 @@ All established roles across DijiOne, what they are for and what they can reach.
 5. DijiTalentFlow staff roles also carry a **client scope** (All Clients or selected clients).
 6. Every application re-checks permissions on the server; hiding a button is never the only control.
 
-External people never get a DijiOne account. **Talent Clients** use a DijiTalentFlow access link, and **Birthday Suppliers** sign in to the separate Supplier Portal.
+External people never get a DijiOne account. **Talent Clients** use a DijiTalentFlow access link and an emailed verification code, and **Birthday Suppliers** sign in to the separate Supplier Portal.
 
 ## Platform roles
 
@@ -28,7 +28,7 @@ External people never get a DijiOne account. **Talent Clients** use a DijiTalent
 | DijiTalentFlow | Talent Acquisition Member | Recruiters | Admin assignment or group | Workspace, stages, sharing, interviews, mapping, access links, sync | No request review; Reopen needs All Clients | Client scope |
 | DijiTalentFlow | Customer Success | CS leads | Admin assignment or group | TA Member + review pending requests | As TA Member | Client scope |
 | DijiTalentFlow | TA Manager | TA leadership | Admin assignment or group | TA Member + review; operational warnings | As TA Member | Client scope |
-| DijiTalentFlow | Talent Client | External client contact | Access link issued by staff | Read-only portal | No staff screens; no edits | Own organisation; shared candidates only |
+| DijiTalentFlow | Talent Client | External client contact | Access link issued by staff, plus a verification code emailed to the registered recipient | Read-only portal | No staff screens; no edits | Own organisation; shared candidates only |
 | DIJI Birthday | HR/Birthday User | Viewers | Admin assignment or group | View dashboard, upcoming, orders, suppliers | No actions | All orders |
 | DIJI Birthday | HR/Birthday Admin | P&C staff | Admin assignment or group | All order, supplier and detection actions | - | All orders |
 | DIJI Birthday | Birthday Supplier | Supplier staff | Supplier user created by Birthday Admin | Supplier Portal: accept, progress, report problems, message | No internal screens | Own supplier's orders; verified address only |

@@ -5,7 +5,8 @@ Plain-English definitions of terms used across the DijiOne manuals. The applicat
 | Term | Meaning |
 |---|---|
 | **Access Group** | A team container in the Admin Center; members inherit its application roles. |
-| **Access link** *(DijiTalentFlow)* | A secure, expiring link that opens the Client Talent Review Workspace for one client. The link itself is the credential. |
+| **Access link** *(DijiTalentFlow)* | A secure, expiring link issued to one named client contact. Opening it also requires a 6-digit verification code emailed to that contact's registered address, so the link alone does not give access. |
+| **Verification code** *(DijiTalentFlow)* | A 6-digit code emailed from appassistant@dijitalteam.com when an access link is opened. Valid for 5 minutes and 5 attempts; requesting a new code cancels the previous one. |
 | **Activity event / punch** *(Diji On-site)* | One recorded tap on a fingerprint terminal. |
 | **Address verification** *(DIJI Birthday)* | P&C's manual confirmation of the cake delivery address; the step that releases an order. |
 | **Admin Center** | The DijiOne administration area for users, roles, groups and client access. |

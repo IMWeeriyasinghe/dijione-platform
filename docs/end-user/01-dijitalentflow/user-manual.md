@@ -6,12 +6,12 @@
 |---|---|
 | Document title | DijiTalentFlow: User Manual |
 | Document purpose | Explains how Dijital Team staff run talent requests from Lever postings and control what clients see, and how client contacts use the Client Talent Review Workspace. |
-| Document version | 1.5 |
-| Publication date | 15 November 2026 |
+| Document version | 1.6 |
+| Publication date | 3 December 2026 |
 | Document status | Final. No formal review or approval process applies to these manuals. Hosted UAT verification was not performed (see section K). |
-| Application version | DijiTalentFlow: Talent Acquisition Workspace v1.1.0 (`talent-web`), Client Talent Review Workspace v1.0.2 (`talentflow-portal-web`) |
+| Application version | DijiTalentFlow: Talent Acquisition Workspace v1.5.0 (`talent-web`), Client Talent Review Workspace v1.1.0 (`talentflow-portal-web`) |
 | Platform name | DijiOne by Dijital Team |
-| Release reference | `release/onsite-v1`, commit `b5ce3d4` (latest release-line commit on 15 November 2026) |
+| Release reference | Pull request #243 (`fix/talent-otp-security`): email verification codes for client access links, Copy link and link remediation |
 | Solutions Architect & Development Engineer | Madushanka Weeriyasinghe |
 | Business owner | Dijital Team |
 | Document owner | Madushanka Weeriyasinghe |
@@ -30,7 +30,8 @@ Dates are the dates of the documentation commits in the repository; all revision
 | 1.2 | 15 November 2026 | Editorial pass: focused screenshot crops, rewritten role guides, Workflow diagrams index and first set of Mermaid workflow diagrams, new PDF layout. (documentation commit `346d63c`) | Madushanka Weeriyasinghe | No formal review |
 | 1.3 | 15 November 2026 | Final quality pass: redesigned and split diagrams, annotated close-ups, PDF contents with page numbers, role screens, supplier and client explanations, implementation-checked corrections. (documentation commit `7171c00`) | Madushanka Weeriyasinghe | No formal review |
 | 1.4 | 15 November 2026 | Document control and revision history added; information classification and distribution stated; footer shows version and classification. (documentation commit `41923a1`) | Madushanka Weeriyasinghe | No formal review |
-| 1.5 | 15 November 2026 | Document control corrected: confirmed Solutions Architect & Development Engineer, business owner and document owner; review and approval fields removed (no formal review process applies); standard hyphens used throughout. (this revision) | Madushanka Weeriyasinghe | No formal review |
+| 1.5 | 15 November 2026 | Document control corrected: confirmed Solutions Architect & Development Engineer, business owner and document owner; review and approval fields removed (no formal review process applies); standard hyphens used throughout. (documentation commit on `docs/end-user-manuals`) | Madushanka Weeriyasinghe | No formal review |
+| 1.6 | 3 December 2026 | Client access links: mandatory recipient email, emailed 6-digit verification code on every sign-in, Copy link, remediation of links without a recipient, session behaviour, security guidance and troubleshooting; new and replaced screenshots; access-link lifecycle and verification diagrams. (this revision) | Madushanka Weeriyasinghe | No formal review |
 
 **DijiTalentFlow by Dijital Team**: talent operations and client recruitment visibility.
 
@@ -79,6 +80,7 @@ This manual includes 10 workflow diagrams. How to read the diagrams. In process 
 | 7 | Candidate sharing | How a candidate becomes visible to the client, and how to hide them again | [E5. Share candidates with the client](#e5-share-candidates-with-the-client) |
 | 8 | Interview scheduling | Scheduling an interview and recording its outcome | [E7. Schedule an interview and track it](#e7-schedule-an-interview-and-track-it) |
 | 9 | Client access link lifecycle | The states of a client access link and what changes them | [E10. Give a client access](#e10-give-a-client-access) |
+| 9a | Client sign-in with a verification code | How a client opens the workspace with an emailed code, and what happens when a session ends | [E11. What the client does (Client Talent Review Workspace)](#e11-what-the-client-does-client-talent-review-workspace) |
 | 10 | Request review | The Customer Success review decision on a pending request | [E12. Review a pending request (Customer Success, TA Manager)](#e12-review-a-pending-request-customer-success-ta-manager) |
 
 ---
@@ -164,7 +166,7 @@ If you have no DijiTalentFlow role you see **No DijiTalentFlow access** with a *
 
 ### Client prerequisites
 
-Clients do not sign in. A Dijital Team staff member sends them an **access link**. Opening the link opens the Client Talent Review Workspace for their organisation only. The link expires (14 days by default) and can be revoked at any time.
+Clients have no account or password. A Dijital Team staff member issues an **access link** to one named contact. Opening the link sends a 6-digit verification code to that contact's registered email address; entering the code opens the Client Talent Review Workspace for their organisation only. The link expires (14 days by default) and can be revoked at any time.
 
 ---
 
@@ -262,7 +264,7 @@ Read each column from top to bottom, then move to the next column. Staff move a 
 | **Talent Acquisition Member** | Recruiters | Cross-client workspace within their client scope. Update stages, share candidates, schedule interviews, send internal messages, record documents, map postings, manage access links, request a sync. |
 | **Customer Success** | Customer Success leads | Everything a TA Member can do, plus **review** requests (approve, reject, ask for clarification) when one is pending review. |
 | **TA Manager** | TA leadership | Same as Customer Success: TA Member rights plus request review. Also receives operational warnings (for example mapping conflicts and failed scheduled syncs). |
-| **Talent Client** | External client contacts | Only through an access link. Read-only view of their own organisation's requests, shared candidates and client-visible interviews. |
+| **Talent Client** | External client contacts | Only through an access link plus an emailed verification code. Read-only view of their own organisation's requests, shared candidates and client-visible interviews. |
 
 ### Permission matrix
 
@@ -658,47 +660,75 @@ To see offers, open **Applications** with the Offer filter (the dashboard's **Of
 
 | | |
 |---|---|
-| **Purpose** | Let a client contact see their requests and shared candidates. |
-| **Roles** | All staff |
+| **Purpose** | Let a named client contact see their organisation's requests and shared candidates. |
+| **Roles** | All DijiTalentFlow staff roles (Talent Acquisition Member, Customer Success, TA Manager), for clients in their client scope. Clients cannot create or manage links. |
 | **Start at** | **Client Access Links** |
 
-1. Under **Generate a client access link**, choose the **Client**, optionally enter **Contact name** and **Contact email** (for your records; DijiOne does not email anyone), and choose **Expires on** (default 14 days, from 1 to 90 days).
+1. Under **Generate a client access link**, choose the **Client**, enter the **Contact name** and the **Contact email** (required), and choose **Expires on** (default 14 days, from 1 to 90 days).
 
    ![Client Access Links](screenshots/60-access-links-empty.png)
 
-2. Select **Generate access link**.
-3. Select **Copy link** and send it to the client through your normal channel. The link is **shown once**: it cannot be retrieved from the server later (you can re-copy it for the rest of this browser session).
+   > **Important:** The contact email is where every verification code is sent. Check it carefully. The recipient cannot change it, and DijiTalentFlow never sends a code anywhere else.
+
+2. Select **Generate access link**. The new link is shown at the top of the page. Select **Copy link** and send it to the contact through your normal channel.
 
    ![Access link generated (link blurred)](screenshots/61-access-link-generated.png)
 
-4. The table lists each link with **CLIENT**, **CONTACT**, **LINK** (a short prefix only), **STATUS**, **EXPIRES**, **REDEEMED**, **LAST USED**, **USES** and **ACTIONS**.
+3. The table lists each link with **CLIENT**, **CONTACT**, **LINK** (a short prefix only), **STATUS**, **EXPIRES**, **REDEEMED**, **LAST USED**, **USES** and **ACTIONS**. The actions are, in order, **Copy link**, **Extend**, **Regenerate** and **Revoke**.
 
    ![Access links table](screenshots/62-access-links-table.png)
 
-5. Manage a link:
-   - **Extend**: pick a new date and save.
+4. Manage a link:
+   - **Copy link**: copies the link again, for example after you refresh the page or sign in on another day. It does not create a new link and does not change the expiry date or usage history. A confirmation appears under the buttons. Copy link is available only for **Active** links issued since this release; each copy is recorded in the audit log.
+
+     ![Link copied](screenshots/67-access-link-copied.png)
+
+     If your browser blocks clipboard access, the link appears in a box under the buttons: select it and copy it yourself.
+
+     ![Copy link fallback (link blurred)](screenshots/68-access-link-copy-fallback.png)
+
+   - **Extend**: pick a later date and save. The same link keeps working; nothing needs to be re-sent.
 
      ![Extend a link](screenshots/63-access-link-extend.png)
 
-   - **Regenerate**: issues a new link for the same contact and shows it once at the top of the page (select **Copy link** and send it). The old link is revoked straight away.
+   - **Regenerate**: revokes the old link straight away and issues a new link for the same contact and email address. Copy the new link and send it. Anyone using the old link loses access on their next action.
 
      ![Regenerated link (link blurred)](screenshots/64-access-link-regenerated.png)
 
-   - **Revoke**: stops the link **immediately, with no confirmation step**. The row's **STATUS** changes to **Revoked** and **ACTIONS** shows the revocation date. A revoked link cannot be reactivated; generate a new one if needed.
+   - **Revoke**: stops the link **immediately, with no confirmation step**. A client who is using the workspace loses access on their next action. A revoked link cannot be reactivated; generate a new one if needed.
 
      ![Revoked links](screenshots/66-access-links-revoked.png)
 
-> **Caution:** The link *is* the client's credential. Send it only to the intended contact. One link per contact. Revoke it when an engagement ends.
+5. An **Expired** link cannot be copied. Use **Extend** to reactivate the same link, or **Regenerate**.
+
+   ![Expired link: Copy link disabled](screenshots/65-access-link-expired.png)
+
+#### Links that need attention
+
+| What you see | Meaning | What to do |
+|---|---|---|
+| **Copy link** greyed out with "Issued before Copy link existed — regenerate to enable copying" | The link was created before Copy link was available, so it cannot be recovered. It still works for the client. | Leave it, or **Regenerate** and send the new link if you need a copy. |
+| **⚠ No email — regenerate required** in the **CONTACT** column | The link has no registered recipient, so no code can be sent and the client cannot open it. **Extend** is disabled. | Select **Regenerate**, enter the contact's email address and select **Reissue**. Send the new link. The old link is revoked. |
+
+![Reissue a link with a recipient email](screenshots/69-access-link-remediation.png)
+
+Regenerating never changes the recipient of a link that already has one. To send codes to a different person, generate a new link for that person and revoke the old one.
+
+> **Caution:** Send the link only to the intended contact, one link per contact. Revoke it when an engagement ends. A forwarded link alone does not give access, because the code goes only to the registered email address, but treat links as confidential.
 
 ```mermaid
 ---
 title: Client access link lifecycle
 ---
 flowchart LR
-  G["Generate access link: shown once, copy it"]:::user --> A(["Active"]):::status
+  G["Generate access link: recipient email required"]:::user --> A(["Active"]):::status
+  A -->|"Copy link: same link, nothing changes"| A
+  A -->|"Extend: later expiry, same link"| A
   A -.->|"expiry date passes"| E(["Expired"]):::final
+  E -->|"Extend"| A
   A -->|"Revoke: immediate, no confirmation"| R(["Revoked"]):::final
-  A -->|"Regenerate: old link revoked, new link shown once"| R
+  A -->|"Regenerate: old link revoked, new link issued"| R
+  N(["No recipient: needs attention"]):::exception -->|"Regenerate with recipient email"| R
   classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
   classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
   classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
@@ -710,8 +740,7 @@ flowchart LR
   classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
 ```
 
-**Extend** keeps a link **Active** with a later expiry date. A revoked link can never be reactivated; generate a new one instead. **Regenerate** revokes the old link and shows the new **Active** link once, so copy it before leaving the page.
-
+Revoking, regenerating or expiry take effect for a client who is already signed in on their next action.
 
 ### E11. What the client does (Client Talent Review Workspace)
 
@@ -720,30 +749,84 @@ flowchart LR
 | **Roles** | Talent Client (external) |
 | **Start at** | The access link received from Dijital Team |
 
-1. The client opens the link. The workspace shows "Opening your workspace…" and then the **Overview**: "Your engagement — *Client name*", with **Active requests**, **Candidates in process**, **Interviews this week**, **Offers in progress** and "Your requests".
+1. The client opens the link. The workspace sends a 6-digit verification code to the link's registered email address and shows **Verify your email** with the masked address (for example `p***@client.com`) and the time left.
+
+   ![Verify your email](screenshots/77-portal-verify-code.png)
+
+2. The email comes from **appassistant@dijitalteam.com** with the subject **DijiTalentFlow – Your verification code**. The subject never contains the code.
+3. The client enters the code and selects **Verify**. The code:
+   - is valid for **5 minutes** and can be used once;
+   - allows **5 attempts**; after that a new code is needed;
+   - is cancelled when a new code is requested. **Send a new code** is available after **60 seconds**.
+
+   A wrong code shows how many attempts are left:
+
+   ![Wrong code](screenshots/78-portal-wrong-code.png)
+
+4. After verification the **Overview** opens: "Your engagement — *Client name*", with **Active requests**, **Candidates in process**, **Interviews this week**, **Offers in progress** and "Your requests".
 
    ![Client Overview](screenshots/72-portal-overview.png)
 
-2. **Requests** lists their requests with stage and status text.
+5. **Requests** lists their requests with stage and status text.
 
    ![Client Requests](screenshots/73-portal-requests.png)
 
-3. Opening a request shows its stage timeline and "Candidates shared with you (N)".
+6. Opening a request shows its stage timeline and "Candidates shared with you (N)".
 
    ![Client request detail](screenshots/74-portal-request-detail.png)
 
-4. Opening a candidate shows client-safe details only. There are no actions.
+7. Opening a candidate shows client-safe details only. There are no actions.
 
    ![Client candidate view](screenshots/75-portal-candidate.png)
 
-5. **Interviews** lists client-visible interviews with status, date and time, type and a **Join** link.
+8. **Interviews** lists client-visible interviews with status, date and time, type and a **Join** link.
 
    ![Client Interviews](screenshots/76-portal-interviews.png)
 
-6. **Sign out** ends the session in that browser.
+9. **Sign out** ends the session in that browser.
 
-If the link is invalid or expired, the client sees "This access link is invalid or has expired. Ask your Dijital Team contact to send you a new link." Opening a workspace page without a session (for example in a new browser) shows "This workspace is opened from a secure link".
+A session lasts about 45 minutes. When it ends, or if the link is revoked or regenerated, the client sees **Your session has ended** with **Verify again**, which sends a new code. A new browser or device always needs a new code.
 
+![Session ended](screenshots/79-portal-session-ended.png)
+
+```mermaid
+---
+title: Client sign-in with a verification code
+---
+flowchart TD
+  L["Client opens access link"]:::ext --> V{{"Link active and has a recipient?"}}
+  V -->|"No: invalid, expired or revoked"| X(["This access link is invalid or has expired"]):::stop
+  V -->|"No recipient"| N(["This access link needs to be reissued"]):::stop
+  V -->|"Yes"| S["Code emailed to the registered address"]:::auto
+  S --> C["Client enters the 6-digit code"]:::ext
+  C -->|"Correct, within 5 minutes"| W(["Workspace open for about 45 minutes"]):::status
+  C -->|"Wrong: up to 5 attempts"| C
+  C -->|"Expired or attempts used"| R["Send a new code (after 60 seconds)"]:::ext
+  R --> S
+  W -->|"Session ends, link revoked or regenerated"| E["Your session has ended: Verify again"]:::situation
+  E --> V
+  classDef user fill:#fff8ef,stroke:#c9431d,color:#24140f
+  classDef admin fill:#fbd9bf,stroke:#aa2f1d,color:#24140f
+  classDef auto fill:#eef0f3,stroke:#5b6472,color:#24140f,stroke-dasharray:4 3
+  classDef ext fill:#e3f2e8,stroke:#138a4b,color:#24140f
+  classDef stop fill:#ffffff,stroke:#c62d26,color:#24140f
+  classDef status fill:#ffffff,stroke:#5a2a1c,color:#24140f,stroke-width:1.5px
+  classDef exception fill:#fff1cc,stroke:#c78300,color:#24140f,stroke-width:1.5px
+  classDef final fill:#e9eaee,stroke:#5b6472,color:#24140f,stroke-width:1.5px
+  classDef situation fill:#ffffff,stroke:#8a6a5c,color:#24140f
+```
+
+Messages the client may see:
+
+| Message | Meaning |
+|---|---|
+| "This access link is invalid or has expired" | Wrong, expired or revoked link. Ask Dijital Team for a new link. |
+| "This access link needs to be reissued" | The link has no registered recipient (see E10, Links that need attention). |
+| "Please wait a moment" | A code was requested very recently. Wait a minute and open the link again. |
+| "We couldn't send your verification code" | The email could not be sent. Try again in a few minutes, then contact Dijital Team. |
+| "This workspace is opened from a secure link" | A workspace page was opened without a session, for example in a new browser. Open the access link. |
+
+![Link needs to be reissued](screenshots/80-portal-link-needs-reissue.png)
 ![Invalid or expired link](screenshots/71-portal-invalid-link.png)
 ![No session](screenshots/70-portal-no-session.png)
 
@@ -800,7 +883,7 @@ Each guide below is a complete routine for one role. The workflow references (E1
 | 6 | **Interview Manager** | Set yesterday's interviews to **Completed**, **No Show**, **Cancelled** or **Rescheduled** (E7). |
 
 **As needed**
-- *A client contact needs access:* **Client Access Links** → choose the client, contact and expiry → **Generate access link** → **Copy link** and send it yourself. The link is shown once (E10).
+- *A client contact needs access:* **Client Access Links** → choose the client, enter the contact's name and email, choose the expiry → **Generate access link** → **Copy link** and send it yourself. You can copy it again later with **Copy link** in the table (E10).
 - *A link is about to expire:* **Extend** it. *Lost or shared with the wrong person:* **Regenerate** (the old link stops) or **Revoke** (immediate, no confirmation) (E10).
 - *An engagement ends:* **Revoke** the client's links.
 - *Considering a pool candidate for another request:* request → **Candidates** → **Add Candidate** (E6).
@@ -833,13 +916,13 @@ Each guide below is a complete routine for one role. The workflow references (E1
 
 **Your screens:** **Overview**, **Requests** and **Interviews** in the Client Talent Review Workspace. Everything is read-only, and you see only your own organisation.
 
-1. Open the access link you received from Dijital Team. Keep it private: anyone with the link can see your workspace.
+1. Open the access link you received from Dijital Team. A 6-digit code is emailed to you from **appassistant@dijitalteam.com** (subject **DijiTalentFlow – Your verification code**). Enter it within 5 minutes. If it does not arrive, check your junk folder, wait a minute and select **send a new code**.
 2. **Overview**: your active requests, candidates in process, interviews this week and offers in progress.
 3. **Requests**: open a request to see its stage and the candidates shared with you.
 4. **Interviews**: upcoming interviews, with a **Join** link for online interviews.
 5. Select **Sign out** when you finish, especially on a shared computer.
 
-Everything is read-only. If your link has expired, or you expected to see a candidate who is not listed, contact your Dijital Team contact (E11).
+You will be asked for a new code when your session ends (about 45 minutes) and in any new browser. **Never forward the code or the email**; Dijital Team will never ask you for it. Everything is read-only. If your link has expired, or you expected to see a candidate who is not listed, contact your Dijital Team contact (E11).
 
 **What the stages mean**
 
@@ -889,8 +972,13 @@ Open the second request → **Add Candidate** → choose the existing candidate.
 | Stage or status cannot be edited on a candidate | It comes from Lever ("Synced from Lever") | Change it in Lever. |
 | The client cannot see a candidate | **Client Visible** not ticked, or posting not mapped | Tick it; verify the posting mapping. |
 | The client cannot see an interview | Interview not **Visible to client**, or candidate not shared | Check both. |
-| The client says the link does not work | Expired, revoked or regenerated | Generate or regenerate a link and send it again. |
-| I lost the link before sending it | Links are shown once | Use **Regenerate** and copy the new link. |
+| The client says the link does not work | Expired, revoked or regenerated | **Extend** an expired link, or generate or regenerate a link and send it again. |
+| The client does not receive the code | Junk folder, mail delay, wrong address, or a code was requested less than a minute ago | Ask them to check junk and use **send a new code** after 60 seconds. If the address is wrong, generate a link for the correct address and revoke the old one. |
+| The client sees "This access link needs to be reissued" | The link has no registered recipient | **Regenerate**, enter the recipient email, **Reissue** (E10). |
+| The client sees "We couldn't send your verification code" | Email delivery failed | Ask them to retry later; report it if it persists. |
+| The client keeps being asked for a new code | Sessions end after about 45 minutes, and each new browser needs a code | Expected behaviour. |
+| I lost the link before sending it | | Use **Copy link**. For a link issued before Copy link existed, use **Regenerate**. |
+| **Copy link** is greyed out | Link expired, revoked, issued before Copy link existed, or has no recipient | See E10, Links that need attention. |
 | Search returns nothing | Search covers title/code (requests) or name/title (candidates), within your scope | Clear filters, check spelling. |
 | Interview time looks shifted | See [known limitations](../validation/known-limitations.md) | Check the time in your calendar invite; report it. |
 | Pages load slowly | Large lists | Use search and filters; lists are paged. |
@@ -918,7 +1006,8 @@ Open the second request → **Add Candidate** → choose the existing candidate.
 | **Client-safe status text** | The sentence the client sees about their request. |
 | **Client Visible** | Whether a candidate is shared with the client. |
 | **Client scope** | Which clients a staff member may see. |
-| **Access link** | A secure, expiring link that opens the Client Talent Review Workspace. |
+| **Access link** | A secure, expiring link issued to one client contact. Opening it requires a 6-digit verification code emailed to that contact. |
+| **Verification code** | A 6-digit code emailed to an access link's registered recipient; valid for 5 minutes, 5 attempts, cancelled by a newer code. |
 | **Client Talent Review Workspace** | The external, read-only client view. |
 | **Sync** | A refresh of Lever data into DijiTalentFlow. |
 
@@ -935,7 +1024,9 @@ Open the second request → **Add Candidate** → choose the existing candidate.
 | Share a candidate | Request → **Candidates** → tick **Client Visible** |
 | Book an interview | Request → **Interviews** → **Schedule Interview** |
 | Record interview outcome | **Interview Manager** → status drop-down |
-| Give a client access | **Client Access Links** → **Generate access link** → **Copy link** |
+| Give a client access | **Client Access Links** → enter contact email → **Generate access link** → **Copy link** |
+| Copy an existing link again | **Client Access Links** → **Copy link** in the link's row |
+| Fix a link with no recipient | **Client Access Links** → **Regenerate** → enter email → **Reissue** |
 | Stop a client's access | **Client Access Links** → **Revoke** |
 
 ---
