@@ -41,8 +41,16 @@ function talentApi(request: import("@playwright/test").APIRequestContext, person
 }
 
 async function portalCandidates(request: import("@playwright/test").APIRequestContext) {
+  // Real portal sign-in: start verification, read the code from the e2e
+  // server's captured email, then exchange it for a session.
   const redeem = await request.post(`${seed.api}/api/talent/external/redeem`, { data: { token: seed.tokens.alpha } });
-  const { access_token } = await redeem.json();
+  const { challenge_token } = await redeem.json();
+  const outbox = await request.get(`${seed.api}/__e2e/last-otp?to=${encodeURIComponent(seed.emails.alpha)}`);
+  const { code } = await outbox.json();
+  const verify = await request.post(`${seed.api}/api/talent/external/verify-otp`, {
+    data: { token: seed.tokens.alpha, challenge_token, otp_code: code },
+  });
+  const { access_token } = await verify.json();
   const res = await request.get(`${seed.api}/api/talent/external/requests/${seed.alpha_request}/candidates`, {
     headers: { Authorization: `Bearer ${access_token}` },
   });
