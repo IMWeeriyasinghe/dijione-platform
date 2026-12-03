@@ -241,3 +241,45 @@ Signed-in supplier workflows were not tested (no test credentials).
    - in the PROD Log Analytics workspace, query `ContainerAppSystemLogs_CL` for `birthday-supplier-web`: activations, `ProbeFailed` and terminations should be 0 after the change;
    - first-request time after an idle gap (`measure.py`).
 2. **7 days** (read on or after 2026-12-02): measured daily cost for `birthday-supplier-web` against the AUD 0.45/day threshold; the rollback trigger is 3 consecutive days above it with no explanation, which needs approval first.
+
+## Phase 1d — DijiTalentFlow magic-link portal (2026-12-03)
+
+The user approved the same Production-only `minReplicas` 0 → 1 change for `talentflow-portal-web` (the external magic-link client portal). Template change: PR #241 (`chore/deploy-prod-portal-web-floor` → `main`).
+
+**Architecture.** One Next.js Container App with external ingress. It is a standalone, stateless portal reached only via magic-link URLs; there is no Entra sign-in flow. Its only backend is `talent-api` (already warm at minReplicas=1 since Phase 1b). No scheduled jobs drive cold starts.
+
+**Root cause.** `talentflow-portal-web` was overlooked during Phase 1b (November 2026). The Phase 1b change set `talent-api` and `talent-web` to minReplicas=1 but left the portal (a third, separately named Container App) at the default of 0. Scale-to-zero caused 15–24 s delays on every magic-link visit after any idle period.
+
+**Execution (2026-12-03, 08:32 UTC).**
+- Targeted `az containerapp update --min-replicas 1`.
+- Completed in ~20 s: revision `--0000003` → `--0000004`, min 0 → 1, max 2, Healthy, 100% traffic.
+- Image, env, secrets, resources and ingress were not touched. No rollback.
+
+**Measurements** (curl `time_total`, measured after replica warm-up):
+
+| Measurement | Value |
+|---|---|
+| Before (cold start, historical) | 15–24 s |
+| After — request 1 | 0.40 s |
+| After — request 2 | 0.28 s |
+| After — request 3 | 0.25 s |
+
+Signed-in portal workflows (magic-link token verification, candidate data) were not re-tested here; authentication and security mechanics are unchanged.
+
+**Effective scale settings.**
+
+| Environment | min / max | Revision | Source |
+|---|---|---|---|
+| DEV | 0 / 2 | `--0000013` | parameter unset; `main.bicep` default 0 |
+| UAT | 0 / 2 | `--0000003` | parameter unset; default 0 |
+| PROD | 1 / 2 | `--0000004` | `main.prod.bicepparam` |
+
+Main DijiTalentFlow apps (`talent-api --0000009`, `talent-web --0000008`) unchanged.
+
+**Cost.** Before: near-zero (scale-to-zero). After: ~AUD 0.37/day (≈ AUD 11.1/month), identical rate to all other warm web frontends (0.25 vCPU / 0.5 Gi warm idle). This stays a forecast until observed in billing.
+
+**Rollback.** `az containerapp update --name talentflow-portal-web --resource-group rg-dijione-prod --min-replicas 0` — restores scale-to-zero instantly. Needs explicit approval.
+
+**Follow-up checks (read-only, manual).**
+1. **24 hours** (from 2026-12-04 08:32 UTC): in the PROD Log Analytics workspace, query `ContainerAppSystemLogs_CL` for `talentflow-portal-web`: scale activations and terminations should be 0; probe failures should be 0. First-request time after any idle gap should be < 1 s.
+2. **7 days** (read on or after 2026-12-10): measured daily cost for `talentflow-portal-web` against the AUD 0.45/day threshold; rollback trigger is 3 consecutive days above that with no explanation, which needs approval first.
