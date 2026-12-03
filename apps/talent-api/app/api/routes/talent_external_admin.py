@@ -6,6 +6,11 @@ staff member only ever sees/acts on grants for clients in their portfolio.
 The raw link token and the one-time access URL are returned exactly once,
 from create/regenerate only. ``GET`` never returns them — only the
 non-secret ``token_prefix`` for visual disambiguation.
+
+Copy Link (Enhancement 2): POST /{public_id}/copy-link decrypts the stored
+encrypted_token and returns the access URL to the authenticated staff caller.
+This is audited. For legacy grants without encrypted_token the endpoint
+returns 409 with an explanation.
 """
 
 from __future__ import annotations
@@ -17,8 +22,15 @@ from app.api.deps import TalentScope, require_staff_scope
 from app.db.session import get_db
 from app.repositories.client_repo import ClientRepository
 from app.repositories.magic_link_grant_repo import MagicLinkGrantRepository
-from app.schemas.external import GrantCreatedOut, GrantCreateRequest, GrantExtendRequest, GrantOut
-from app.services.magic_link_service import InvalidExpiryError, MagicLinkService
+from app.schemas.external import (
+    CopyLinkResponse,
+    GrantCreatedOut,
+    GrantCreateRequest,
+    GrantExtendRequest,
+    GrantOut,
+)
+from app.services.audit_service import AuditService
+from app.services.magic_link_service import InvalidExpiryError, MagicLinkService, decrypt_token
 
 router = APIRouter(prefix="/api/talent/external/grants", tags=["talent-external-admin"])
 
@@ -45,6 +57,7 @@ def _to_out(grant, client_name: str) -> GrantOut:
         use_count=grant.use_count,
         revoked_at=grant.revoked_at,
         revoked_by_user_id=grant.revoked_by_user_id,
+        has_recoverable_token=bool(grant.encrypted_token),
     )
 
 
@@ -55,7 +68,6 @@ def list_grants(
     db: Session = Depends(get_db),
 ) -> list[GrantOut]:
     if client_id is not None and not _client_in_scope(scope, client_id):
-        # Out of portfolio → empty, not 403 — no signal about the client.
         return []
     client_repo = ClientRepository(db)
     names = {c.id: c.name for c in client_repo.list_all()}
@@ -81,7 +93,7 @@ def create_grant(
             client_id=client.id,
             issued_by_user_id=scope.user.id,
             contact_name=payload.contact_name,
-            contact_email=payload.contact_email,
+            contact_email=str(payload.contact_email),
             expires_in_days=payload.expires_in_days,
             expires_at=payload.expires_at,
         )
@@ -100,6 +112,55 @@ def _load_in_scope(db: Session, scope: TalentScope, public_id: str):
     if grant is None or not _client_in_scope(scope, grant.client_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Access link not found")
     return grant
+
+
+@router.post("/{public_id}/copy-link", response_model=CopyLinkResponse)
+def copy_link(
+    public_id: str,
+    scope: TalentScope = Depends(require_staff_scope),
+    db: Session = Depends(get_db),
+) -> CopyLinkResponse:
+    """Retrieve the access URL for a grant by decrypting the stored token.
+
+    Returns 409 for legacy grants (created before this feature) where
+    ``encrypted_token`` is NULL — the caller should prompt the user to
+    regenerate the link.
+
+    Returns 422 if decryption fails (key mismatch / data corruption) —
+    also prompts regeneration.
+
+    This action is audited: the ``public_id`` and ``client_id`` are recorded
+    but the raw token is never included in audit payloads.
+    """
+    grant = _load_in_scope(db, scope, public_id)
+
+    if not grant.encrypted_token:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This link was generated before the Copy Link feature was available. "
+            "Regenerate the link to enable copying.",
+        )
+
+    raw = decrypt_token(grant.encrypted_token)
+    if raw is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Could not recover this link — please regenerate it.",
+        )
+
+    service = MagicLinkService(db)
+    AuditService().log(
+        actor_id=scope.user.id,
+        action="talent.external.link_copied",
+        entity_type="magic_link_grant",
+        entity_id=grant.id,
+        metadata={"grant_public_id": grant.public_id, "client_id": grant.client_id},
+    )
+    return CopyLinkResponse(
+        public_id=grant.public_id,
+        raw_token=raw,
+        access_url=service.build_access_url(raw),
+    )
 
 
 @router.post("/{public_id}/revoke", response_model=GrantOut)

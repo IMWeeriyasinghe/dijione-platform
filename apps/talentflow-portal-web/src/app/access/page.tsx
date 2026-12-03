@@ -4,38 +4,84 @@ import { BrandLogo } from "@dijione/design-system";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { redeemToken, useExternalAuth } from "@/lib/external-auth";
+import { OtpVerification } from "@/components/OtpVerification";
+import {
+  getPendingRawToken,
+  OtpPending,
+  redeemToken,
+  useExternalAuth,
+} from "@/lib/external-auth";
 
-type Phase = "working" | "error";
+type Phase = "working" | "otp" | "error";
 
 export default function AccessPage() {
   const router = useRouter();
   const { establish } = useExternalAuth();
   const [phase, setPhase] = useState<Phase>("working");
+  const [otpState, setOtpState] = useState<OtpPending | null>(null);
   const ran = useRef(false);
 
   useEffect(() => {
     if (ran.current) return;
     ran.current = true;
 
-    // The raw token arrives in the URL fragment only — never a query
-    // string, so it is never sent to the server as part of this
-    // navigation and never lands in an access log.
+    // The raw token arrives in the URL fragment only — never a query string,
+    // so it is never sent to the server as part of this navigation and never
+    // lands in an access log.
     const raw = window.location.hash.replace(/^#/, "").trim();
-    // Clear the fragment immediately, before any await, so it does not
-    // linger in the address bar / browser history.
+    // Clear the fragment immediately, before any await, so it does not linger
+    // in the address bar / browser history.
     window.history.replaceState(null, "", window.location.pathname);
 
     void (async () => {
-      const session = raw ? await redeemToken(raw) : null;
-      if (session && raw) {
-        establish(session, raw);
-        router.replace("/");
-      } else {
+      if (!raw) {
         setPhase("error");
+        return;
       }
+      const result = await redeemToken(raw);
+      if (result === null) {
+        setPhase("error");
+        return;
+      }
+      if (typeof result === "string") {
+        // Direct session (legacy grant without contact_email).
+        establish(result, raw);
+        router.replace("/");
+        return;
+      }
+      // OTP required — show verification UI.
+      setOtpState(result);
+      setPhase("otp");
     })();
   }, [establish, router]);
+
+  if (phase === "otp" && otpState) {
+    return (
+      <OtpVerification
+        challengeId={otpState.challengeId}
+        maskedEmail={otpState.maskedEmail}
+        onSuccess={(session) => {
+          const raw = getPendingRawToken() ?? "";
+          establish(session, raw);
+          router.replace("/");
+        }}
+        onResend={async () => {
+          // Re-trigger the redeem from the pending raw token.
+          const raw = getPendingRawToken();
+          if (!raw) {
+            setPhase("error");
+            return;
+          }
+          const result = await redeemToken(raw);
+          if (result === null || typeof result === "string") {
+            setPhase("error");
+            return;
+          }
+          setOtpState(result);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-dt-background px-4">

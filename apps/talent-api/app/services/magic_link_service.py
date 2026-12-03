@@ -21,6 +21,7 @@ its SHA-256 hex digest (``token_hash``).
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -40,9 +41,62 @@ from app.models.magic_link_grant import MagicLinkGrant
 from app.repositories.magic_link_grant_repo import MagicLinkGrantRepository
 from app.services.audit_service import AuditService
 
+logger = logging.getLogger(__name__)
+
 # ~43 URL-safe chars, 256 bits of entropy — brute force is infeasible.
 _RAW_TOKEN_BYTES = 32
 _TOKEN_PREFIX_LEN = 8
+
+# ---------------------------------------------------------------------------
+# Fernet encryption for recoverable token storage (Copy Link feature).
+# Key is derived from external_session_jwt_secret via HKDF-SHA256 (32 bytes),
+# so no new Key Vault secret is required.  The raw token is never logged or
+# included in audit payloads even here.
+# ---------------------------------------------------------------------------
+
+
+def _fernet_key_from_secret(secret: str) -> bytes:
+    """Derive a 32-byte Fernet key from the JWT signing secret via HKDF."""
+    import base64
+
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+    hkdf = HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=b"dijione-talent-token-encryption-v1",
+        info=b"magic-link-token",
+    )
+    derived = hkdf.derive(secret.encode("utf-8"))
+    return base64.urlsafe_b64encode(derived)
+
+
+def encrypt_token(raw_token: str) -> str | None:
+    """Encrypt ``raw_token`` with Fernet.  Returns ``None`` if the
+    ``cryptography`` package is unavailable (should never happen in prod)."""
+    try:
+        from cryptography.fernet import Fernet
+
+        key = _fernet_key_from_secret(get_settings().external_session_jwt_secret)
+        f = Fernet(key)
+        return f.encrypt(raw_token.encode("utf-8")).decode("utf-8")
+    except Exception:
+        logger.exception("Failed to encrypt token — Copy Link will be unavailable for this grant")
+        return None
+
+
+def decrypt_token(encrypted: str) -> str | None:
+    """Decrypt a Fernet-encrypted token.  Returns ``None`` on any failure."""
+    try:
+        from cryptography.fernet import Fernet
+
+        key = _fernet_key_from_secret(get_settings().external_session_jwt_secret)
+        f = Fernet(key)
+        return f.decrypt(encrypted.encode("utf-8")).decode("utf-8")
+    except Exception:
+        logger.exception("Failed to decrypt token")
+        return None
 
 # Plan §H2/§H3: user-selectable expiry, default 14d, min 1d, max 90d, no
 # indefinite grants — enforced here (not just at the Pydantic Field on
@@ -154,6 +208,7 @@ class MagicLinkService:
             issued_by_user_id=issued_by_user_id,
             issued_at=now,
             expires_at=resolved_expiry,
+            encrypted_token=encrypt_token(raw),
         )
         self.db.add(grant)
         self.db.flush()

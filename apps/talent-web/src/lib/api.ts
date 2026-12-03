@@ -233,7 +233,13 @@ export const requestRecruitmentSync = () =>
 // The Client Talent Review Workspace is reached by a magic link, not a
 // provisioned identity. A TA generates one link per client; the raw URL is
 // shown exactly once (create/regenerate response) and never returned again.
-import type { MagicLinkGrantCreatedOut, MagicLinkGrantOut } from "@dijione/contracts";
+// Copy Link (Enhancement 2) allows recovery of the URL after page reload via
+// the encrypted_token column.
+import type {
+  CopyLinkResponse,
+  MagicLinkGrantCreatedOut,
+  MagicLinkGrantOut,
+} from "@dijione/contracts";
 
 export const listMagicLinkGrants = (clientId?: number) =>
   request<MagicLinkGrantOut[]>(`/api/talent/external/grants${qs({ client_id: clientId })}`);
@@ -241,13 +247,18 @@ export const listMagicLinkGrants = (clientId?: number) =>
 export const createMagicLinkGrant = (body: {
   client_id: number;
   contact_name?: string;
-  contact_email?: string;
+  contact_email: string;
   expires_in_days?: number;
   expires_at?: string;
 }) =>
   request<MagicLinkGrantCreatedOut>("/api/talent/external/grants", {
     method: "POST",
     body: JSON.stringify(body),
+  });
+
+export const copyMagicLinkGrant = (publicId: string) =>
+  request<CopyLinkResponse>(`/api/talent/external/grants/${publicId}/copy-link`, {
+    method: "POST",
   });
 
 export const revokeMagicLinkGrant = (publicId: string) =>

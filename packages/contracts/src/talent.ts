@@ -226,12 +226,37 @@ export type MagicLinkGrantOut = {
   use_count: number;
   revoked_at: string | null;
   revoked_by_user_id: number | null;
+  /** True when the encrypted_token column is populated and Copy Link is usable. */
+  has_recoverable_token: boolean;
 };
 
 export type MagicLinkGrantCreatedOut = MagicLinkGrantOut & {
   raw_token: string;
   access_url: string;
 };
+
+/** Returned by POST /grants/{public_id}/copy-link. */
+export type CopyLinkResponse = {
+  public_id: string;
+  raw_token: string;
+  access_url: string;
+};
+
+/** Returned by POST /api/talent/external/redeem when grant has contact_email. */
+export type OtpRequiredResponse = {
+  status: "otp_required";
+  challenge_id: number;
+  masked_email: string;
+};
+
+/** Returned by POST /api/talent/external/redeem on direct session. */
+export type RedeemSuccessResponse = {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+};
+
+export type RedeemResponse = RedeemSuccessResponse | OtpRequiredResponse;
 
 export const TALENT_CLIENT = "TALENT_CLIENT";
 export const TA_MEMBER = "TA_MEMBER";

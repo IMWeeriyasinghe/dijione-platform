@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.constants import MagicLinkGrantStatus, MagicLinkScopeType
 from app.db.base import Base, TimestampMixin, utcnow
+
+if TYPE_CHECKING:
+    from app.models.portal_otp_challenge import PortalOtpChallenge
 
 
 def _default_expiry() -> datetime:
@@ -69,6 +73,18 @@ class MagicLinkGrant(TimestampMixin, Base):
 
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_by_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    # Fernet-encrypted copy of the raw token; NULL for grants created before
+    # this feature or when encryption is unavailable.  Used by the Copy Link
+    # admin action only — never sent to the external portal.
+    encrypted_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    otp_challenges: Mapped[list[PortalOtpChallenge]] = relationship(
+        "PortalOtpChallenge",
+        back_populates="grant",
+        cascade="all, delete-orphan",
+        lazy="dynamic",
+    )
 
     @property
     def status(self) -> str:

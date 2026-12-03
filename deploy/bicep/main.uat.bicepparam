@@ -112,3 +112,10 @@ param atworkMailPolicy = 'internal_allowlist'
 param atworkMailSharedMailbox = 'appassistant@dijitalteam.com'
 param atworkMailAllowlist = '@dijitalteam.com'
 param atworkAppUrl = 'https://shell-web.mangofield-96838df7.southeastasia.azurecontainerapps.io'
+
+// DijiTalentFlow portal OTP mail (talent-api). UAT: internal_allowlist = only
+// @dijitalteam.com recipients; PROD deployment pending Exchange RBAC approval.
+param talentMailTransport = 'graph'
+param talentMailPolicy = 'internal_allowlist'
+param talentMailSharedMailbox = 'appassistant@dijitalteam.com'
+param talentMailAllowlist = '@dijitalteam.com'

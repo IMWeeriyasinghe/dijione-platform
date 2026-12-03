@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
 class RedeemRequest(BaseModel):
@@ -17,13 +17,34 @@ class RedeemResponse(BaseModel):
     expires_in: int  # seconds until the session JWT expires
 
 
+class OtpRequiredResponse(BaseModel):
+    """Returned by /redeem when the grant has a contact_email — signals the
+    portal to present the OTP verification step before issuing a session."""
+
+    status: str = "otp_required"
+    challenge_id: int
+    masked_email: str
+
+
+class VerifyOtpRequest(BaseModel):
+    challenge_id: int
+    otp_code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class VerifyOtpResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+
+
 # --- TA grant management (staff-authenticated) --------------------------
 
 
 class GrantCreateRequest(BaseModel):
     client_id: int
     contact_name: str = Field(default="", max_length=255)
-    contact_email: str = Field(default="", max_length=255)
+    # Mandatory as of Enhancement 1 — OTP is sent exclusively to this address.
+    contact_email: EmailStr = Field(max_length=255)
     # None → the configured default (14 days). Bounded so a TA cannot mint
     # an effectively-indefinite link (plan B.5: "No indefinite grants").
     expires_in_days: int | None = Field(default=None, ge=1, le=90)
@@ -64,11 +85,23 @@ class GrantOut(BaseModel):
     use_count: int
     revoked_at: datetime | None
     revoked_by_user_id: int | None
+    # True when the encrypted_token column is populated and Copy Link is usable.
+    has_recoverable_token: bool = False
 
 
 class GrantCreatedOut(GrantOut):
     """Returned once, from create/regenerate only — carries the raw token
     and the one-time access URL. Never persisted, never returned again."""
 
+    raw_token: str
+    access_url: str
+
+
+class CopyLinkResponse(BaseModel):
+    """Returned by the copy-link admin endpoint. The raw token is decrypted
+    server-side and returned once to the authenticated staff caller — it is
+    never logged or included in any audit payload body."""
+
+    public_id: str
     raw_token: str
     access_url: str
