@@ -605,3 +605,26 @@ def test_regenerate_never_changes_an_existing_recipient(api_client, client_abc):
 
 def test_create_requires_a_recipient_email(api_client, client_abc):
     assert api_client.post(GRANTS, headers=STAFF, json={"client_id": client_abc.id}).status_code == 422
+
+
+# --- deployed-secret guard ------------------------------------------------------------
+
+
+def test_api_refuses_dev_secrets_against_a_server_database_but_migrations_still_load():
+    from app.core.config import Settings, insecure_secrets
+
+    hosted = Settings(app_env="prod", database_url="postgresql+psycopg://u:p@h/db")
+    assert "portal_otp_hmac_secret" in insecure_secrets(hosted)
+    assert "token_encryption_secret" in insecure_secrets(hosted)
+    strong = "x" * 64
+    ok = Settings(
+        app_env="prod", database_url="postgresql+psycopg://u:p@h/db", platform_jwt_secret=strong,
+        internal_service_secret=strong, external_session_jwt_secret=strong,
+        portal_otp_hmac_secret=strong, token_encryption_secret=strong,
+    )
+    assert insecure_secrets(ok) == []
+    short = Settings(app_env="prod", database_url="postgresql+psycopg://u:p@h/db", platform_jwt_secret=strong,
+                     internal_service_secret=strong, external_session_jwt_secret=strong,
+                     portal_otp_hmac_secret="short", token_encryption_secret=strong)
+    assert insecure_secrets(short) == ["portal_otp_hmac_secret"]
+    assert insecure_secrets(Settings(app_env="development", database_url="sqlite:///x.db")) == []

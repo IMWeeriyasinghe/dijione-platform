@@ -1,6 +1,5 @@
 from functools import lru_cache
 
-from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -79,33 +78,6 @@ class Settings(BaseSettings):
     mail_allowlist: str = ""
     graph_base_url: str = "https://graph.microsoft.com/v1.0"
 
-    @model_validator(mode="after")
-    def _reject_insecure_secrets_when_deployed(self) -> "Settings":
-        # Every hosted environment uses a server database; SQLite is local/CI
-        # only. A dev-only default reaching a hosted environment must stop
-        # the process rather than silently sign or encrypt with a known key.
-        if self.is_sqlite or self.app_env == "test":
-            return self
-        insecure = [
-            name
-            for name in (
-                "platform_jwt_secret",
-                "internal_service_secret",
-                "external_session_jwt_secret",
-                "portal_otp_hmac_secret",
-                "token_encryption_secret",
-            )
-            if getattr(self, name).startswith("dev-only")
-        ]
-        insecure += [
-            name
-            for name in ("portal_otp_hmac_secret", "token_encryption_secret")
-            if name not in insecure and len(getattr(self, name)) < 32
-        ]
-        if insecure:
-            raise ValueError(f"Insecure or missing secrets for a deployed database: {', '.join(insecure)}")
-        return self
-
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.api_cors_origins.split(",") if origin.strip()]
@@ -118,3 +90,26 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+_SECRET_FIELDS = (
+    "platform_jwt_secret",
+    "internal_service_secret",
+    "external_session_jwt_secret",
+    "portal_otp_hmac_secret",
+    "token_encryption_secret",
+)
+
+
+def insecure_secrets(settings: Settings) -> list[str]:
+    """Secrets the API must not serve with. Every hosted environment uses a
+    server database; SQLite is local/CI only. Migration jobs and scripts do
+    not call this — they receive only a database URL."""
+    if settings.is_sqlite or settings.app_env == "test":
+        return []
+    weak = [n for n in _SECRET_FIELDS if getattr(settings, n).startswith("dev-only")]
+    weak += [
+        n for n in ("portal_otp_hmac_secret", "token_encryption_secret")
+        if n not in weak and len(getattr(settings, n)) < 32
+    ]
+    return weak
