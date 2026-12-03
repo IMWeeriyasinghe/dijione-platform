@@ -15,11 +15,34 @@ from app.models.application import Application
 from app.models.candidate import Candidate
 from app.models.client import Client
 from app.models.interview import Interview
+from app.models.recruitment_posting_ref import RecruitmentPostingRef
 from app.models.talent_request import TalentRequest
 from app.repositories.client_repo import ClientRepository
 from app.repositories.talent_request_repo import TalentRequestRepository
 from app.schemas.dashboard import ClientDashboardOut, ExternalClientDashboardOut, TaDashboardOut
 from app.services.talent_request_service import ACTIVE_APPLICATION_STATUSES, TalentRequestService
+
+# Lever posting states that end recruitment on a posting. A request whose
+# posting is closed (or archived) is history, not active work.
+_CLOSED_POSTING_STATES = ("closed", "rejected")
+_ACTIVE_REQUEST_LIFECYCLES = (
+    TalentRequestLifecycleStatus.APPROVED.value,
+    TalentRequestLifecycleStatus.IN_PROGRESS.value,
+)
+_POSTING_IS_CLOSED = or_(
+    RecruitmentPostingRef.archived.is_(True),
+    func.lower(RecruitmentPostingRef.state).in_(_CLOSED_POSTING_STATES),
+)
+
+# The one definition behind the staff dashboard's Active requests, Active
+# applications and Offers in progress: an APPROVED/IN_PROGRESS request whose
+# Lever posting (if it has one) is still open.
+_ACTIVE_REQUEST = and_(
+    TalentRequest.lifecycle_status.in_(_ACTIVE_REQUEST_LIFECYCLES),
+    ~select(RecruitmentPostingRef.id)
+    .where(RecruitmentPostingRef.external_id == TalentRequest.posting_external_id, _POSTING_IS_CLOSED)
+    .exists(),
+)
 
 # Lever-sourced applications carry the offer as their stage, not their status.
 _IN_OFFER = or_(
@@ -113,14 +136,14 @@ class DashboardService:
         requests = self.request_repo.list_for_scope(
             client_id=None, allowed_client_ids=allowed_client_ids
         )
+        closed_postings = set(
+            self.db.execute(select(RecruitmentPostingRef.external_id).where(_POSTING_IS_CLOSED)).scalars()
+        )
         active_requests = [
             r
             for r in requests
-            if r.lifecycle_status
-            in {
-                TalentRequestLifecycleStatus.APPROVED.value,
-                TalentRequestLifecycleStatus.IN_PROGRESS.value,
-            }
+            if r.lifecycle_status in _ACTIVE_REQUEST_LIFECYCLES
+            and r.posting_external_id not in closed_postings
         ]
         pending_review = [
             r
@@ -132,10 +155,9 @@ class DashboardService:
         # pool is a global master pool with no client ownership (Architecture
         # v2 §3 / CLAUDE.md §19).
         def _scoped_app_count(stmt):
+            stmt = stmt.join(TalentRequest, Application.talent_request_id == TalentRequest.id).where(_ACTIVE_REQUEST)
             if allowed_client_ids is not None:
-                stmt = stmt.join(TalentRequest).where(
-                    TalentRequest.client_id.in_(allowed_client_ids)
-                )
+                stmt = stmt.where(TalentRequest.client_id.in_(allowed_client_ids))
             return self.db.execute(stmt).scalar_one()
 
         active_applications = _scoped_app_count(

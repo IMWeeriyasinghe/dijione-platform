@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from sqlalchemy import ForeignKey, Integer, String, Text
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.constants import ApplicationStatus, CanonicalStage
@@ -35,6 +37,8 @@ class RecruitmentCandidacy(TimestampMixin, Base):
     )
     status: Mapped[str] = mapped_column(String(32), default=ApplicationStatus.ACTIVE.value)
     lever_archive_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # When Lever archived the opportunity (rejected/hired/withdrawn); cleared on reopen.
+    lever_archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     candidate: Mapped[RecruitmentCandidate] = relationship()  # noqa: F821
     posting: Mapped[Posting] = relationship()  # noqa: F821

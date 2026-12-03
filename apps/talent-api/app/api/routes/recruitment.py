@@ -66,7 +66,7 @@ def sync_run(run_id: str, scope: TalentScope = Depends(require_staff_scope)) -> 
 def _reconcile_bg() -> None:
     db = SessionLocal()
     try:
-        run_reconcile(db)
+        run_reconcile(db, trigger=consumer.TRIGGER_AD_HOC)
     finally:
         db.close()
 

@@ -58,6 +58,13 @@ describe("TaDashboardView — dashboard click-through", () => {
     );
   });
 
+  it("states the active-work definition behind the counts", async () => {
+    wrap(<TaDashboardView />);
+    expect(await screen.findByTestId("active-definition")).toHaveTextContent(
+      /approved or in-progress requests whose Lever posting is still open/,
+    );
+  });
+
   it("never renders the Available Candidates widget", async () => {
     api.getTaDashboard.mockResolvedValue(dashboard({ available_candidates: 0 }));
     wrap(<TaDashboardView />);

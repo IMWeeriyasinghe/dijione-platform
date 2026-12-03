@@ -151,7 +151,12 @@ def test_scoped_staff_cannot_mutate_out_of_portfolio_interview(api_client, db, t
 
 
 def test_ta_dashboard_counts_are_portfolio_scoped(api_client, db, two_tenant_world):
+    from app.models.talent_request import TalentRequest
+
     _seed(db, two_tenant_world)
+    for request in db.query(TalentRequest).all():
+        request.lifecycle_status = "IN_PROGRESS"
+    db.commit()
 
     unrestricted = api_client.get(
         "/api/talent/ta/dashboard", headers=two_tenant_world["ta_headers"]

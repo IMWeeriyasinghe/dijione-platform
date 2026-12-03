@@ -8,6 +8,7 @@ to Lever. Never write to Lever without separate, explicit authorization
 """
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 
 from app.integrations.lever.schemas import (
     LeverApplication,
@@ -41,6 +42,13 @@ class LeverClient(ABC):
 
     @abstractmethod
     def get_opportunity(self, opportunity_id: str) -> LeverOpportunity | None: ...
+
+    @abstractmethod
+    def list_archived_opportunities(self, archived_since: datetime | None = None) -> list[LeverOpportunity]:
+        """Every archived opportunity across the account (optionally only those
+        archived at or after ``archived_since``). Per-posting reads never
+        return archived opportunities, so this is how rejections, hires and
+        withdrawals are observed."""
 
     @abstractmethod
     def list_applications(self, opportunity_id: str) -> list[LeverApplication]: ...

@@ -361,3 +361,41 @@ def test_new_talent_request_route_still_403_after_promotion(api_client, db, two_
             json={"designation": "x", "description": "x", "required_skills": []},
         )
         assert resp.status_code == 403
+
+
+def test_lifecycle_changes_in_lever_flow_through_and_history_is_kept(db, two_tenant_world):
+    name = two_tenant_world["abc"].name
+    _verify(db, [_dtc_ok("p1", name)])
+
+    def run(status, stage="SCREENING", reason=None):
+        _promote(db, candidacies=[recruitment_candidacy_dto(
+            "opp-1", posting_external_id="p1", candidate_external_id="contact-1",
+            current_stage=stage, status=status, lever_archive_reason=reason,
+        )])
+        db.expire_all()
+        return db.query(Application).one()
+
+    assert run("ACTIVE").status == "ACTIVE"
+    rejected = run("REJECTED", reason="Underqualified")
+    assert (rejected.status, rejected.lever_archive_reason) == ("REJECTED", "Underqualified")
+    assert run("ACTIVE").status == "ACTIVE"  # reopened in Lever
+    assert run("WITHDRAWN", reason="Withdrew").status == "WITHDRAWN"
+    assert run("HIRED", stage="ONBOARDING", reason="Hired").status == "HIRED"
+    assert db.query(Application).count() == 1  # never deleted, one row throughout
+
+
+def test_reopened_on_a_new_opportunity_beats_the_archived_one(db, two_tenant_world):
+    name = two_tenant_world["abc"].name
+    _verify(db, [_dtc_ok("p1", name)])
+    _promote(db, candidacies=[
+        recruitment_candidacy_dto(
+            "opp-old", posting_external_id="p1", candidate_external_id="contact-1",
+            current_stage="INTERVIEWS", status="REJECTED", lever_archive_reason="Timing",
+        ),
+        recruitment_candidacy_dto(
+            "opp-new", posting_external_id="p1", candidate_external_id="contact-1",
+            current_stage="SCREENING", status="ACTIVE",
+        ),
+    ])
+    application = db.query(Application).one()
+    assert (application.status, application.lever_opportunity_id) == ("ACTIVE", "opp-new")

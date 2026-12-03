@@ -10,18 +10,22 @@ briefly unavailable.
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from auth_client_py import RecruitmentSourceClient
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.db.session import SessionLocal
+from app.models.recruitment_reconcile_run import RecruitmentReconcileRun
 from app.repositories.posting_client_mapping_repo import PostingClientMappingRepository
 from app.services.audit_outbox_service import audit_outbox_scope
 from app.services.audit_service import AuditService
@@ -54,6 +58,18 @@ OUTCOME_SUCCEEDED = "SUCCEEDED"
 OUTCOME_PARTIAL = "PARTIAL"
 OUTCOME_SKIPPED = "SKIPPED"
 OUTCOME_FAILED = "FAILED"
+
+TRIGGER_JOB = "JOB"
+TRIGGER_HTTP = "HTTP"
+TRIGGER_AD_HOC = "AD_HOC"
+
+# End-to-end freshness states shown to staff.
+STATE_SYNCING = "SYNCING"
+STATE_UP_TO_DATE = "UP_TO_DATE"
+STATE_DELAYED = "DELAYED"
+STATE_PARTIAL = "PARTIAL"
+STATE_FAILED = "FAILED"
+STATE_UNAVAILABLE = "UNAVAILABLE"
 
 # Arbitrary fixed key, unique to this operation within the talent database.
 _RECONCILE_ADVISORY_LOCK_KEY = 7310482615
@@ -166,15 +182,17 @@ _UPSTREAM_HOLD_REASONS = {
 def upstream_hold(client: RecruitmentSourceClient) -> tuple[str | None, dict]:
     """Why this reconcile must not read the source yet, or None. Anything other
     than an explicit COMPLETE holds it: reconcile applies mapping changes, so it
-    only ever acts on a full read."""
+    only ever acts on a full read. The second value is the source's freshness
+    payload (``source_snapshot`` included), or {} when it is unreachable."""
     try:
-        snapshot = client.get_freshness().get("source_snapshot") or {}
+        freshness = client.get_freshness() or {}
     except httpx.HTTPError:
         return "source_unavailable", {}
+    snapshot = freshness.get("source_snapshot") or {}
     state = snapshot.get("state")
     if state == "COMPLETE":
-        return None, snapshot
-    return _UPSTREAM_HOLD_REASONS.get(state, "upstream_incomplete"), snapshot
+        return None, freshness
+    return _UPSTREAM_HOLD_REASONS.get(state, "upstream_incomplete"), freshness
 
 
 def _deliver_now(deliver: Callable[..., None], *args, **kwargs) -> None:
@@ -197,13 +215,16 @@ def run_reconcile(
     client: RecruitmentSourceClient | None = None,
     budget_seconds: float | None = None,
     schedule_delivery: Callable[..., None] | None = None,
+    trigger: str = TRIGGER_HTTP,
 ) -> dict:
     """Run one guarded reconcile and report what actually happened. The body
     holds aggregate counts only, and logs name the exception type only, so
     neither can carry candidate data. Audit and notification calls are sent
     only after a commit, so a rolled-back run produces none."""
     started = time.monotonic()
+    started_at = datetime.now(UTC)
     result: dict = {}
+    upstream: dict = {}
     effects: list[SideEffect] = []
     with collect_side_effects() as collected, reconcile_guard(db) as acquired:
         if not acquired:
@@ -211,7 +232,8 @@ def run_reconcile(
         else:
             try:
                 service = RecruitmentConsumerService(db, client=client)
-                hold, snapshot = upstream_hold(service.client)
+                hold, upstream = upstream_hold(service.client)
+                snapshot = upstream.get("source_snapshot") or {}
                 if hold:
                     outcome = OUTCOME_FAILED if hold == "source_unavailable" else OUTCOME_SKIPPED
                     reasons = [hold]
@@ -238,6 +260,11 @@ def run_reconcile(
     if "upstream" in result:
         _audit_hold(reasons[0], result["upstream"])
 
+    _record_run(
+        trigger=trigger, started_at=started_at, outcome=outcome, reasons=reasons,
+        upstream=upstream, counts={k: v for k, v in result.items() if k not in ("refreshed", "reason", "upstream")},
+    )
+
     elapsed = round(time.monotonic() - started, 1)
     if outcome != OUTCOME_SUCCEEDED:
         logger.warning(
@@ -251,6 +278,82 @@ def run_reconcile(
         "elapsed_seconds": elapsed,
         "counts": {k: v for k, v in result.items() if k not in ("refreshed", "reason")},
     }
+
+
+def _record_run(
+    *, trigger: str, started_at: datetime, outcome: str, reasons: list[str], upstream: dict, counts: dict
+) -> None:
+    """Its own session and transaction: the reconcile's session has just been
+    rolled back or committed by the guard, and a recording failure must never
+    change the reported outcome."""
+    latest = upstream.get("latest_run") or {}
+    db = SessionLocal()
+    try:
+        db.add(RecruitmentReconcileRun(
+            trigger=trigger,
+            started_at=started_at,
+            completed_at=datetime.now(UTC),
+            outcome=outcome,
+            reasons=",".join(reasons)[:255],
+            upstream_run_id=latest.get("run_id"),
+            upstream_status=latest.get("status"),
+            upstream_completed_at=_parse_instant(latest.get("completed_at")),
+            counts=json.dumps(counts, default=str) if counts else None,
+        ))
+        db.commit()
+    except Exception:  # noqa: BLE001 - recording is best-effort
+        db.rollback()
+        logger.warning("recruitment reconcile run could not be recorded", exc_info=True)
+    finally:
+        db.close()
+
+
+def _parse_instant(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def _aware(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
+
+
+def end_to_end_state(
+    *,
+    available: bool,
+    upstream_status: str | None,
+    reconcile_outcome: str | None,
+    last_end_to_end: datetime | None,
+    now: datetime,
+    threshold: timedelta,
+) -> tuple[str, bool]:
+    """(state, stale). A request being accepted never counts: only completed
+    runs decide the state, and data older than ``threshold`` is never shown
+    as up to date."""
+    stale = last_end_to_end is None or now - last_end_to_end > threshold
+    if not available:
+        return STATE_UNAVAILABLE, stale
+    if upstream_status in ("QUEUED", "RUNNING"):
+        return STATE_SYNCING, stale
+    if OUTCOME_FAILED in (upstream_status, reconcile_outcome):
+        return STATE_FAILED, stale
+    if OUTCOME_PARTIAL in (upstream_status, reconcile_outcome):
+        return STATE_PARTIAL, stale
+    if stale:
+        return STATE_DELAYED, stale
+    if upstream_status == OUTCOME_SUCCEEDED and reconcile_outcome == OUTCOME_SUCCEEDED:
+        return STATE_UP_TO_DATE, stale
+    return STATE_DELAYED, stale
 
 
 def _audit_hold(reason: str, snapshot: dict) -> None:
@@ -269,13 +372,66 @@ class RecruitmentConsumerService:
         self.client = client or get_recruitment_client()
 
     def freshness(self) -> dict:
-        """Proxy recruitment-api freshness; degrade to a stale marker if the
-        source domain is unreachable (never raises to the browser)."""
+        """End-to-end freshness: Lever ingestion (recruitment-api) AND the
+        DijiTalentFlow reconcile that applied it. Never raises to the
+        browser; an unreachable source degrades to UNAVAILABLE."""
+        settings = get_settings()
+        threshold = timedelta(hours=settings.recruitment_freshness_threshold_hours)
         try:
-            return {"available": True, **self.client.get_freshness()}
+            upstream = self.client.get_freshness() or {}
+            available = True
         except httpx.HTTPError as exc:
             logger.warning("recruitment-api freshness unavailable: %s", type(exc).__name__)
-            return {"available": False, "provider": "LEVER", "last_successful_sync_at": None}
+            upstream, available = {}, False
+
+        latest_upstream = upstream.get("latest_run") or {}
+        runs = RecruitmentReconcileRun
+        latest_reconcile = self.db.execute(
+            select(runs).where(runs.outcome != OUTCOME_SKIPPED).order_by(runs.completed_at.desc()).limit(1)
+        ).scalars().first()
+        last_ok = self.db.execute(
+            select(runs).where(runs.outcome == OUTCOME_SUCCEEDED).order_by(runs.completed_at.desc()).limit(1)
+        ).scalars().first()
+        last_end_to_end = (
+            _aware(last_ok.upstream_completed_at) or _aware(last_ok.completed_at) if last_ok else None
+        )
+        state, stale = end_to_end_state(
+            available=available,
+            upstream_status=latest_upstream.get("status"),
+            reconcile_outcome=latest_reconcile.outcome if latest_reconcile else None,
+            last_end_to_end=last_end_to_end,
+            now=datetime.now(UTC),
+            threshold=threshold,
+        )
+        return {
+            "available": available,
+            "provider": "LEVER",
+            "state": state,
+            "stale": stale,
+            "threshold_hours": settings.recruitment_freshness_threshold_hours,
+            "last_end_to_end_success_at": _iso(last_end_to_end),
+            # Kept for existing callers: the last completed, successful Lever
+            # ingestion (recruitment-api), not a request acceptance.
+            "last_successful_sync_at": upstream.get("last_successful_sync_at"),
+            "latest_run": upstream.get("latest_run"),
+            "source_snapshot": upstream.get("source_snapshot"),
+            "ingestion": {
+                "last_success_at": upstream.get("last_successful_sync_at"),
+                "latest_status": latest_upstream.get("status"),
+                "latest_completed_at": latest_upstream.get("completed_at"),
+            },
+            "reconcile": {
+                "last_success_at": _iso(_aware(last_ok.completed_at)) if last_ok else None,
+                "last_success_upstream_completed_at": (
+                    _iso(_aware(last_ok.upstream_completed_at)) if last_ok else None
+                ),
+                "latest_outcome": latest_reconcile.outcome if latest_reconcile else None,
+                "latest_completed_at": _iso(_aware(latest_reconcile.completed_at)) if latest_reconcile else None,
+                "latest_reasons": (
+                    [r for r in latest_reconcile.reasons.split(",") if r] if latest_reconcile else []
+                ),
+            },
+        }
 
     def request_sync(self, *, requested_by_user_id: int | None) -> dict:
         """Proxy an authorized ad-hoc sync request to recruitment-api (which

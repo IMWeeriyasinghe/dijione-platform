@@ -104,6 +104,7 @@ class LeverOpportunity:
     archive_reason_id: str | None = None
     application_ids: list[str] = field(default_factory=list)
     stage_changes: list[LeverStageChange] = field(default_factory=list)
+    archived_at: datetime | None = None
 
 
 @dataclass

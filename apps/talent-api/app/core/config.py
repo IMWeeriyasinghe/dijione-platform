@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     # Production: a 32-byte random value stored in Key Vault (C.9).
     token_encryption_secret: str = "dev-only-token-encryption-secret-change-me"
 
+    # Recruitment (Lever) data older than this, end to end, is shown as
+    # delayed: the 6-hour schedule plus an hour for the sync and reconcile.
+    recruitment_freshness_threshold_hours: float = 7.0
+
     # Mail transport for talent-api (OTP emails to portal users).
     # "null" | "graph" (Microsoft Graph through the system-assigned identity).
     mail_transport: str = "null"

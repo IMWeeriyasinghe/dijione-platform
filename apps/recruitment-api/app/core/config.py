@@ -35,6 +35,16 @@ class Settings(BaseSettings):
     # requests"); a tenant can have very large candidate counts.
     opportunity_sync_limit: int = 200
 
+    # Read budgets for one sync run. Unset keeps the built-in API-path budgets
+    # (sized for a request-scoped run); the scheduled job (app.jobs.run_sync)
+    # passes much larger ones so a single run reads every client posting.
+    sync_general_budget_seconds: float | None = None
+    sync_dtc_budget_seconds: float | None = None
+    sync_archived_budget_seconds: float = 300.0
+    # Per-run cap on individual GETs for candidacies that vanished from a
+    # fully read posting (archived, or moved to another posting).
+    sync_absent_check_limit: int = 200
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.api_cors_origins.split(",") if origin.strip()]

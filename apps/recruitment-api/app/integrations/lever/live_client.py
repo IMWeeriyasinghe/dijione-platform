@@ -36,7 +36,9 @@ from app.integrations.lever.schemas import (
 logger = logging.getLogger("app.integrations.lever.live_client")
 
 _MAX_PAGE_SIZE = 100
-_MAX_RETRIES = 3
+_MAX_RETRIES = 5
+# Longest wait honoured from a Retry-After header, so a bad header cannot stall a run.
+_MAX_RETRY_AFTER_SECONDS = 60.0
 _RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 
 
@@ -49,6 +51,18 @@ def _parse_dt(epoch_ms: Any) -> Any:
         return datetime.fromtimestamp(int(epoch_ms) / 1000, tz=UTC)
     except (TypeError, ValueError):
         return None
+
+
+def _backoff(attempt: int) -> float:
+    return min(0.5 * (2 ** (attempt - 1)), 8.0)
+
+
+def _retry_after(resp: httpx.Response) -> float | None:
+    try:
+        value = float(resp.headers.get("Retry-After", ""))
+    except ValueError:
+        return None
+    return min(value, _MAX_RETRY_AFTER_SECONDS) if value > 0 else None
 
 
 class LiveLeverClient(LeverClient):
@@ -68,7 +82,7 @@ class LiveLeverClient(LeverClient):
             except httpx.TimeoutException as exc:
                 last_exc = exc
                 logger.warning("Lever GET timeout path=%s attempt=%s", path, attempt)
-                time.sleep(0.5 * attempt)
+                time.sleep(_backoff(attempt))
                 continue
             except httpx.HTTPError as exc:
                 # Never include the response/request object (may carry the
@@ -82,7 +96,7 @@ class LiveLeverClient(LeverClient):
                 logger.warning(
                     "Lever GET transient status=%s path=%s attempt=%s", resp.status_code, path, attempt
                 )
-                time.sleep(0.5 * attempt)
+                time.sleep(_retry_after(resp) or _backoff(attempt))
                 continue
             raise LeverApiError(f"Lever GET {path} returned HTTP {resp.status_code}")
 
@@ -153,6 +167,13 @@ class LiveLeverClient(LeverClient):
         if not data:
             return None
         return self._to_opportunity(data)
+
+    def list_archived_opportunities(self, archived_since=None) -> list[LeverOpportunity]:
+        params: dict[str, Any] = {"archived": "true"}
+        if archived_since is not None:
+            params["archived_at_start"] = int(archived_since.timestamp() * 1000)
+        rows = self._paginate("/opportunities", params)
+        return [self._to_opportunity(r) for r in rows]
 
     def list_applications(self, opportunity_id: str) -> list[LeverApplication]:
         rows = self._paginate(f"/opportunities/{opportunity_id}/applications")
@@ -239,6 +260,9 @@ class LiveLeverClient(LeverClient):
                 r["archived"].get("reason") if isinstance(r.get("archived"), dict) else None
             ),
             application_ids=list(r.get("applications", [])), stage_changes=stage_changes,
+            archived_at=(
+                _parse_dt(r["archived"].get("archivedAt")) if isinstance(r.get("archived"), dict) else None
+            ),
         )
 
 

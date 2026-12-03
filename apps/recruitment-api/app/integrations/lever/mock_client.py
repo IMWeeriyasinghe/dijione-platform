@@ -182,6 +182,12 @@ class MockLeverClient(LeverClient):
     def get_opportunity(self, opportunity_id: str) -> LeverOpportunity | None:
         return next((o for o in _OPPORTUNITIES if o.id == opportunity_id), None)
 
+    def list_archived_opportunities(self, archived_since=None) -> list[LeverOpportunity]:
+        return [
+            o for o in _OPPORTUNITIES
+            if o.archived and (archived_since is None or (o.archived_at and o.archived_at >= archived_since))
+        ]
+
     def list_applications(self, opportunity_id: str) -> list[LeverApplication]:
         return list(_APPLICATIONS.get(opportunity_id, []))
 
