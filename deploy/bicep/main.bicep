@@ -721,8 +721,6 @@ module bootstrapTalentClientsJob 'modules/job.bicep' = if (seedTalentClientExten
 // ---- scheduled source-sync jobs (cron -> authenticated internal POST) ----
 var scheduledJobs = concat(
   [
-    { name: 'recruitment-sync-job', image: 'recruitment-api', cron: '0 */6 * * *', url: 'http://recruitment-api/api/recruitment/internal/scheduled-sync', timeout: 1800 }
-    { name: 'talent-reconcile-job', image: 'talent-api', cron: '15 */6 * * *', url: 'http://talent-api/api/talent/internal/recruitment/reconcile', timeout: 900 }
   ],
   deployBirthday ? [
     // ACA Job cron is UTC. These are Asia/Colombo (UTC+5:30) — People
@@ -768,6 +766,45 @@ module syncJobs 'modules/job.bicep' = [
       secretRefs: [
         { name: 'internal-service-secret', keyVaultUrl: '${kvUri}secrets/internal-service-secret', envName: 'INTERNAL_SERVICE_SECRET' }
       ]
+    }
+  }
+]
+
+// ---- Lever source sync + DijiTalentFlow reconcile (run IN the job) -------
+// These two used to curl an API that answered 202 and finished in a
+// background task; the API then scaled to zero mid-run. They now run the work
+// in the job's own container, which stays alive until it completes, with the
+// owning service's own env and Key Vault secrets. The reconcile waits for a
+// running sync (up to 3 h) before reading it.
+var sourceSyncJobs = [
+  { name: 'recruitment-sync-job', svc: 'recruitment-api', db: 'recruitment', cron: '0 */6 * * *', module: 'app.jobs.run_sync', timeout: 10800 }
+  { name: 'talent-reconcile-job', svc: 'talent-api', db: 'talent', cron: '15 */6 * * *', module: 'app.jobs.run_reconcile', timeout: 16200 }
+]
+
+module sourceJobs 'modules/job.bicep' = [
+  for j in sourceSyncJobs: {
+    name: 'job-${j.name}'
+    dependsOn: [ uamiAcrPull ]
+    params: {
+      name: j.name
+      image: imageRef(j.svc, imageRegistryLoginServer, imageDigests, imageTag)
+      managedEnvironmentId: cae.id
+      acrLoginServer: imageRegistryLoginServer
+      userAssignedIdentityId: identity.outputs.id
+      triggerType: 'Schedule'
+      cronExpression: j.cron
+      replicaTimeout: j.timeout
+      cpu: '0.5'
+      memory: '1Gi'
+      location: location
+      tags: tags
+      command: [ '/bin/sh', '-c' ]
+      args: [ 'python -m ${j.module}' ]
+      envVars: concat(
+        [ { name: 'APP_ENV', value: environmentName == 'dev' ? 'development' : environmentName } ],
+        _perServiceEnv(j.svc, authMode, entraTenantId, entraClientId, entraInternalEmailDomains, publicBaseUrl, recruitmentIntegrationsMode, peopleIntegrationsMode, bamboohrSubdomain, supplierAuthMode, supplierEntraTenantId, supplierEntraClientId, supplierPublicBaseUrl, birthdayIntegrationsMode, onsiteIntegrationsMode, onsiteSqlServer, onsiteSqlDatabase, externalPortalBaseUrl)
+      )
+      secretRefs: _apiSecretRefs(j.svc, j.db, kvUri, authMode, environmentName, recruitmentIntegrationsMode, peopleIntegrationsMode, supplierAuthMode)
     }
   }
 ]
