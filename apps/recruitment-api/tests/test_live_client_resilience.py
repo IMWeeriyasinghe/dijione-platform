@@ -79,3 +79,39 @@ def test_a_client_error_is_not_retried(lever):
     with pytest.raises(LeverApiError):
         lever(lambda r, n: httpx.Response(403))._paginate("/postings")
     assert len(lever.calls) == 1
+
+
+def test_archived_opportunities_are_read_globally_from_the_watermark(lever):
+    from datetime import UTC, datetime
+
+    since = datetime(2026, 11, 28, tzinfo=UTC)
+    body = {"data": [{"id": "o1", "archived": {"reason": "r1", "archivedAt": 1764633600000}}], "hasNext": False}
+    client = lever(lambda r, n: httpx.Response(200, json=body))
+    opps = client.list_archived_opportunities(archived_since=since)
+    params = lever.calls[0].url.params
+    assert params["archived"] == "true" and params["archived_at_start"] == str(int(since.timestamp() * 1000))
+    assert "posting_id" not in params
+    assert opps[0].archived and opps[0].archive_reason_id == "r1"
+    assert opps[0].archived_at == datetime(2025, 12, 2, tzinfo=UTC)
+
+
+def test_full_history_archived_read_has_no_start(lever):
+    client = lever(lambda r, n: httpx.Response(200, json={"data": [], "hasNext": False}))
+    client.list_archived_opportunities()
+    assert "archived_at_start" not in lever.calls[0].url.params
+
+
+def test_retry_after_is_honoured_and_capped(lever, monkeypatch):
+    slept = []
+
+    def limited(request, n):
+        if n == 1:
+            return httpx.Response(429, headers={"Retry-After": "7"})
+        if n == 2:
+            return httpx.Response(429, headers={"Retry-After": "9999"})
+        return httpx.Response(200, json={"data": [], "hasNext": False})
+
+    client = lever(limited)
+    monkeypatch.setattr(module.time, "sleep", lambda s: slept.append(s))
+    client._paginate("/opportunities")
+    assert slept == [7.0, module._MAX_RETRY_AFTER_SECONDS]

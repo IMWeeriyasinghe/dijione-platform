@@ -34,6 +34,7 @@ from app.services import platform_notify
 from app.services.lever_candidacy_sync_service import (
     SNAPSHOT_MAX_AGE,
     LeverCandidacySyncService,
+    SyncBudgets,
     dtc_postings,
     unread_postings,
 )
@@ -178,7 +179,7 @@ class RecruitmentSyncService:
     # --- execution (background task, own session) -------------------
 
     @staticmethod
-    def execute_run(run_id: str) -> None:
+    def execute_run(run_id: str, budgets: SyncBudgets | None = None) -> None:
         db = SessionLocal()
         try:
             svc = RecruitmentSyncService(db)
@@ -191,14 +192,21 @@ class RecruitmentSyncService:
             heartbeat_stop = threading.Event()
             threading.Thread(target=_heartbeat, args=(run_id, heartbeat_stop), daemon=True).start()
 
-            limit = get_settings().opportunity_sync_limit
+            settings = get_settings()
+            limit = settings.opportunity_sync_limit
+            budgets = budgets or SyncBudgets(
+                general_seconds=settings.sync_general_budget_seconds,
+                dtc_seconds=settings.sync_dtc_budget_seconds,
+                archived_seconds=settings.sync_archived_budget_seconds,
+                absent_check_limit=settings.sync_absent_check_limit,
+            )
             read = created = updated = unchanged = 0
             error: str | None = None
             incomplete: str | None = None
             detail: dict | None = None
             try:
                 p = LeverPostingSyncService(db).sync_postings()
-                o = LeverCandidacySyncService(db).sync_opportunities(limit=limit)
+                o = LeverCandidacySyncService(db, budgets=budgets).sync_opportunities(limit=limit)
                 db.commit()
                 posting_reads, posting_total = o.get("dtc_postings_read", 0), o.get("dtc_postings_total", 0)
                 failed, deferred = o.get("dtc_postings_failed", 0), o.get("dtc_postings_deferred", 0)
@@ -209,6 +217,15 @@ class RecruitmentSyncService:
                         incomplete = f"{incomplete[:-1]}; {failed} failed, {deferred} deferred."
                 elif o.get("general_budget_exhausted"):
                     incomplete = "Incomplete: the general opportunity read stopped at its budget."
+                archived = o.get("archived") or {}
+                absent = o.get("absent") or {}
+                if not incomplete and archived and not archived.get("complete", True):
+                    incomplete = "Incomplete: the archived-opportunity pass stopped at its budget."
+                if not incomplete and (absent.get("deferred") or absent.get("failed")):
+                    incomplete = (
+                        f"Incomplete: {absent.get('deferred', 0)} missing candidacies deferred, "
+                        f"{absent.get('failed', 0)} lookups failed."
+                    )
                 detail = {
                     "postings": {k: int(p.get(k, 0)) for k in ("total", "created", "updated")},
                     "candidates": {k: int(o.get(f"candidates_{k}", 0)) for k in ("created", "matched")},
@@ -219,13 +236,20 @@ class RecruitmentSyncService:
                     },
                     "opportunities_seen": o.get("opportunities_seen", 0),
                     "general_budget_exhausted": bool(o.get("general_budget_exhausted")),
+                    "archived": {
+                        k: archived[k]
+                        for k in ("seen", "applied", "changed", "complete", "full_history")
+                        if k in archived
+                    },
+                    "absent": {k: int(v) for k, v in absent.items()},
                 }
                 read += int(p.get("total", 0))
                 created += int(p.get("created", 0))
                 updated += int(p.get("updated", 0))
                 read += int(o.get("candidates_created", 0)) + int(o.get("candidates_matched", 0))
                 created += int(o.get("candidates_created", 0)) + int(o.get("candidacies_created", 0))
-                updated += int(o.get("candidacies_updated", 0))
+                updated += int(o.get("candidacies_updated", 0)) + int(archived.get("changed", 0))
+                updated += int(absent.get("archived", 0)) + int(absent.get("moved", 0))
                 unchanged += int(o.get("candidates_matched", 0)) + int(
                     o.get("skipped_no_local_posting", 0)
                 )

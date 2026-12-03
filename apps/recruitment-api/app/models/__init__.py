@@ -5,6 +5,7 @@ from app.models.posting import Posting
 from app.models.recruitment_candidacy import RecruitmentCandidacy
 from app.models.recruitment_candidate import RecruitmentCandidate
 from app.models.sync_run import RecruitmentSyncRun
+from app.models.sync_state import RecruitmentSyncState
 
 __all__ = [
     "Base",
@@ -14,4 +15,5 @@ __all__ = [
     "RecruitmentCandidacy",
     "RecruitmentCandidate",
     "RecruitmentSyncRun",
+    "RecruitmentSyncState",
 ]
