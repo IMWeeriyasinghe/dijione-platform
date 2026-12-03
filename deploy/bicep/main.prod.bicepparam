@@ -148,3 +148,12 @@ param atworkMailTransport = 'graph'
 param atworkMailPolicy = 'production'
 param atworkMailSharedMailbox = 'appassistant@dijitalteam.com'
 param atworkAppUrl = 'https://shell-web.icybush-52a8142b.southeastasia.azurecontainerapps.io'
+
+// DijiTalentFlow portal OTP mail (talent-api) — APPROVAL GATE.
+// talent-api's system-assigned managed identity needs an Exchange RBAC
+// scope assignment (DijiTalentFlow-Prod-MailSend or equivalent, scoped to
+// DijiApps-AppAssistant-Mailbox-Scope) before these lines go live.
+// Add when provisioned:
+//   param talentMailTransport = 'graph'
+//   param talentMailPolicy = 'production'
+//   param talentMailSharedMailbox = 'appassistant@dijitalteam.com'

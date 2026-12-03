@@ -57,6 +57,21 @@ class Settings(BaseSettings):
     # Default grant lifetime when a TA does not specify one (plan B.5).
     external_grant_default_expiry_days: int = 14
 
+    # Portal OTP challenge settings (Enhancement 1).
+    portal_otp_validity_minutes: int = 5
+    portal_otp_max_attempts: int = 5
+    portal_otp_resend_cooldown_seconds: int = 60
+
+    # Mail transport for talent-api (OTP emails to portal users).
+    # Same pattern as atwork-api: "null" | "graph".
+    mail_transport: str = "null"
+    # Policy: "disabled" | "internal_allowlist" | "production"
+    mail_policy: str = "disabled"
+    mail_shared_mailbox: str = "appassistant@dijitalteam.com"
+    # Comma-separated allowlist for internal_allowlist policy (UAT only).
+    mail_allowlist: str = ""
+    graph_base_url: str = "https://graph.microsoft.com/v1.0"
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.api_cors_origins.split(",") if origin.strip()]

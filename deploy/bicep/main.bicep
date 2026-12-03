@@ -191,6 +191,25 @@ param platformMailPolicy string = ''
 @description('platform-api MAIL_SHARED_MAILBOX — the mailbox platform-api sends as (Exchange RBAC-scoped). Required when platformMailTransport == "graph".')
 param platformMailSharedMailbox string = ''
 
+// ---- DijiTalentFlow portal OTP mail (talent-api only) ----------------------
+// Same contract as atwork-api: empty transport = not set = app default "null"
+// (null transport → OTP emails silenced, portal login blocked in that env).
+// PROD requires Exchange RBAC provisioning for talent-api's managed identity
+// before this is set to "graph". See docs/talent/email-otp-deployment.md.
+@description('talent-api MAIL_TRANSPORT. "" = not set (app default "null"); "null" = silenced; "graph" = Microsoft Graph sendMail via talent-api\'s system-assigned managed identity.')
+@allowed([ '', 'null', 'graph' ])
+param talentMailTransport string = ''
+
+@description('talent-api MAIL_POLICY. "disabled" fails closed; "internal_allowlist" = UAT allowlist only (never PROD); "production" = real recipients.')
+@allowed([ '', 'disabled', 'internal_allowlist', 'production' ])
+param talentMailPolicy string = ''
+
+@description('talent-api MAIL_SHARED_MAILBOX — mailbox talent-api sends OTP emails as. Required when talentMailTransport == "graph".')
+param talentMailSharedMailbox string = ''
+
+@description('Comma-separated email addresses or @domain entries allowed to receive talent-api OTP emails in UAT. Only honoured when talentMailPolicy == "internal_allowlist".')
+param talentMailAllowlist string = ''
+
 // ---- per-app runtime RELEASE_DATE (docs/platform/versioning.md) -----------
 @description('Per-service runtime RELEASE_DATE, keyed by service name. NEVER hand-edit in a .bicepparam: deploy/deploy.sh and deploy/promote.sh build it with deploy/release-dates.sh, which carries every live value forward and stamps only the apps named in RELEASE_APPS. A service absent from the map gets no RELEASE_DATE.')
 param releaseDates object = {}
@@ -347,6 +366,17 @@ var atworkApiMailEnv = (_atworkMailPolicyForEnv + _atworkMailMailboxPresent) != 
   empty(atworkMailSharedMailbox) ? [] : [ { name: 'MAIL_SHARED_MAILBOX', value: atworkMailSharedMailbox } ],
   empty(atworkMailAllowlist) ? [] : [ { name: 'MAIL_ALLOWLIST', value: atworkMailAllowlist } ],
   empty(atworkAppUrl) ? [] : [ { name: 'ATWORK_APP_URL', value: atworkAppUrl } ]
+)
+
+// talent-api OTP mail guards + env array.
+var _talentMailPolicyForEnv = environmentName == 'prod' && talentMailPolicy == 'internal_allowlist' ? int('PROD must not use talentMailPolicy=internal_allowlist') : 0
+var _talentMailMailboxPresent = talentMailTransport == 'graph' && empty(talentMailSharedMailbox) ? int('talentMailTransport=graph requires talentMailSharedMailbox') : 0
+
+var talentApiMailEnv = (_talentMailPolicyForEnv + _talentMailMailboxPresent) != 0 || empty(talentMailTransport) ? [] : concat(
+  [ { name: 'MAIL_TRANSPORT', value: talentMailTransport } ],
+  empty(talentMailPolicy) ? [] : [ { name: 'MAIL_POLICY', value: talentMailPolicy } ],
+  empty(talentMailSharedMailbox) ? [] : [ { name: 'MAIL_SHARED_MAILBOX', value: talentMailSharedMailbox } ],
+  empty(talentMailAllowlist) ? [] : [ { name: 'MAIL_ALLOWLIST', value: talentMailAllowlist } ]
 )
 
 // Web apps don't get commonApiEnv. birthday-web reads APP_ENV (its
@@ -558,7 +588,7 @@ module apps 'modules/containerapp.bicep' = [
       memory: containerMemory
       location: location
       tags: tags
-      envVars: concat(s.kind == 'api' ? commonApiEnv : [], s.name == 'birthday-web' ? birthdayWebEnv : [], s.name == 'birthday-api' ? birthdayApiMailEnv : [], s.name == 'platform-api' ? platformApiMailEnv : [], s.name == 'atwork-api' ? atworkApiMailEnv : [],
+      envVars: concat(s.kind == 'api' ? commonApiEnv : [], s.name == 'birthday-web' ? birthdayWebEnv : [], s.name == 'birthday-api' ? birthdayApiMailEnv : [], s.name == 'platform-api' ? platformApiMailEnv : [], s.name == 'atwork-api' ? atworkApiMailEnv : [], s.name == 'talent-api' ? talentApiMailEnv : [],
         s.name == 'platform-api' ? [ { name: 'DELEGATED_ACCESS_ENABLED', value: delegatedAccessEnabled ? 'true' : 'false' } ] : [], contains(releaseDates, s.name) ? [ { name: 'RELEASE_DATE', value: string(releaseDates[s.name]) } ] : [], _perServiceEnv(s.name, authMode, entraTenantId, entraClientId, entraInternalEmailDomains, publicBaseUrl, recruitmentIntegrationsMode, peopleIntegrationsMode, bamboohrSubdomain, supplierAuthMode, supplierEntraTenantId, supplierEntraClientId, supplierPublicBaseUrl, birthdayIntegrationsMode, onsiteIntegrationsMode, onsiteSqlServer, onsiteSqlDatabase, externalPortalBaseUrl))
       secretRefs: s.kind == 'api' ? _apiSecretRefs(s.name, s.db, kvUri, authMode, environmentName, recruitmentIntegrationsMode, peopleIntegrationsMode, supplierAuthMode) : []
       // ^ lever-api-key-<env> / bamboohr-api-key-<env> attach only when the

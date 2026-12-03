@@ -21,6 +21,7 @@ import type { MagicLinkGrantCreatedOut } from "@dijione/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
+  copyMagicLinkGrant,
   createMagicLinkGrant,
   extendMagicLinkGrant,
   listClientPortfolios,
@@ -34,9 +35,7 @@ const MAX_EXPIRY_DAYS = 90;
 const DEFAULT_EXPIRY_DAYS = 14;
 // In-session-only recall of the last generated link (plan §H4 option E) —
 // never a server-side store of the raw token. Cleared on Dismiss or when
-// the tab/session ends; a viewer of this browser's localStorage after that
-// finds nothing, since sessionStorage does not persist across tabs/reloads
-// of a closed session.
+// the tab/session ends.
 const SESSION_KEY = "talentflow.freshAccessLink";
 
 function fmt(value: string | null): string {
@@ -48,14 +47,6 @@ function fmt(value: string | null): string {
   });
 }
 
-// Both of these work in ONE consistent time frame (local wall-clock day),
-// start to finish — never round-tripping a date-only value through
-// toISOString()/UTC partway. That round-trip is what caused the bug: in a
-// positive-UTC-offset timezone (e.g. late evening in Asia/Australia),
-// today's UTC calendar date is already tomorrow's local date, so the
-// offered `min` and the value actually submitted disagreed by up to a
-// day — occasionally landing outside the backend's own [1, 90]-day bound
-// and turning a date the picker itself offered into a 400.
 function dateInputValue(daysFromNow: number): string {
   const d = new Date();
   d.setDate(d.getDate() + daysFromNow);
@@ -66,32 +57,9 @@ function dateInputValue(daysFromNow: number): string {
 }
 
 export function endOfDayIso(dateStr: string): string {
-  // Parsed as local time (no "Z"/offset suffix) — the same frame
-  // dateInputValue's Y/M/D came from.
   return new Date(`${dateStr}T23:59:59`).toISOString();
 }
 
-// The date picker offers whole calendar days, but a submitted value is
-// end-of-that-day (23:59:59 local) — up to ~24h off "the same instant N
-// days from now" the backend actually bounds against
-// (MagicLinkService._resolve_expiry: now + [1, 90] days, a fixed
-// millisecond duration). So the picker's own min/max must each be pulled
-// a whole day *inside* the raw N-day mark: end-of-day-of-day-(N-1) is at
-// most ~1 real second past the raw N-day duration and can go negative
-// when a DST transition falls inside the forward window (local
-// calendar-day arithmetic stretches/shrinks by the DST hour relative to
-// the backend's fixed-duration bound). A full extra day of buffer on
-// each side restores a real ~24h margin that comfortably absorbs a ±1h
-// DST shift plus ordinary request latency.
-//
-//   min offered = day 2   (MIN_EXPIRY_DAYS + 1) — end-of-day is always
-//                          well past the backend's now+1-day floor even
-//                          after a spring-forward inside the window.
-//   max offered = day 88  (MAX_EXPIRY_DAYS - 2) — end-of-day is always
-//                          well under the backend's now+90-day ceiling
-//                          even after a fall-back inside the window.
-//
-// Exported for the timezone-consistency regression tests.
 export function minSelectableDate(): string {
   return dateInputValue(MIN_EXPIRY_DAYS + 1);
 }
@@ -134,8 +102,7 @@ function OneTimeLinkPanel({
             Access link for {grant.client_name}
           </h3>
           <p className="mt-1 text-xs text-dt-warning">
-            Shown once. Copy it now — it cannot be retrieved again from the server. You can still
-            re-copy it below for the rest of this browser session.
+            Shown once here. You can copy it now or use the Copy link action from the table later.
           </p>
           <code className="mt-2 block break-all rounded-md bg-dt-surface px-3 py-2 text-xs text-dt-text-primary">
             {grant.access_url}
@@ -167,11 +134,6 @@ export function AccessLinksView() {
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [expiryDate, setExpiryDate] = useState(() => dateInputValue(DEFAULT_EXPIRY_DAYS));
-  // Hydrate the just-generated link from this browser tab's own session
-  // storage (survives a reload of the same tab; never sent anywhere,
-  // never written server-side). A lazy initializer, not an effect —
-  // sessionStorage is synchronous and only ever available client-side, so
-  // there is nothing to "synchronize" after mount.
   const [freshLink, setFreshLink] = useState<MagicLinkGrantCreatedOut | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -183,6 +145,8 @@ export function AccessLinksView() {
   });
   const [extendingId, setExtendingId] = useState<string | null>(null);
   const [extendDate, setExtendDate] = useState("");
+  // Track per-row copy state (publicId → "copied" | "error" | null)
+  const [copyState, setCopyState] = useState<Record<string, "copying" | "copied" | "error" | "legacy">>({});
 
   function rememberFreshLink(grant: MagicLinkGrantCreatedOut | null) {
     setFreshLink(grant);
@@ -207,7 +171,7 @@ export function AccessLinksView() {
       createMagicLinkGrant({
         client_id: clientId as number,
         contact_name: contactName.trim() || undefined,
-        contact_email: contactEmail.trim() || undefined,
+        contact_email: contactEmail.trim(),
         expires_at: endOfDayIso(expiryDate),
       }),
     onSuccess: (grant) => {
@@ -241,11 +205,27 @@ export function AccessLinksView() {
     },
   });
 
+  async function handleCopyLink(publicId: string) {
+    setCopyState((s) => ({ ...s, [publicId]: "copying" }));
+    try {
+      const result = await copyMagicLinkGrant(publicId);
+      await navigator.clipboard?.writeText(result.access_url);
+      setCopyState((s) => ({ ...s, [publicId]: "copied" }));
+      setTimeout(() => setCopyState((s) => ({ ...s, [publicId]: "copied" })), 3000);
+    } catch (err: unknown) {
+      // 409 = legacy grant without encrypted_token
+      const isLegacy = err instanceof Error && err.message.includes("409");
+      setCopyState((s) => ({ ...s, [publicId]: isLegacy ? "legacy" : "error" }));
+    }
+  }
+
+  const isEmailValid = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+
   return (
     <div>
       <PageHeader
         title="Client Access Links"
-        description="Generate a secure magic link that lets a client (or prospect) open the Client Talent Review Workspace — a read-only view of their own approved candidates and progress. No login is provisioned; the link is the credential. Revoke at any time."
+        description="Generate a secure magic link that lets a client (or prospect) open the Client Talent Review Workspace — a read-only view of their own approved candidates and progress. No login is provisioned; the link is the credential. An OTP is sent to the contact email on each new browser session. Revoke at any time."
       />
 
       {freshLink && (
@@ -255,8 +235,9 @@ export function AccessLinksView() {
       <Card className="mb-6 p-6">
         <h2 className="text-base font-semibold text-dt-text-primary">Generate a client access link</h2>
         <p className="mt-1 text-sm text-dt-text-secondary">
-          One link per client contact. Expiry defaults to {DEFAULT_EXPIRY_DAYS} days and can be set
-          anywhere from {MIN_EXPIRY_DAYS} to {MAX_EXPIRY_DAYS} days — never indefinite.
+          One link per client contact. A verification code (OTP) will be sent to the contact email
+          each time a new session is opened. Expiry defaults to {DEFAULT_EXPIRY_DAYS} days and can be
+          set anywhere from {MIN_EXPIRY_DAYS} to {MAX_EXPIRY_DAYS} days.
         </p>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -276,7 +257,7 @@ export function AccessLinksView() {
               </Select>
             </FormField>
           </div>
-          <FormField label="Contact name" htmlFor="al-name" hint="Optional — for your records">
+          <FormField label="Contact name" htmlFor="al-name" hint="For your records">
             <Input
               id="al-name"
               value={contactName}
@@ -284,7 +265,12 @@ export function AccessLinksView() {
               placeholder="e.g. Priya Menon"
             />
           </FormField>
-          <FormField label="Contact email" htmlFor="al-email" hint="Optional — not emailed by DijiOne">
+          <FormField
+            label="Contact email"
+            htmlFor="al-email"
+            required
+            hint="OTP verification codes are sent here"
+          >
             <Input
               id="al-email"
               type="email"
@@ -308,10 +294,13 @@ export function AccessLinksView() {
         <div className="mt-5 flex items-center justify-end gap-3">
           {create.isError && (
             <p className="text-xs text-dt-danger">
-              Could not generate a link. Check the client selection and try again.
+              Could not generate a link. Check the client selection and email address, then try again.
             </p>
           )}
-          <Button disabled={!clientId || create.isPending} onClick={() => create.mutate()}>
+          <Button
+            disabled={!clientId || !isEmailValid(contactEmail) || create.isPending}
+            onClick={() => create.mutate()}
+          >
             {create.isPending ? "Generating…" : "Generate access link"}
           </Button>
         </div>
@@ -343,94 +332,130 @@ export function AccessLinksView() {
               </Tr>
             </Thead>
             <tbody>
-              {grants.data.map((g) => (
-                <Tr key={g.public_id}>
-                  <Td>
-                    <div className="font-medium text-dt-text-primary">{g.client_name}</div>
-                    <div className="text-xs text-dt-text-secondary">Issued {fmt(g.issued_at)}</div>
-                  </Td>
-                  <Td>
-                    {g.contact_name || g.contact_email ? (
-                      <div className="text-sm">
-                        <div>{g.contact_name || "—"}</div>
-                        <div className="text-xs text-dt-text-secondary">{g.contact_email}</div>
-                      </div>
-                    ) : (
-                      "—"
-                    )}
-                  </Td>
-                  <Td>
-                    <code className="text-xs text-dt-text-secondary">{g.token_prefix}…</code>
-                  </Td>
-                  <Td>
-                    <StatusBadge status={g.status} />
-                  </Td>
-                  <Td>
-                    <ExpiryHint status={g.status} expiresAt={g.expires_at} />
-                  </Td>
-                  <Td>{fmt(g.redeemed_at)}</Td>
-                  <Td>{fmt(g.last_used_at)}</Td>
-                  <Td>{g.use_count}</Td>
-                  <Td>
-                    {g.status === "REVOKED" ? (
-                      <span className="text-xs text-dt-text-secondary">Revoked {fmt(g.revoked_at)}</span>
-                    ) : extendingId === g.public_id ? (
-                      <div className="flex items-center gap-2">
-                        <Input
-                          type="date"
-                          value={extendDate}
-                          min={minSelectableDate()}
-                          max={maxSelectableDate()}
-                          onChange={(e) => setExtendDate(e.target.value)}
-                          className="w-36 py-1.5 text-xs"
-                        />
-                        <Button
-                          size="sm"
-                          disabled={!extendDate || extend.isPending}
-                          onClick={() =>
-                            extendDate &&
-                            extend.mutate({ publicId: g.public_id, expiresAt: endOfDayIso(extendDate) })
-                          }
-                        >
-                          Save
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setExtendingId(null)}>
-                          Cancel
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => {
-                            setExtendingId(g.public_id);
-                            setExtendDate(dateInputValue(DEFAULT_EXPIRY_DAYS));
-                          }}
-                        >
-                          Extend
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={regenerate.isPending}
-                          onClick={() => regenerate.mutate(g.public_id)}
-                        >
-                          Regenerate
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={revoke.isPending}
-                          onClick={() => revoke.mutate(g.public_id)}
-                        >
-                          Revoke
-                        </Button>
-                      </div>
-                    )}
-                  </Td>
-                </Tr>
-              ))}
+              {grants.data.map((g) => {
+                const cs = copyState[g.public_id];
+                return (
+                  <Tr key={g.public_id}>
+                    <Td>
+                      <div className="font-medium text-dt-text-primary">{g.client_name}</div>
+                      <div className="text-xs text-dt-text-secondary">Issued {fmt(g.issued_at)}</div>
+                    </Td>
+                    <Td>
+                      {g.contact_name || g.contact_email ? (
+                        <div className="text-sm">
+                          <div>{g.contact_name || "—"}</div>
+                          <div className="text-xs text-dt-text-secondary">{g.contact_email}</div>
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </Td>
+                    <Td>
+                      <code className="text-xs text-dt-text-secondary">{g.token_prefix}…</code>
+                    </Td>
+                    <Td>
+                      <StatusBadge status={g.status} />
+                    </Td>
+                    <Td>
+                      <ExpiryHint status={g.status} expiresAt={g.expires_at} />
+                    </Td>
+                    <Td>{fmt(g.redeemed_at)}</Td>
+                    <Td>{fmt(g.last_used_at)}</Td>
+                    <Td>{g.use_count}</Td>
+                    <Td>
+                      {g.status === "REVOKED" ? (
+                        <span className="text-xs text-dt-text-secondary">Revoked {fmt(g.revoked_at)}</span>
+                      ) : extendingId === g.public_id ? (
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="date"
+                            value={extendDate}
+                            min={minSelectableDate()}
+                            max={maxSelectableDate()}
+                            onChange={(e) => setExtendDate(e.target.value)}
+                            className="w-36 py-1.5 text-xs"
+                          />
+                          <Button
+                            size="sm"
+                            disabled={!extendDate || extend.isPending}
+                            onClick={() =>
+                              extendDate &&
+                              extend.mutate({ publicId: g.public_id, expiresAt: endOfDayIso(extendDate) })
+                            }
+                          >
+                            Save
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setExtendingId(null)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-1.5">
+                          {/* Copy link — first in the action order */}
+                          {g.has_recoverable_token ? (
+                            <div className="flex flex-col gap-0.5">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={cs === "copying"}
+                                onClick={() => void handleCopyLink(g.public_id)}
+                              >
+                                {cs === "copied"
+                                  ? "Copied!"
+                                  : cs === "copying"
+                                    ? "Copying…"
+                                    : "Copy link"}
+                              </Button>
+                              {cs === "error" && (
+                                <p className="text-xs text-dt-danger">Could not copy — regenerate</p>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="flex flex-col gap-0.5">
+                              <Button size="sm" variant="secondary" disabled title="Regenerate to enable Copy link">
+                                Copy link
+                              </Button>
+                              {cs === "legacy" && (
+                                <p className="text-xs text-dt-text-secondary">
+                                  Regenerate the link to enable copying.
+                                </p>
+                              )}
+                            </div>
+                          )}
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                setExtendingId(g.public_id);
+                                setExtendDate(dateInputValue(DEFAULT_EXPIRY_DAYS));
+                              }}
+                            >
+                              Extend
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={regenerate.isPending}
+                              onClick={() => regenerate.mutate(g.public_id)}
+                            >
+                              Regenerate
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={revoke.isPending}
+                              onClick={() => revoke.mutate(g.public_id)}
+                            >
+                              Revoke
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </Td>
+                  </Tr>
+                );
+              })}
             </tbody>
           </Table>
         </div>
