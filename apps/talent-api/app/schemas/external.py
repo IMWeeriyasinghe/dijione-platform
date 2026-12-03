@@ -23,17 +23,22 @@ class OtpRequiredResponse(BaseModel):
 
     ``challenge_token`` is a UUID string (not the integer DB pk) — it is
     unpredictable and not guessable via enumeration (C.6).
-    ``email_sent=False`` means the OTP could not be delivered in this
-    environment (null transport / DEV); the portal should warn the user (C.12).
+    ``email_sent`` is True only when the mail transport accepted the message
+    (SUBMITTED); False means a null transport simulated it (local/CI only).
     """
 
     status: str = "otp_required"
     challenge_token: str
     masked_email: str
-    email_sent: bool = True
+    email_sent: bool
+    expires_in: int  # seconds the code stays valid
+    resend_after: int  # seconds before another code may be requested
 
 
 class VerifyOtpRequest(BaseModel):
+    # The link token that started this flow — binds the challenge to the
+    # grant the caller actually holds, not just to a challenge identifier.
+    token: str = Field(min_length=1, max_length=512)
     challenge_token: str = Field(min_length=36, max_length=36)
     otp_code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 
@@ -70,6 +75,16 @@ class GrantExtendRequest(BaseModel):
 
     expires_at: datetime | None = None
     expires_in_days: int | None = Field(default=None, ge=1, le=90)
+
+
+class GrantRegenerateRequest(BaseModel):
+    """Optional body for regenerate. Honoured only when the existing link
+    has no registered recipient (administrative remediation); a link that
+    already has a recipient keeps it — the recipient is never changed by
+    regeneration."""
+
+    contact_email: EmailStr | None = Field(default=None, max_length=255)
+    contact_name: str | None = Field(default=None, max_length=255)
 
 
 class GrantOut(BaseModel):

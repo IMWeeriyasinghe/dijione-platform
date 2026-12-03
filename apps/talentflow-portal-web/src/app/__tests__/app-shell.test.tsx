@@ -46,7 +46,7 @@ const FORBIDDEN_LABELS = [
 
 describe("AppShell (Client Talent Review Workspace)", () => {
   it("shows the secure-link screen when there is no session", () => {
-    mockedUseExternalAuth.mockReturnValue({ session: null, establish: vi.fn(), clear: vi.fn() });
+    mockedUseExternalAuth.mockReturnValue({ session: null, hasLink: false, establish: vi.fn(), clear: vi.fn() });
     render(<AppShell>content</AppShell>);
     expect(
       screen.getByText(/opened from a secure link/i),
@@ -58,7 +58,7 @@ describe("AppShell (Client Talent Review Workspace)", () => {
 
   it("renders the workspace chrome with a session and no staff surfaces", () => {
     mockedUseExternalAuth.mockReturnValue({
-      session: "sess-1",
+      hasLink: true, session: "sess-1",
       establish: vi.fn(),
       clear: vi.fn(),
     });
@@ -78,7 +78,7 @@ describe("AppShell (Client Talent Review Workspace)", () => {
 
   it("renders /access children even without a session", () => {
     pathname.value = "/access";
-    mockedUseExternalAuth.mockReturnValue({ session: null, establish: vi.fn(), clear: vi.fn() });
+    mockedUseExternalAuth.mockReturnValue({ session: null, hasLink: false, establish: vi.fn(), clear: vi.fn() });
     render(
       <AppShell>
         <div data-testid="access-content">redeeming</div>
@@ -91,7 +91,7 @@ describe("AppShell (Client Talent Review Workspace)", () => {
 
   it("clears the session when Sign out is clicked", async () => {
     const clear = vi.fn();
-    mockedUseExternalAuth.mockReturnValue({ session: "sess-1", establish: vi.fn(), clear });
+    mockedUseExternalAuth.mockReturnValue({ hasLink: true, session: "sess-1", establish: vi.fn(), clear });
     const user = userEvent.setup();
     render(<AppShell>content</AppShell>);
     await user.click(screen.getByRole("button", { name: /sign out/i }));

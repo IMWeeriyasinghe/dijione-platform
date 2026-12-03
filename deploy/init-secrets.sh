@@ -84,7 +84,8 @@ echo "== trust anchors (generated only if absent) =="
 # signing secret — previously hardcoded to 'jwt-dev-secret' regardless of
 # $ENV, so a uat/prod run silently left them without their own JWT trust
 # anchor (or, worse, could target DEV's).
-for name in "jwt-${ENV}-secret" internal-service-secret external-session-jwt-secret; do
+for name in "jwt-${ENV}-secret" internal-service-secret external-session-jwt-secret \
+            portal-otp-hmac-secret token-encryption-secret; do
   if secret_missing "$name"; then
     set_secret "$name" "$(openssl rand -hex 32)"
     echo "   $name  -> generated"

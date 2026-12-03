@@ -87,19 +87,15 @@ def world(db):
 # --- redeem ---------------------------------------------------------------
 
 
-def test_redeem_valid_token_returns_a_session(api_client, db, world):
+def test_redeem_valid_token_returns_an_otp_challenge_never_a_session(api_client, db, world):
     _, raw = make_magic_link_grant(db, world["abc"])
     resp = api_client.post("/api/talent/external/redeem", json={"token": raw})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["token_type"] == "bearer"
-    assert 0 < body["expires_in"] <= 60 * 60
-    claims = jwt.get_unverified_claims(body["access_token"])
-    assert claims["iss"] == get_settings().external_session_jwt_issuer
-    assert claims["external"]["grant_id"]
-    assert set(claims["module_roles"]["talent-flow"]["permissions"]) == set(
-        EXTERNAL_SESSION_PERMISSIONS
-    )
+    assert body["status"] == "otp_required"
+    assert "access_token" not in body
+    assert body["expires_in"] == get_settings().portal_otp_validity_minutes * 60
+    assert body["resend_after"] == get_settings().portal_otp_resend_cooldown_seconds
 
 
 def test_redeem_bumps_counters_and_sets_redeemed_at_once(api_client, db, world):
@@ -165,7 +161,7 @@ def test_revoke_mid_session_blocks_the_next_request(api_client, db, world):
     grant, raw = make_magic_link_grant(db, world["abc"])
     from app.services.magic_link_service import MagicLinkService
 
-    token, _ = MagicLinkService(db).mint_session_jwt(grant)
+    token, _ = MagicLinkService(db).mint_session_jwt(grant, otp_verified=True)
     headers = {"Authorization": f"Bearer {token}"}
     assert api_client.get("/api/talent/external/requests", headers=headers).status_code == 200
 
@@ -179,7 +175,7 @@ def test_expiry_mid_session_blocks_the_next_request(api_client, db, world):
     grant, _ = make_magic_link_grant(db, world["abc"])
     from app.services.magic_link_service import MagicLinkService
 
-    token, _ = MagicLinkService(db).mint_session_jwt(grant)
+    token, _ = MagicLinkService(db).mint_session_jwt(grant, otp_verified=True)
     headers = {"Authorization": f"Bearer {token}"}
     assert api_client.get("/api/talent/external/requests", headers=headers).status_code == 200
 
@@ -192,7 +188,7 @@ def test_session_pointing_at_a_missing_grant_is_401(api_client, db, world):
     grant, _ = make_magic_link_grant(db, world["abc"])
     from app.services.magic_link_service import MagicLinkService
 
-    token, _ = MagicLinkService(db).mint_session_jwt(grant)
+    token, _ = MagicLinkService(db).mint_session_jwt(grant, otp_verified=True)
     db.delete(grant)
     db.commit()
     assert (
@@ -273,7 +269,7 @@ def _external_token_for(db, world, **grant_kwargs) -> str:
     from app.services.magic_link_service import MagicLinkService
 
     grant, _ = make_magic_link_grant(db, world["abc"], **grant_kwargs)
-    token, _ = MagicLinkService(db).mint_session_jwt(grant)
+    token, _ = MagicLinkService(db).mint_session_jwt(grant, otp_verified=True)
     return token
 
 

@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -77,6 +78,33 @@ class Settings(BaseSettings):
     # Comma-separated allowlist for internal_allowlist policy (UAT only).
     mail_allowlist: str = ""
     graph_base_url: str = "https://graph.microsoft.com/v1.0"
+
+    @model_validator(mode="after")
+    def _reject_insecure_secrets_when_deployed(self) -> "Settings":
+        # Every hosted environment uses a server database; SQLite is local/CI
+        # only. A dev-only default reaching a hosted environment must stop
+        # the process rather than silently sign or encrypt with a known key.
+        if self.is_sqlite or self.app_env == "test":
+            return self
+        insecure = [
+            name
+            for name in (
+                "platform_jwt_secret",
+                "internal_service_secret",
+                "external_session_jwt_secret",
+                "portal_otp_hmac_secret",
+                "token_encryption_secret",
+            )
+            if getattr(self, name).startswith("dev-only")
+        ]
+        insecure += [
+            name
+            for name in ("portal_otp_hmac_secret", "token_encryption_secret")
+            if name not in insecure and len(getattr(self, name)) < 32
+        ]
+        if insecure:
+            raise ValueError(f"Insecure or missing secrets for a deployed database: {', '.join(insecure)}")
+        return self
 
     @property
     def cors_origins_list(self) -> list[str]:

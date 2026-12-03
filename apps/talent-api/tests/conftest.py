@@ -17,6 +17,11 @@ os.environ["PLATFORM_JWT_SECRET"] = "test-only-secret"
 os.environ["API_CORS_ORIGINS"] = "http://localhost:3000"
 os.environ["INTERNAL_SERVICE_SECRET"] = "test-only-internal-secret"
 os.environ["INTEGRATIONS_MODE"] = "mock"
+os.environ["APP_ENV"] = "test"
+# Null transport + production policy: every send is SIMULATED and captured by
+# the OTP tests; nothing can leave the process.
+os.environ["MAIL_TRANSPORT"] = "null"
+os.environ["MAIL_POLICY"] = "production"
 # Deliberately unroutable — talent-api's audit/notification writes to
 # Platform Core must be best-effort (CR §21, §27); pointing tests at a
 # reserved port makes that fallback deterministic and fast (immediate
@@ -140,7 +145,7 @@ def external_headers_for(db, client, **kwargs) -> dict:
     from app.services.magic_link_service import MagicLinkService
 
     grant, _ = make_magic_link_grant(db, client, **kwargs)
-    token, _ = MagicLinkService(db).mint_session_jwt(grant)
+    token, _ = MagicLinkService(db).mint_session_jwt(grant, otp_verified=True)
     return {"Authorization": f"Bearer {token}"}
 
 

@@ -23,6 +23,7 @@ Grants without contact_email are blocked (C.1 — legacy grants need remediation
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -30,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import ExternalClientScope, require_external_permission
 from app.core.config import get_settings
-from app.core.rate_limit import FixedWindowRateLimiter, redeem_rate_limiter
+from app.core.rate_limit import redeem_rate_limiter
 from app.db.session import get_db
 from app.repositories.application_repo import ApplicationRepository
 from app.repositories.magic_link_grant_repo import MagicLinkGrantRepository
@@ -40,15 +41,16 @@ from app.schemas.dashboard import ExternalClientDashboardOut
 from app.schemas.external import (
     OtpRequiredResponse,
     RedeemRequest,
-    RedeemResponse,
     VerifyOtpRequest,
     VerifyOtpResponse,
 )
 from app.schemas.talent_request import ExternalTalentRequestOut
+from app.services import portal_rate_limit
+from app.services.audit_service import AuditService
 from app.services.candidate_service import CandidateService
 from app.services.dashboard_service import DashboardService
 from app.services.interview_service import InterviewService
-from app.services.magic_link_service import MagicLinkService
+from app.services.magic_link_service import MagicLinkService, hash_token
 from app.services.portal_otp_service import OtpSendError, create_challenge, mask_email, verify_otp
 from app.services.talent_request_service import TalentRequestService
 
@@ -58,79 +60,83 @@ logger = logging.getLogger(__name__)
 _AUTH_FAILED = "This access link is invalid or has expired"
 _OTP_FAILED = "Verification failed — please check your code and try again"
 
-# In-process rate limiter for /verify-otp (C.4 — replica-aware distributed
-# enforcement requires Redis; this in-process limit is an additional layer).
-_verify_otp_limiter = FixedWindowRateLimiter(per_key_limit=10, global_limit=200)
+def _client_ip(request: Request) -> str:
+    # Each ingress/proxy hop appends to X-Forwarded-For. Walking from the
+    # right past internal (non-global) hops yields the address Azure saw;
+    # anything further left is caller-supplied and ignored.
+    for part in reversed(request.headers.get("x-forwarded-for", "").split(",")):
+        candidate = part.strip()
+        try:
+            if ipaddress.ip_address(candidate).is_global:
+                return candidate
+        except ValueError:
+            continue
+    return request.client.host if request.client else "unknown"
 
 
 def _source_ip_hash(request: Request) -> str:
     """Coarse, non-reversible tag for the redeem audit trail — never the
     raw IP, never the token."""
-    client_host = request.client.host if request.client else "unknown"
-    return hashlib.sha256(client_host.encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(_client_ip(request).encode("utf-8")).hexdigest()[:16]
 
 
-@router.post("/redeem", response_model=RedeemResponse | OtpRequiredResponse)
+def _too_many() -> HTTPException:
+    return HTTPException(
+        status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts — please wait and try again"
+    )
+
+
+@router.post("/redeem", response_model=OtpRequiredResponse)
 def redeem_access_link(
     payload: RedeemRequest, request: Request, db: Session = Depends(get_db)
-) -> RedeemResponse | OtpRequiredResponse:
-    """Exchange a raw magic-link token for an OTP challenge.
+) -> OtpRequiredResponse:
+    """Exchange a raw magic-link token for an OTP challenge. Never issues a
+    session: a session only comes from ``/verify-otp``. Also serves as
+    "resend code" — each call issues a fresh challenge and cancels the old."""
+    ip = _client_ip(request)
+    if not redeem_rate_limiter.allow(ip) or not portal_rate_limit.hit(
+        db, portal_rate_limit.REDEEM_PER_IP, f"ip:{ip}"
+    ):
+        raise _too_many()
 
-    All grants with a ``contact_email`` require OTP verification before a
-    session is issued (C.1).  Grants without ``contact_email`` are blocked —
-    they require administrative remediation before they can be used.
-
-    Returns ``{"status": "otp_required", "challenge_token": "...",
-    "masked_email": "p***@client.com", "email_sent": true/false}``.
-    When ``email_sent=False`` the OTP could not be delivered (transport
-    disabled in this environment) but the challenge still exists — the
-    portal should inform the user and allow a manual retry via resend.
-    """
-    if not redeem_rate_limiter.allow(request.client.host if request.client else "unknown"):
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts — please wait and try again"
-        )
-
-    service = MagicLinkService(db)
-    grant = service.redeem(payload.token, source_ip_hash=_source_ip_hash(request))
+    grant = MagicLinkService(db).redeem(payload.token, source_ip_hash=_source_ip_hash(request))
     if grant is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, _AUTH_FAILED)
+    db.commit()
 
-    # C.1: ALL grants require OTP — no session without verification.
     if not grant.contact_email:
-        # Grant exists but has no contact_email — it needs administrative
-        # remediation.  Return 403 so the portal can display a clear message.
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
-            "This access link requires remediation. Please contact the team for a new link.",
+            "This access link needs to be reissued. Please ask your Dijital Team contact for a new link.",
         )
 
-    email_sent = True
     try:
-        challenge = create_challenge(grant, db)
+        issued = create_challenge(grant, db)
     except OtpSendError as exc:
-        if str(exc) == "resend_cooldown":
+        reason = str(exc)
+        if reason == "resend_cooldown":
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS,
-                "A verification code was sent recently. Please wait before requesting another.",
+                "A verification code was sent recently. Please wait a minute before requesting another.",
+                headers={"Retry-After": str(get_settings().portal_otp_resend_cooldown_seconds)},
             ) from exc
-        # Transport failure — OtpSendError with the outcome value.
-        # The challenge was marked used inside create_challenge; no session
-        # will be issued from this attempt.
-        logger.warning("OTP email delivery failed: %s", exc)
+        if reason == "send_limit":
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "Too many verification codes have been requested for this link. Please try again later.",
+            ) from exc
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Could not send verification code. Please try again shortly.",
+            "We could not send your verification code. Please try again shortly or contact your Dijital Team contact.",
         ) from exc
 
-    # email_sent=False in null-transport environments (C.12); portal warns user.
-    email_sent = get_settings().mail_transport != "null"
-
-    db.commit()
+    settings = get_settings()
     return OtpRequiredResponse(
-        challenge_token=challenge.challenge_token,
+        challenge_token=issued.challenge.challenge_token,
         masked_email=mask_email(grant.contact_email),
-        email_sent=email_sent,
+        email_sent=issued.email_sent,
+        expires_in=settings.portal_otp_validity_minutes * 60,
+        resend_after=settings.portal_otp_resend_cooldown_seconds,
     )
 
 
@@ -138,39 +144,33 @@ def redeem_access_link(
 def verify_otp_endpoint(
     payload: VerifyOtpRequest, request: Request, db: Session = Depends(get_db)
 ) -> VerifyOtpResponse:
-    """Validate an OTP code for a pending challenge. On success, issues a
-    session JWT with ``otp_verified=True``.  On failure, records the attempt
-    (max 5); returns 401 for every failure mode with a single
-    indistinguishable message (no oracle signal)."""
-    from sqlalchemy import select
+    """Validate an OTP for a pending challenge. The challenge must belong to
+    the grant identified by the same link token that started the flow. Every
+    failure returns one indistinguishable 401."""
+    ip = _client_ip(request)
+    if not portal_rate_limit.hit(db, portal_rate_limit.VERIFY_PER_IP, f"ip:{ip}"):
+        raise _too_many()
 
-    from app.models.portal_otp_challenge import PortalOtpChallenge
-
-    client_key = request.client.host if request.client else "unknown"
-    if not _verify_otp_limiter.allow(client_key):
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts — please wait and try again"
-        )
-
-    # Resolve grant via challenge_token (C.6 — bound to grant).
-    stmt = select(PortalOtpChallenge).where(
-        PortalOtpChallenge.challenge_token == payload.challenge_token
-    )
-    challenge_obj = db.scalar(stmt)
-    if challenge_obj is None:
+    grant = MagicLinkGrantRepository(db).get_by_token_hash(hash_token(payload.token.strip()))
+    if grant is None or not grant.is_valid or not grant.contact_email:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, _OTP_FAILED)
 
-    grant = MagicLinkGrantRepository(db).get_by_id(challenge_obj.grant_id)
-    if grant is None or not grant.is_valid:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, _AUTH_FAILED)
+    if not portal_rate_limit.hit(db, portal_rate_limit.VERIFY_PER_GRANT, f"grant:{grant.id}"):
+        raise _too_many()
 
     ok, _reason = verify_otp(payload.challenge_token, payload.otp_code, grant.id, db)
     if not ok:
-        db.commit()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, _OTP_FAILED)
 
-    service = MagicLinkService(db)
-    token, expires_in = service.mint_session_jwt(grant, otp_verified=True)
+    token, expires_in = MagicLinkService(db).mint_session_jwt(grant, otp_verified=True)
+    AuditService().log(
+        actor_id=None,
+        action="talent.external.otp_verified",
+        entity_type="magic_link_grant",
+        entity_id=grant.id,
+        metadata={"grant_public_id": grant.public_id, "client_id": grant.client_id,
+                  "source_ip_hash": _source_ip_hash(request)},
+    )
     db.commit()
     return VerifyOtpResponse(access_token=token, expires_in=expires_in)
 

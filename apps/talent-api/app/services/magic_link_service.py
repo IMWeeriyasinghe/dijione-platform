@@ -49,9 +49,9 @@ _TOKEN_PREFIX_LEN = 8
 
 # ---------------------------------------------------------------------------
 # Fernet encryption for recoverable token storage (Copy Link feature).
-# Key is derived from external_session_jwt_secret via HKDF-SHA256 (32 bytes),
-# so no new Key Vault secret is required.  The raw token is never logged or
-# included in audit payloads even here.
+# Key is derived via HKDF-SHA256 from token_encryption_secret, a dedicated
+# Key Vault secret separate from every signing key. The raw token is never
+# logged or included in audit payloads.
 # ---------------------------------------------------------------------------
 
 
@@ -326,7 +326,12 @@ class MagicLinkService:
         return grant
 
     def regenerate_grant(
-        self, old_grant: MagicLinkGrant, *, actor_user_id: int
+        self,
+        old_grant: MagicLinkGrant,
+        *,
+        actor_user_id: int,
+        contact_email: str | None = None,
+        contact_name: str | None = None,
     ) -> tuple[MagicLinkGrant, str]:
         """Revoke the old grant (audited as ``link_regenerated``) and issue
         a fresh one for the same client + contact. Returns
@@ -337,8 +342,8 @@ class MagicLinkService:
         return self.create_grant(
             client_id=old_grant.client_id,
             issued_by_user_id=actor_user_id,
-            contact_name=old_grant.contact_name,
-            contact_email=old_grant.contact_email,
+            contact_name=contact_name if contact_name is not None else old_grant.contact_name,
+            contact_email=contact_email if contact_email is not None else old_grant.contact_email,
         )
 
     def mint_session_jwt(

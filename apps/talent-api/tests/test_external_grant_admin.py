@@ -29,6 +29,9 @@ def clients(db):
     return {"abc": abc, "xyz": xyz}
 
 
+EMAIL = "reviewer@client.example"
+
+
 def _staff():
     # Unrestricted staff — TA_MEMBER with no portfolio restriction.
     return headers_for(900, full_name="TA Member", role="TA_MEMBER")
@@ -65,7 +68,7 @@ def test_generate_is_staff_only(api_client, db, clients):
     )
     assert (
         api_client.post(
-            "/api/talent/external/grants", headers=client_headers, json={"client_id": clients["abc"].id}
+            "/api/talent/external/grants", headers=client_headers, json={"client_id": clients["abc"].id, "contact_email": EMAIL}
         ).status_code
         == 403
     )
@@ -73,7 +76,7 @@ def test_generate_is_staff_only(api_client, db, clients):
     ext = external_headers_for(db, clients["abc"])
     assert (
         api_client.post(
-            "/api/talent/external/grants", headers=ext, json={"client_id": clients["abc"].id}
+            "/api/talent/external/grants", headers=ext, json={"client_id": clients["abc"].id, "contact_email": EMAIL}
         ).status_code
         == 401
     )
@@ -82,7 +85,7 @@ def test_generate_is_staff_only(api_client, db, clients):
 def test_generate_unknown_client_is_404(api_client, clients):
     assert (
         api_client.post(
-            "/api/talent/external/grants", headers=_staff(), json={"client_id": 999999}
+            "/api/talent/external/grants", headers=_staff(), json={"client_id": 999999, "contact_email": EMAIL}
         ).status_code
         == 404
     )
@@ -90,7 +93,7 @@ def test_generate_unknown_client_is_404(api_client, clients):
 
 def test_generate_emits_link_generated_audit(api_client, clients, platform_calls):
     api_client.post(
-        "/api/talent/external/grants", headers=_staff(), json={"client_id": clients["abc"].id}
+        "/api/talent/external/grants", headers=_staff(), json={"client_id": clients["abc"].id, "contact_email": EMAIL}
     )
     actions = [e["action"] for e in platform_calls["audit_events"]]
     assert "talent.external.link_generated" in actions
@@ -103,7 +106,7 @@ def test_generate_emits_link_generated_audit(api_client, clients, platform_calls
 
 def test_list_grants_shows_history_without_the_raw_token(api_client, clients):
     api_client.post(
-        "/api/talent/external/grants", headers=_staff(), json={"client_id": clients["abc"].id}
+        "/api/talent/external/grants", headers=_staff(), json={"client_id": clients["abc"].id, "contact_email": EMAIL}
     )
     resp = api_client.get("/api/talent/external/grants", headers=_staff())
     assert resp.status_code == 200
@@ -117,7 +120,7 @@ def test_list_grants_shows_history_without_the_raw_token(api_client, clients):
 def test_list_can_filter_by_client(api_client, clients):
     for c in ("abc", "xyz"):
         api_client.post(
-            "/api/talent/external/grants", headers=_staff(), json={"client_id": clients[c].id}
+            "/api/talent/external/grants", headers=_staff(), json={"client_id": clients[c].id, "contact_email": EMAIL}
         )
     rows = api_client.get(
         "/api/talent/external/grants", headers=_staff(), params={"client_id": clients["abc"].id}
@@ -130,7 +133,7 @@ def test_list_can_filter_by_client(api_client, clients):
 
 def test_revoke_marks_the_grant_and_kills_redemption(api_client, clients):
     created = api_client.post(
-        "/api/talent/external/grants", headers=_staff(), json={"client_id": clients["abc"].id}
+        "/api/talent/external/grants", headers=_staff(), json={"client_id": clients["abc"].id, "contact_email": EMAIL}
     ).json()
     raw = created["raw_token"]
     assert api_client.post("/api/talent/external/redeem", json={"token": raw}).status_code == 200
@@ -185,11 +188,11 @@ def test_revoke_unknown_public_id_is_404(api_client):
 def test_portfolio_staff_cannot_generate_outside_their_portfolio(api_client, clients):
     headers = _portfolio_staff(clients["abc"].id)
     ok = api_client.post(
-        "/api/talent/external/grants", headers=headers, json={"client_id": clients["abc"].id}
+        "/api/talent/external/grants", headers=headers, json={"client_id": clients["abc"].id, "contact_email": EMAIL}
     )
     assert ok.status_code == 201
     denied = api_client.post(
-        "/api/talent/external/grants", headers=headers, json={"client_id": clients["xyz"].id}
+        "/api/talent/external/grants", headers=headers, json={"client_id": clients["xyz"].id, "contact_email": EMAIL}
     )
     assert denied.status_code == 404  # no signal that XYZ exists
 
@@ -197,7 +200,7 @@ def test_portfolio_staff_cannot_generate_outside_their_portfolio(api_client, cli
 def test_portfolio_staff_list_and_revoke_are_scoped(api_client, clients):
     # An unrestricted TA issues a grant for XYZ.
     xyz_grant = api_client.post(
-        "/api/talent/external/grants", headers=_staff(), json={"client_id": clients["xyz"].id}
+        "/api/talent/external/grants", headers=_staff(), json={"client_id": clients["xyz"].id, "contact_email": EMAIL}
     ).json()
 
     pf = _portfolio_staff(clients["abc"].id)

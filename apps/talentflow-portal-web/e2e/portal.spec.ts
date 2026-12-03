@@ -9,8 +9,33 @@ const SESSION = "dijitalent-external-session";
 const RAW = "dijitalent-external-raw";
 const FORBIDDEN_FIELDS = ["notes", "ta_status", "customer_success_status", "priority", "client_id", "lifecycle_status", "recruiter_notes"];
 
+const VERIFY = "Verify your email";
+
+function linkName(token: string): string {
+  return Object.entries(seed.tokens).find(([, t]) => t === token)?.[0] ?? "alpha";
+}
+
+async function lastCode(page: Page, token: string): Promise<string> {
+  const to = seed.emails[linkName(token)];
+  let code: string | null = null;
+  await expect
+    .poll(async () => {
+      code = (await (await page.request.get(`${seed.api}/__e2e/last-otp?to=${encodeURIComponent(to)}`)).json()).code;
+      return code;
+    }, { timeout: 15_000 })
+    .not.toBeNull();
+  return code as unknown as string;
+}
+
+async function enterCode(page: Page, code: string) {
+  await page.getByLabel("Verification code").fill(code);
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
+}
+
 async function open(page: Page, token: string = seed.tokens.alpha) {
   await page.goto(`/access#${token}`);
+  await expect(page.getByText(VERIFY)).toBeVisible({ timeout: 45_000 });
+  await enterCode(page, await lastCode(page, token));
   await expect(page.getByText(WELCOME)).toBeVisible({ timeout: 45_000 });
 }
 
@@ -31,6 +56,42 @@ async function expectRefused(page: Page, token: string) {
   expect(await stored(page, SESSION)).toBeNull();
   expect(page.url()).not.toContain(token);
 }
+
+test("a valid link asks for the emailed code before showing anything", async ({ page }) => {
+  await page.goto(`/access#${seed.tokens.alpha}`);
+  await expect(page.getByText(VERIFY)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText("a***@client.example")).toBeVisible();
+  await expect(page.getByText(/Code expires in/)).toBeVisible();
+  expect(page.url()).not.toContain(seed.tokens.alpha);
+  expect(await stored(page, SESSION)).toBeNull();
+  await expect(page.getByText(WELCOME)).toHaveCount(0);
+});
+
+test("a wrong code is refused with a clear message, the right one opens the workspace", async ({ page }) => {
+  await page.goto(`/access#${seed.tokens.alpha}`);
+  await expect(page.getByText(VERIFY)).toBeVisible({ timeout: 45_000 });
+  const code = await lastCode(page, seed.tokens.alpha);
+  await enterCode(page, code === "000000" ? "111111" : "000000");
+  await expect(page.getByRole("alert").filter({ hasText: "attempts left" })).toContainText("4 attempts left");
+  expect(await stored(page, SESSION)).toBeNull();
+  await enterCode(page, code);
+  await expect(page.getByText(WELCOME)).toBeVisible({ timeout: 45_000 });
+});
+
+test("a link with no registered recipient is refused and asks for reissue", async ({ page }) => {
+  await page.goto(`/access#${seed.tokens.legacy}`);
+  await expect(page.getByText("This access link needs to be reissued")).toBeVisible({ timeout: 45_000 });
+  expect(await stored(page, SESSION)).toBeNull();
+});
+
+test("an ended session asks the visitor to verify again", async ({ page }) => {
+  await open(page);
+  await page.evaluate((k) => sessionStorage.setItem(k, "expired.session.token"), SESSION);
+  await page.goto("/requests");
+  await expect(page.getByText("Your session has ended")).toBeVisible({ timeout: 45_000 });
+  await page.getByRole("link", { name: "Verify again" }).click();
+  await expect(page.getByText(VERIFY)).toBeVisible({ timeout: 45_000 });
+});
 
 test("a valid link opens the client's workspace and removes the token from the URL", async ({ page }) => {
   await open(page);
@@ -59,8 +120,10 @@ test("revoking a grant ends a live session and clears browser storage", async ({
   expect(direct.status).toBe(401);
   await page.reload();
   await expect.poll(() => stored(page, SESSION), { timeout: 30_000 }).toBeNull();
-  expect(await stored(page, RAW)).toBeNull();
   await expect(page.getByText(WELCOME)).toHaveCount(0);
+  await page.getByRole("link", { name: "Verify again" }).click();
+  await expect(page.getByText(INVALID)).toBeVisible({ timeout: 45_000 });
+  expect(await stored(page, RAW)).toBeNull();
 });
 
 test("sign out clears the session", async ({ page }) => {
@@ -134,6 +197,8 @@ test("a slow API shows loading, and a failure recovers on retry", async ({ page 
     return route.continue();
   });
   await page.goto(`/access#${seed.tokens.alpha}`);
+  await expect(page.getByText(VERIFY)).toBeVisible({ timeout: 45_000 });
+  await enterCode(page, await lastCode(page, seed.tokens.alpha));
   await expect(page.getByText("Loading your workspace…")).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText(WELCOME)).toBeVisible({ timeout: 30_000 });
 

@@ -237,6 +237,7 @@ export const requestRecruitmentSync = () =>
 // the encrypted_token column.
 import type {
   CopyLinkResponse,
+  GrantRegenerateRequest,
   MagicLinkGrantCreatedOut,
   MagicLinkGrantOut,
 } from "@dijione/contracts";
@@ -264,9 +265,10 @@ export const copyMagicLinkGrant = (publicId: string) =>
 export const revokeMagicLinkGrant = (publicId: string) =>
   request<MagicLinkGrantOut>(`/api/talent/external/grants/${publicId}/revoke`, { method: "POST" });
 
-export const regenerateMagicLinkGrant = (publicId: string) =>
+export const regenerateMagicLinkGrant = (publicId: string, body?: GrantRegenerateRequest) =>
   request<MagicLinkGrantCreatedOut>(`/api/talent/external/grants/${publicId}/regenerate`, {
     method: "POST",
+    ...(body ? { body: JSON.stringify(body) } : {}),
   });
 
 // Pushes expires_at forward on the SAME grant — token/public_id unchanged,

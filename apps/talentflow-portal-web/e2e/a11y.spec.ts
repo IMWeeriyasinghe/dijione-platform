@@ -16,6 +16,18 @@ async function audit(page: Page, label: string) {
 
 test("portal screens", async ({ page }) => {
   await page.goto(`/access#${seed.tokens.alpha}`);
+  await expect(page.getByText("Verify your email")).toBeVisible({ timeout: 45_000 });
+  await audit(page, "verification");
+  let code: string | null = null;
+  await expect
+    .poll(async () => {
+      const res = await page.request.get(`${seed.api}/__e2e/last-otp?to=${encodeURIComponent(seed.emails.alpha)}`);
+      code = (await res.json()).code;
+      return code;
+    }, { timeout: 15_000 })
+    .not.toBeNull();
+  await page.getByLabel("Verification code").fill(code as unknown as string);
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
   await expect(page.getByText("Your engagement — Alpha Test Co")).toBeVisible({ timeout: 45_000 });
   await audit(page, "overview");
   for (const path of ["/requests", `/requests/${seed.alpha_request}`, "/interviews", `/candidates/${seed.sam}`]) {

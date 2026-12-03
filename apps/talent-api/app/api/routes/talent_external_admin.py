@@ -28,6 +28,7 @@ from app.schemas.external import (
     GrantCreateRequest,
     GrantExtendRequest,
     GrantOut,
+    GrantRegenerateRequest,
 )
 from app.services.audit_service import AuditService
 from app.services.magic_link_service import InvalidExpiryError, MagicLinkService, decrypt_token
@@ -83,6 +84,7 @@ def list_grants(
 @router.post("", response_model=GrantCreatedOut, status_code=status.HTTP_201_CREATED)
 def create_grant(
     payload: GrantCreateRequest,
+    response: Response,
     scope: TalentScope = Depends(require_staff_scope),
     db: Session = Depends(get_db),
 ) -> GrantCreatedOut:
@@ -104,6 +106,7 @@ def create_grant(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     db.commit()
     db.refresh(grant)
+    response.headers["Cache-Control"] = "no-store"
     base = _to_out(grant, client.name)
     return GrantCreatedOut(
         **base.model_dump(), raw_token=raw, access_url=service.build_access_url(raw)
@@ -209,6 +212,11 @@ def extend_grant(
     revoked grant (regenerate instead), accepts an already-expired-but-not-
     revoked grant (re-activates the same URL)."""
     grant = _load_in_scope(db, scope, public_id)
+    if not grant.contact_email:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This link has no registered recipient and cannot be extended. Regenerate it with the recipient's email.",
+        )
     try:
         MagicLinkService(db).extend_grant(
             grant,
@@ -227,12 +235,30 @@ def extend_grant(
 @router.post("/{public_id}/regenerate", response_model=GrantCreatedOut)
 def regenerate_grant(
     public_id: str,
+    response: Response,
+    payload: GrantRegenerateRequest | None = None,
     scope: TalentScope = Depends(require_staff_scope),
     db: Session = Depends(get_db),
 ) -> GrantCreatedOut:
+    """Revoke the link and issue a new one for the same client. A link with
+    no registered recipient (needs remediation) can only be regenerated
+    with a recipient email supplied here; otherwise the recipient carries
+    over unchanged."""
     old = _load_in_scope(db, scope, public_id)
+    new_email = str(payload.contact_email) if payload and payload.contact_email else None
+    if not old.contact_email and not new_email:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "This link has no registered recipient. Enter the recipient's email to reissue it.",
+        )
     service = MagicLinkService(db)
-    new_grant, raw = service.regenerate_grant(old, actor_user_id=scope.user.id)
+    new_grant, raw = service.regenerate_grant(
+        old,
+        actor_user_id=scope.user.id,
+        contact_email=new_email if not old.contact_email else None,
+        contact_name=payload.contact_name if payload and payload.contact_name and not old.contact_email else None,
+    )
+    response.headers["Cache-Control"] = "no-store"
     db.commit()
     db.refresh(new_grant)
     client = ClientRepository(db).get_by_id(new_grant.client_id)

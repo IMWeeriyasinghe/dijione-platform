@@ -1,65 +1,81 @@
 "use client";
 
 import { BrandLogo } from "@dijione/design-system";
-import { useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { verifyOtp } from "@/lib/external-auth";
+import { OtpPending, verifyOtp } from "@/lib/external-auth";
 
 type Props = {
-  challengeToken: string;
-  maskedEmail: string;
-  emailSent?: boolean;
+  rawToken: string;
+  pending: OtpPending;
   onSuccess: (sessionToken: string) => void;
-  onResend: () => void;
-  resendCooldownSeconds?: number;
+  /** Requests a new code. Resolves to a wait in seconds when the server
+   * refuses because one was sent too recently, otherwise null. */
+  onResend: () => Promise<number | null>;
 };
 
-export function OtpVerification({
-  challengeToken,
-  maskedEmail,
-  emailSent = true,
-  onSuccess,
-  onResend,
-  resendCooldownSeconds = 60,
-}: Props) {
+function useCountdown(seconds: number): [number, (next: number) => void] {
+  const [deadline, setDeadline] = useState(() => Date.now() + seconds * 1000);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
+  return [remaining, (next: number) => setDeadline(Date.now() + next * 1000)];
+}
+
+function mmss(total: number): string {
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+export function OtpVerification({ rawToken, pending, onSuccess, onResend }: Props) {
   const [code, setCode] = useState("");
-  const [phase, setPhase] = useState<"idle" | "verifying" | "error" | "max_attempts">("idle");
+  const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [resendCooldown, setResendCooldown] = useState(0);
-  const cooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [attemptsLeft, setAttemptsLeft] = useState(5);
+  const [expiresIn] = useCountdown(pending.expiresIn);
+  const [resendIn, setResendIn] = useCountdown(pending.resendAfter);
+  const expired = expiresIn === 0;
+  const locked = attemptsLeft === 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (code.length !== 6 || phase === "verifying") return;
-    setPhase("verifying");
+    if (code.length !== 6 || busy || expired || locked) return;
+    setBusy(true);
     setErrorMessage("");
-    const session = await verifyOtp(challengeToken, code);
-    if (session) {
-      onSuccess(session);
-    } else {
-      setPhase("error");
-      setErrorMessage("Incorrect code. Please check and try again.");
-      setCode("");
+    const result = await verifyOtp(rawToken, pending.challengeToken, code);
+    setBusy(false);
+    if (result.status === "ok") {
+      onSuccess(result.session);
+      return;
     }
+    setCode("");
+    if (result.kind === "rate_limited") {
+      setErrorMessage("Too many attempts. Please wait a minute and try again.");
+      return;
+    }
+    const left = attemptsLeft - 1;
+    setAttemptsLeft(left);
+    setErrorMessage(
+      left > 0
+        ? `That code didn't work. Check the latest email and try again (${left} ${left === 1 ? "attempt" : "attempts"} left).`
+        : "Too many incorrect attempts. Request a new code to continue.",
+    );
   }
 
-  function handleResend() {
-    if (resendCooldown > 0) return;
-    setCode("");
-    setPhase("idle");
+  async function handleResend() {
+    if (resendIn > 0 || busy) return;
+    setBusy(true);
     setErrorMessage("");
-    setResendCooldown(resendCooldownSeconds);
-    if (cooldownRef.current) clearInterval(cooldownRef.current);
-    cooldownRef.current = setInterval(() => {
-      setResendCooldown((prev) => {
-        if (prev <= 1) {
-          if (cooldownRef.current) clearInterval(cooldownRef.current);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    onResend();
+    const wait = await onResend();
+    setBusy(false);
+    if (wait !== null) {
+      setResendIn(wait);
+      setErrorMessage("A code was sent recently. You can request another shortly.");
+    }
   }
 
   return (
@@ -69,33 +85,42 @@ export function OtpVerification({
         <p className="text-xs font-semibold uppercase tracking-wide text-dt-burnt-orange">
           Client Talent Review Workspace
         </p>
-        <h1 className="mt-2 text-xl font-semibold text-dt-text-primary">
-          Verify your identity
-        </h1>
-        <p className="mt-2 text-sm text-dt-text-secondary">
-          We sent a 6-digit code to{" "}
-          <span className="font-medium text-dt-text-primary">{maskedEmail}</span>.
-          Enter it below to continue.
-        </p>
-        {!emailSent && (
-          <p className="mt-2 rounded-lg bg-yellow-50 px-3 py-2 text-xs text-yellow-800" role="alert">
-            Email delivery is unavailable in this environment. Enter the code from your server logs.
+        <h1 className="mt-2 text-xl font-semibold text-dt-text-primary">Verify your email</h1>
+        {pending.emailSent ? (
+          <p className="mt-2 text-sm text-dt-text-secondary">
+            We sent a 6-digit code to{" "}
+            <span className="font-medium text-dt-text-primary">{pending.maskedEmail}</span>, the address this
+            link was issued to. Enter it below to continue.
+          </p>
+        ) : (
+          <p className="mt-2 rounded-lg bg-yellow-50 px-3 py-2 text-sm text-yellow-800" role="alert">
+            Email delivery is not available in this environment, so no code was sent to{" "}
+            {pending.maskedEmail}. Contact your Dijital Team contact.
           </p>
         )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <label htmlFor="otp-code" className="sr-only">
+            Verification code
+          </label>
           <input
+            id="otp-code"
             type="text"
             inputMode="numeric"
+            autoComplete="one-time-code"
             pattern="\d{6}"
             maxLength={6}
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             placeholder="000000"
             autoFocus
-            className="w-full rounded-xl border border-dt-border bg-dt-background px-4 py-3 text-center text-2xl font-mono tracking-[0.5em] text-dt-text-primary placeholder:text-dt-text-tertiary focus:outline-none focus:ring-2 focus:ring-dt-burnt-orange"
-            disabled={phase === "verifying"}
+            className="w-full rounded-xl border border-dt-border bg-dt-background px-4 py-3 text-center font-mono text-2xl tracking-[0.5em] text-dt-text-primary placeholder:text-dt-text-tertiary focus:outline-none focus:ring-2 focus:ring-dt-burnt-orange"
+            disabled={busy || expired || locked}
           />
+
+          <p className="text-xs text-dt-text-secondary" aria-live="polite">
+            {expired ? "This code has expired. Request a new one." : `Code expires in ${mmss(expiresIn)}`}
+          </p>
 
           {errorMessage && (
             <p className="text-sm text-red-600" role="alert">
@@ -105,24 +130,29 @@ export function OtpVerification({
 
           <button
             type="submit"
-            disabled={code.length !== 6 || phase === "verifying"}
+            disabled={code.length !== 6 || busy || expired || locked}
             className="w-full rounded-xl bg-dt-burnt-orange py-3 text-sm font-semibold text-white transition-opacity disabled:opacity-50"
           >
-            {phase === "verifying" ? "Verifying…" : "Verify"}
+            {busy ? "Please wait…" : "Verify"}
           </button>
         </form>
 
         <div className="mt-5 text-sm text-dt-text-secondary">
-          Didn&apos;t receive the code?{" "}
+          Didn&apos;t receive the code? Check your junk folder, or{" "}
           <button
             type="button"
             onClick={handleResend}
-            disabled={resendCooldown > 0}
+            disabled={resendIn > 0 || busy}
             className="font-medium text-dt-burnt-orange disabled:opacity-50"
           >
-            {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend"}
+            {resendIn > 0 ? `resend in ${resendIn}s` : "send a new code"}
           </button>
+          .
         </div>
+        <p className="mt-4 text-xs text-dt-text-secondary">
+          The code can only be sent to the registered address. If that address is wrong, ask your Dijital Team
+          contact to reissue the link.
+        </p>
       </div>
     </div>
   );

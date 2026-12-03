@@ -15,7 +15,7 @@ const NAV = [
   { label: "Interviews", href: "/interviews", icon: CalendarClock },
 ];
 
-function NoSession() {
+function NoSession({ hasLink }: { hasLink: boolean }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-dt-background px-4">
       <div className="w-full max-w-md rounded-2xl border border-dt-border bg-dt-surface p-8 text-center shadow-sm">
@@ -23,13 +23,30 @@ function NoSession() {
         <p className="text-xs font-semibold uppercase tracking-wide text-dt-orange">
           Client Talent Review Workspace
         </p>
-        <h1 className="mt-2 text-xl font-semibold text-dt-text-primary">
-          This workspace is opened from a secure link
-        </h1>
-        <p className="mt-2 text-sm text-dt-text-secondary">
-          Use the access link your Dijital Team contact sent you. If it has expired, ask them
-          to send a new one.
-        </p>
+        {hasLink ? (
+          <>
+            <h1 className="mt-2 text-xl font-semibold text-dt-text-primary">Your session has ended</h1>
+            <p className="mt-2 text-sm text-dt-text-secondary">
+              For your security, sessions end after a period of time. Verify your email again to continue.
+            </p>
+            <Link
+              href="/access"
+              className="mt-5 inline-block rounded-xl bg-dt-burnt-orange px-5 py-2.5 text-sm font-semibold text-white"
+            >
+              Verify again
+            </Link>
+          </>
+        ) : (
+          <>
+            <h1 className="mt-2 text-xl font-semibold text-dt-text-primary">
+              This workspace is opened from a secure link
+            </h1>
+            <p className="mt-2 text-sm text-dt-text-secondary">
+              Use the access link your Dijital Team contact sent you. If it has expired, ask them
+              to send a new one.
+            </p>
+          </>
+        )}
         <p className="mt-5 text-xs text-dt-text-secondary">Provided by Dijital Team.</p>
       </div>
     </div>
@@ -37,13 +54,13 @@ function NoSession() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const { session, clear } = useExternalAuth();
+  const { session, hasLink, clear } = useExternalAuth();
   const pathname = usePathname();
 
   // /access manages its own redemption flow and must render with or
   // without a session.
   if (pathname === "/access") return <>{children}</>;
-  if (!session) return <NoSession />;
+  if (!session) return <NoSession hasLink={hasLink} />;
 
   return (
     <div className="flex min-h-screen flex-col">
