@@ -349,6 +349,11 @@ export function AccessLinksView() {
                       ) : (
                         "—"
                       )}
+                      {g.needs_remediation && (
+                        <div className="mt-1 inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700">
+                          ⚠ No email — regenerate required
+                        </div>
+                      )}
                     </Td>
                     <Td>
                       <code className="text-xs text-dt-text-secondary">{g.token_prefix}…</code>

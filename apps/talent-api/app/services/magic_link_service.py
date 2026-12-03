@@ -56,7 +56,11 @@ _TOKEN_PREFIX_LEN = 8
 
 
 def _fernet_key_from_secret(secret: str) -> bytes:
-    """Derive a 32-byte Fernet key from the JWT signing secret via HKDF."""
+    """Derive a 32-byte Fernet-compatible key from a raw secret via HKDF-SHA256.
+
+    Uses ``token_encryption_secret`` (a dedicated Key Vault secret) rather than
+    the JWT signing key — separating encryption and signing keys (C.9).
+    """
     import base64
 
     from cryptography.hazmat.primitives import hashes
@@ -78,7 +82,7 @@ def encrypt_token(raw_token: str) -> str | None:
     try:
         from cryptography.fernet import Fernet
 
-        key = _fernet_key_from_secret(get_settings().external_session_jwt_secret)
+        key = _fernet_key_from_secret(get_settings().token_encryption_secret)
         f = Fernet(key)
         return f.encrypt(raw_token.encode("utf-8")).decode("utf-8")
     except Exception:
@@ -91,7 +95,7 @@ def decrypt_token(encrypted: str) -> str | None:
     try:
         from cryptography.fernet import Fernet
 
-        key = _fernet_key_from_secret(get_settings().external_session_jwt_secret)
+        key = _fernet_key_from_secret(get_settings().token_encryption_secret)
         f = Fernet(key)
         return f.decrypt(encrypted.encode("utf-8")).decode("utf-8")
     except Exception:
@@ -337,9 +341,16 @@ class MagicLinkService:
             contact_email=old_grant.contact_email,
         )
 
-    def mint_session_jwt(self, grant: MagicLinkGrant) -> tuple[str, int]:
+    def mint_session_jwt(
+        self, grant: MagicLinkGrant, *, otp_verified: bool = False
+    ) -> tuple[str, int]:
         """Build the short-lived external session JWT for a (validated)
         grant. Returns ``(token, expires_in_seconds)``.
+
+        ``otp_verified=True`` is set only by the /verify-otp endpoint after
+        successful OTP confirmation.  Protected routes gate on this claim via
+        ``get_talent_external_scope`` (C.10): a session minted without it is
+        rejected on any protected endpoint when the grant has a contact_email.
 
         Signed with the external secret/issuer. ``sub`` is the grant id as
         a plain integer string (``decode_claims`` requires ``int(sub)``).
@@ -372,7 +383,10 @@ class MagicLinkService:
                     "permissions": list(EXTERNAL_SESSION_PERMISSIONS),
                 }
             },
-            "external": {"grant_id": grant.id},
+            # C.10: otp_verified lives inside the external dict so ExternalClaims
+            # carries it; it is never trusted from anywhere other than this
+            # externally-signed token (never present on internal staff tokens).
+            "external": {"grant_id": grant.id, "otp_verified": otp_verified},
         }
         token = jwt.encode(claims, settings.external_session_jwt_secret, algorithm="HS256")
         return token, int(ttl.total_seconds())

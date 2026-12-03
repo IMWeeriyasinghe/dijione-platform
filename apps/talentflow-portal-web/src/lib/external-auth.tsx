@@ -31,8 +31,9 @@ type ExternalAuthContextValue = {
 /** Returned by redeemToken when OTP is required. */
 export type OtpPending = {
   status: "otp_required";
-  challengeId: number;
+  challengeToken: string;
   maskedEmail: string;
+  emailSent: boolean;
 };
 
 const ExternalAuthContext = createContext<ExternalAuthContextValue | null>(null);
@@ -96,10 +97,11 @@ export async function redeemToken(
     const body = await res.json() as {
       access_token?: string;
       status?: string;
-      challenge_id?: number;
+      challenge_token?: string;
       masked_email?: string;
+      email_sent?: boolean;
     };
-    if (body.status === "otp_required" && body.challenge_id != null) {
+    if (body.status === "otp_required" && body.challenge_token != null) {
       // Stash the raw token so the OTP page can pass it to establish().
       try {
         sessionStorage.setItem(PENDING_RAW_KEY, rawToken);
@@ -108,8 +110,9 @@ export async function redeemToken(
       }
       return {
         status: "otp_required",
-        challengeId: body.challenge_id,
+        challengeToken: body.challenge_token,
         maskedEmail: body.masked_email ?? "***",
+        emailSent: body.email_sent ?? true,
       };
     }
     return body.access_token ?? null;
@@ -121,14 +124,14 @@ export async function redeemToken(
 /** Submit an OTP code for a pending challenge. Returns session JWT on success,
  * null on failure. */
 export async function verifyOtp(
-  challengeId: number,
+  challengeToken: string,
   otpCode: string,
 ): Promise<string | null> {
   try {
     const res = await fetch("/api/talent/external/verify-otp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ challenge_id: challengeId, otp_code: otpCode }),
+      body: JSON.stringify({ challenge_token: challengeToken, otp_code: otpCode }),
     });
     if (!res.ok) return null;
     const body = await res.json() as { access_token?: string };

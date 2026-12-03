@@ -6,16 +6,18 @@ import { useRef, useState } from "react";
 import { verifyOtp } from "@/lib/external-auth";
 
 type Props = {
-  challengeId: number;
+  challengeToken: string;
   maskedEmail: string;
+  emailSent?: boolean;
   onSuccess: (sessionToken: string) => void;
   onResend: () => void;
   resendCooldownSeconds?: number;
 };
 
 export function OtpVerification({
-  challengeId,
+  challengeToken,
   maskedEmail,
+  emailSent = true,
   onSuccess,
   onResend,
   resendCooldownSeconds = 60,
@@ -31,7 +33,7 @@ export function OtpVerification({
     if (code.length !== 6 || phase === "verifying") return;
     setPhase("verifying");
     setErrorMessage("");
-    const session = await verifyOtp(challengeId, code);
+    const session = await verifyOtp(challengeToken, code);
     if (session) {
       onSuccess(session);
     } else {
@@ -75,6 +77,11 @@ export function OtpVerification({
           <span className="font-medium text-dt-text-primary">{maskedEmail}</span>.
           Enter it below to continue.
         </p>
+        {!emailSent && (
+          <p className="mt-2 rounded-lg bg-yellow-50 px-3 py-2 text-xs text-yellow-800" role="alert">
+            Email delivery is unavailable in this environment. Enter the code from your server logs.
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <input

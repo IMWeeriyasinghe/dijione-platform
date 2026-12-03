@@ -47,7 +47,7 @@ If you did not request access, you can safely ignore this message.</p>
 def otp_verification_email(otp_code: str, contact_name: str, validity_minutes: int) -> tuple[str, str]:
     """Return (subject, html_body) for the portal OTP email."""
     name_safe = escape(contact_name) if contact_name else "there"
-    subject = f"Your DijiTalentFlow verification code: {otp_code}"
+    subject = "DijiTalentFlow – Your verification code"
     body = f"""
       <p style="margin:0 0 8px;font-size:16px;font-weight:600;color:{_TEXT};">Hello {name_safe},</p>
       <p style="margin:0 0 24px;font-size:14px;color:{_TEXT_SEC};">

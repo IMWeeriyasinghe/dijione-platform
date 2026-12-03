@@ -542,6 +542,10 @@ func _apiSecretRefs(svc string, db string, uri string, authMode string, env stri
   ],
   svc == 'talent-api' ? [
     { name: 'external-session-jwt-secret', keyVaultUrl: '${uri}secrets/external-session-jwt-secret', envName: 'EXTERNAL_SESSION_JWT_SECRET' }
+    // C.9: dedicated Key Vault key for Fernet token encryption (separate from JWT signing key).
+    { name: 'token-encryption-secret', keyVaultUrl: '${uri}secrets/token-encryption-secret', envName: 'TOKEN_ENCRYPTION_SECRET' }
+    // C.3: dedicated HMAC-SHA256 key for OTP hash storage (never the JWT secret).
+    { name: 'portal-otp-hmac-secret', keyVaultUrl: '${uri}secrets/portal-otp-hmac-secret', envName: 'PORTAL_OTP_HMAC_SECRET' }
   ] : [],
   (svc == 'platform-api' && authMode == 'entra') ? [
     { name: 'entra-client-secret-${env}', keyVaultUrl: '${uri}secrets/entra-client-secret-${env}', envName: 'ENTRA_CLIENT_SECRET' }

@@ -15,7 +15,7 @@ returns 409 with an explanation.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import TalentScope, require_staff_scope
@@ -58,6 +58,9 @@ def _to_out(grant, client_name: str) -> GrantOut:
         revoked_at=grant.revoked_at,
         revoked_by_user_id=grant.revoked_by_user_id,
         has_recoverable_token=bool(grant.encrypted_token),
+        # C.13: flags grants that have no contact_email and therefore cannot
+        # pass OTP verification without admin remediation.
+        needs_remediation=not bool(grant.contact_email),
     )
 
 
@@ -117,10 +120,15 @@ def _load_in_scope(db: Session, scope: TalentScope, public_id: str):
 @router.post("/{public_id}/copy-link", response_model=CopyLinkResponse)
 def copy_link(
     public_id: str,
+    response: Response,
     scope: TalentScope = Depends(require_staff_scope),
     db: Session = Depends(get_db),
 ) -> CopyLinkResponse:
     """Retrieve the access URL for a grant by decrypting the stored token.
+
+    C.8: Validates that the grant is currently active (not expired or revoked)
+    before returning the token — the token would be useless for an inactive
+    grant, and returning it could cause confusion.
 
     Returns 409 for legacy grants (created before this feature) where
     ``encrypted_token`` is NULL — the caller should prompt the user to
@@ -129,10 +137,20 @@ def copy_link(
     Returns 422 if decryption fails (key mismatch / data corruption) —
     also prompts regeneration.
 
+    C.9: Sets Cache-Control: no-store so the raw token is not cached by any
+    intermediary or browser cache.
+
     This action is audited: the ``public_id`` and ``client_id`` are recorded
     but the raw token is never included in audit payloads.
     """
     grant = _load_in_scope(db, scope, public_id)
+
+    # C.8: reject expired or revoked grants.
+    if not grant.is_valid:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This access link has expired or been revoked. Regenerate it to issue a new link.",
+        )
 
     if not grant.encrypted_token:
         raise HTTPException(
@@ -156,6 +174,8 @@ def copy_link(
         entity_id=grant.id,
         metadata={"grant_public_id": grant.public_id, "client_id": grant.client_id},
     )
+    # C.9: prevent caching of the sensitive raw token.
+    response.headers["Cache-Control"] = "no-store"
     return CopyLinkResponse(
         public_id=grant.public_id,
         raw_token=raw,

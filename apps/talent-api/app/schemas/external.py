@@ -19,15 +19,22 @@ class RedeemResponse(BaseModel):
 
 class OtpRequiredResponse(BaseModel):
     """Returned by /redeem when the grant has a contact_email — signals the
-    portal to present the OTP verification step before issuing a session."""
+    portal to present the OTP verification step before issuing a session.
+
+    ``challenge_token`` is a UUID string (not the integer DB pk) — it is
+    unpredictable and not guessable via enumeration (C.6).
+    ``email_sent=False`` means the OTP could not be delivered in this
+    environment (null transport / DEV); the portal should warn the user (C.12).
+    """
 
     status: str = "otp_required"
-    challenge_id: int
+    challenge_token: str
     masked_email: str
+    email_sent: bool = True
 
 
 class VerifyOtpRequest(BaseModel):
-    challenge_id: int
+    challenge_token: str = Field(min_length=36, max_length=36)
     otp_code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 
 
@@ -87,6 +94,9 @@ class GrantOut(BaseModel):
     revoked_by_user_id: int | None
     # True when the encrypted_token column is populated and Copy Link is usable.
     has_recoverable_token: bool = False
+    # C.13: True when the grant has no contact_email and cannot pass OTP
+    # verification without administrative remediation (regenerate the link).
+    needs_remediation: bool = False
 
 
 class GrantCreatedOut(GrantOut):

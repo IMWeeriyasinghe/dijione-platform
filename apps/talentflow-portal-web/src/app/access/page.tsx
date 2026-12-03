@@ -58,8 +58,9 @@ export default function AccessPage() {
   if (phase === "otp" && otpState) {
     return (
       <OtpVerification
-        challengeId={otpState.challengeId}
+        challengeToken={otpState.challengeToken}
         maskedEmail={otpState.maskedEmail}
+        emailSent={otpState.emailSent}
         onSuccess={(session) => {
           const raw = getPendingRawToken() ?? "";
           establish(session, raw);

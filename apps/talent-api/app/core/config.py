@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     portal_otp_validity_minutes: int = 5
     portal_otp_max_attempts: int = 5
     portal_otp_resend_cooldown_seconds: int = 60
+    # HMAC key for OTP code storage — dedicated KV secret (C.3).
+    # Dev default is insecure; production must inject a 32-byte random value.
+    portal_otp_hmac_secret: str = "dev-only-otp-hmac-secret-change-me"
+    # Dedicated Fernet encryption key for recoverable token storage (Copy Link).
+    # Production: a 32-byte random value stored in Key Vault (C.9).
+    token_encryption_secret: str = "dev-only-token-encryption-secret-change-me"
 
     # Mail transport for talent-api (OTP emails to portal users).
     # Same pattern as atwork-api: "null" | "graph".

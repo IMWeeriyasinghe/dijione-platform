@@ -228,6 +228,8 @@ export type MagicLinkGrantOut = {
   revoked_by_user_id: number | null;
   /** True when the encrypted_token column is populated and Copy Link is usable. */
   has_recoverable_token: boolean;
+  /** True when the grant has no contact_email and requires administrative remediation. */
+  needs_remediation: boolean;
 };
 
 export type MagicLinkGrantCreatedOut = MagicLinkGrantOut & {
@@ -245,8 +247,11 @@ export type CopyLinkResponse = {
 /** Returned by POST /api/talent/external/redeem when grant has contact_email. */
 export type OtpRequiredResponse = {
   status: "otp_required";
-  challenge_id: number;
+  /** UUID string — unpredictable external identifier, never the integer pk. */
+  challenge_token: string;
   masked_email: string;
+  /** False when the email transport is disabled (DEV/null); portal should warn user. */
+  email_sent: boolean;
 };
 
 /** Returned by POST /api/talent/external/redeem on direct session. */
