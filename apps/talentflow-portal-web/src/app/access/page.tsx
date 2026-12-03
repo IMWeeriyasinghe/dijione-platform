@@ -40,6 +40,7 @@ export default function AccessPage() {
   const [phase, setPhase] = useState<Phase>("working");
   const [otpState, setOtpState] = useState<OtpPending | null>(null);
   const [raw, setRaw] = useState("");
+  const [resent, setResent] = useState(false);
   const ran = useRef(false);
 
   useEffect(() => {
@@ -75,6 +76,7 @@ export default function AccessPage() {
         key={otpState.challengeToken}
         rawToken={raw}
         pending={otpState}
+        resent={resent}
         onSuccess={(session) => {
           establish(session, raw);
           router.replace("/");
@@ -82,6 +84,7 @@ export default function AccessPage() {
         onResend={async () => {
           const result = await redeemToken(raw);
           if (result.status === "otp_required") {
+            setResent(true);
             setOtpState(result);
             return null;
           }

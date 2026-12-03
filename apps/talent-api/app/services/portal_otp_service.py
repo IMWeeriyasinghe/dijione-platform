@@ -83,6 +83,7 @@ def _claim_send_slot(grant: MagicLinkGrant, db: Session, now: datetime, cooldown
 def create_challenge(grant: MagicLinkGrant, db: Session) -> IssuedChallenge:
     settings = get_settings()
     now = _utcnow()
+    previous_sent_at = grant.otp_last_sent_at
 
     if not _claim_send_slot(grant, db, now, timedelta(seconds=settings.portal_otp_resend_cooldown_seconds)):
         db.rollback()
@@ -129,6 +130,14 @@ def create_challenge(grant: MagicLinkGrant, db: Session) -> IssuedChallenge:
 
     if result.outcome not in (MailOutcome.SUBMITTED, MailOutcome.SIMULATED):
         challenge.used = True
+        # Nothing reached the recipient, so this attempt must not hold the
+        # resend cooldown; only release the claim this call made.
+        db.execute(
+            update(MagicLinkGrant)
+            .where(MagicLinkGrant.id == grant.id, MagicLinkGrant.otp_last_sent_at == now)
+            .values(otp_last_sent_at=previous_sent_at)
+            .execution_options(synchronize_session=False)
+        )
         db.commit()
         logger.warning(
             "Portal OTP not delivered: outcome=%s grant=%s correlation_id=%s",
