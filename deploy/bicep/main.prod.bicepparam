@@ -69,6 +69,10 @@ param minReplicas = {
   // Measured cold first load 46.5 s (platform scale-from-zero p50 15 s, p90 41 s,
   // 73 cold starts in 30 days); warm 0.2-0.9 s. Backend birthday-api is already warm.
   'birthday-supplier-web': 1
+  // DijiTalentFlow external magic-link portal (2026-12-03): client entry point for
+  // magic-link URLs. talentflow-portal-web was at minReplicas=0 (missed in the
+  // Nov Phase 1b floor); cold first load ≈ 15–24 s. Backend talent-api is already warm.
+  'talentflow-portal-web': 1
 }
 param maxReplicasDefault = 2
 param maxReplicasOverrides = {
