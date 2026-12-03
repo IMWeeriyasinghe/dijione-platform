@@ -71,9 +71,16 @@ class ExternalClaims:
     separate external-session signing secret (see
     ``get_talent_external_scope`` in ``apps/talent-api/app/api/deps.py``);
     it is never present on, and must never be honoured from, a token
-    verified against the internal staff signing secret."""
+    verified against the internal staff signing secret.
+
+    ``otp_verified=True`` is set only by the /verify-otp endpoint after
+    successful OTP confirmation.  Protected routes gate on this claim:
+    a session minted at /redeem without OTP carries ``otp_verified=False``
+    and is rejected on any protected endpoint when the grant has a
+    contact_email (C.10)."""
 
     grant_id: int
+    otp_verified: bool = False
 
 
 @dataclass(frozen=True)
@@ -155,7 +162,10 @@ def decode_claims(
         )
         external_claim_raw = payload.get("external")
         external_claim = (
-            ExternalClaims(grant_id=int(external_claim_raw["grant_id"]))
+            ExternalClaims(
+                grant_id=int(external_claim_raw["grant_id"]),
+                otp_verified=bool(external_claim_raw.get("otp_verified", False)),
+            )
             if external_claim_raw
             else None
         )

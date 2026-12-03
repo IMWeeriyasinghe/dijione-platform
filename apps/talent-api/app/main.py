@@ -18,9 +18,13 @@ from app.api.routes import (
     talent_requests,
     talent_summary,
 )
-from app.core.config import get_settings
+from app.core.config import get_settings, insecure_secrets
 
 settings = get_settings()
+if weak := insecure_secrets(settings):
+    # Never sign, hash or encrypt with a known development key in a hosted
+    # environment: refuse to start instead.
+    raise RuntimeError(f"Insecure or missing secrets for a deployed database: {', '.join(weak)}")
 
 # Fail closed: a non-development APP_ENV must not run with the shipped
 # insecure secret defaults (see auth_client_py.security). The external

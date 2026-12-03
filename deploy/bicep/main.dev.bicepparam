@@ -118,15 +118,13 @@ param atworkMailSharedMailbox = 'appassistant@dijitalteam.com'
 param atworkMailAllowlist = ''
 param atworkAppUrl = 'https://shell-web.livelypebble-890e141a.southeastasia.azurecontainerapps.io'
 
-// DijiTalentFlow portal OTP mail (talent-api). DEV: internal_allowlist (send
-// only to allow-listed addresses) — Exchange RBAC provisioned alongside atwork.
-// OTP emails are silenced until an allowed recipient is added to talentMailAllowlist.
-// PROD: talentMailTransport='graph' + talentMailPolicy='production' pending
-// Exchange RBAC provisioning for talent-api's managed identity (APPROVAL GATE).
+// DijiTalentFlow portal OTP mail (talent-api): Graph through talent-api's own
+// system-assigned identity (Exchange RBAC DijiTalentFlow-Dev-MailSend), sent
+// only to the authorised test mailbox; every other recipient is BLOCKED.
 param talentMailTransport = 'graph'
 param talentMailPolicy = 'internal_allowlist'
 param talentMailSharedMailbox = 'appassistant@dijitalteam.com'
-param talentMailAllowlist = ''
+param talentMailAllowlist = 'sa-paymentslip@dijitalteam.com'
 
 // External DijiTalentFlow client portal origin used by talent-api for portal
 // links (EXTERNAL_PORTAL_BASE_URL). Equals live DEV talent-api (verified

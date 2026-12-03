@@ -19,15 +19,27 @@ class RedeemResponse(BaseModel):
 
 class OtpRequiredResponse(BaseModel):
     """Returned by /redeem when the grant has a contact_email — signals the
-    portal to present the OTP verification step before issuing a session."""
+    portal to present the OTP verification step before issuing a session.
+
+    ``challenge_token`` is a UUID string (not the integer DB pk) — it is
+    unpredictable and not guessable via enumeration (C.6).
+    ``email_sent`` is True only when the mail transport accepted the message
+    (SUBMITTED); False means a null transport simulated it (local/CI only).
+    """
 
     status: str = "otp_required"
-    challenge_id: int
+    challenge_token: str
     masked_email: str
+    email_sent: bool
+    expires_in: int  # seconds the code stays valid
+    resend_after: int  # seconds before another code may be requested
 
 
 class VerifyOtpRequest(BaseModel):
-    challenge_id: int
+    # The link token that started this flow — binds the challenge to the
+    # grant the caller actually holds, not just to a challenge identifier.
+    token: str = Field(min_length=1, max_length=512)
+    challenge_token: str = Field(min_length=36, max_length=36)
     otp_code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 
 
@@ -65,6 +77,16 @@ class GrantExtendRequest(BaseModel):
     expires_in_days: int | None = Field(default=None, ge=1, le=90)
 
 
+class GrantRegenerateRequest(BaseModel):
+    """Optional body for regenerate. Honoured only when the existing link
+    has no registered recipient (administrative remediation); a link that
+    already has a recipient keeps it — the recipient is never changed by
+    regeneration."""
+
+    contact_email: EmailStr | None = Field(default=None, max_length=255)
+    contact_name: str | None = Field(default=None, max_length=255)
+
+
 class GrantOut(BaseModel):
     """Admin view of a grant — never the raw token, only its non-secret
     prefix. ``status`` is derived (ACTIVE / EXPIRED / REVOKED)."""
@@ -87,6 +109,9 @@ class GrantOut(BaseModel):
     revoked_by_user_id: int | None
     # True when the encrypted_token column is populated and Copy Link is usable.
     has_recoverable_token: bool = False
+    # C.13: True when the grant has no contact_email and cannot pass OTP
+    # verification without administrative remediation (regenerate the link).
+    needs_remediation: bool = False
 
 
 class GrantCreatedOut(GrantOut):

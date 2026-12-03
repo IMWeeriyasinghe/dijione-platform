@@ -54,7 +54,7 @@ def _share_all(db) -> None:
 
 def _external_headers(db, client) -> dict:
     grant, _ = make_magic_link_grant(db, client)
-    token, _ = MagicLinkService(db).mint_session_jwt(grant)
+    token, _ = MagicLinkService(db).mint_session_jwt(grant, otp_verified=True)
     return {"Authorization": f"Bearer {token}"}
 
 

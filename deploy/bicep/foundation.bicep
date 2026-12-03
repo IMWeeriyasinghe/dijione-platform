@@ -103,6 +103,10 @@ var kvSecretNamesCore = [
   'jwt-${environmentName}-secret'
   'internal-service-secret'
   'external-session-jwt-secret'
+  // DijiTalentFlow portal: HMAC key for stored OTP digests, and the Fernet
+  // key for recoverable Copy Link tokens. Never shared with any signing key.
+  'portal-otp-hmac-secret'
+  'token-encryption-secret'
   'database-url-platform'
   'database-url-talent'
   'database-url-recruitment'

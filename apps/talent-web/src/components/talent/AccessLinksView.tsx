@@ -28,6 +28,7 @@ import {
   listMagicLinkGrants,
   regenerateMagicLinkGrant,
   revokeMagicLinkGrant,
+  ApiError,
 } from "@/lib/api";
 
 const MIN_EXPIRY_DAYS = 1;
@@ -145,8 +146,14 @@ export function AccessLinksView() {
   });
   const [extendingId, setExtendingId] = useState<string | null>(null);
   const [extendDate, setExtendDate] = useState("");
-  // Track per-row copy state (publicId → "copied" | "error" | null)
-  const [copyState, setCopyState] = useState<Record<string, "copying" | "copied" | "error" | "legacy">>({});
+  type CopyState =
+    | { kind: "copying" }
+    | { kind: "copied" }
+    | { kind: "manual"; url: string }
+    | { kind: "error"; message: string };
+  const [copyState, setCopyState] = useState<Record<string, CopyState | undefined>>({});
+  const [remediatingId, setRemediatingId] = useState<string | null>(null);
+  const [remediationEmail, setRemediationEmail] = useState("");
 
   function rememberFreshLink(grant: MagicLinkGrantCreatedOut | null) {
     setFreshLink(grant);
@@ -189,9 +196,12 @@ export function AccessLinksView() {
   });
 
   const regenerate = useMutation({
-    mutationFn: (publicId: string) => regenerateMagicLinkGrant(publicId),
+    mutationFn: ({ publicId, contactEmail }: { publicId: string; contactEmail?: string }) =>
+      regenerateMagicLinkGrant(publicId, contactEmail ? { contact_email: contactEmail } : undefined),
     onSuccess: (grant) => {
       rememberFreshLink(grant);
+      setRemediatingId(null);
+      setRemediationEmail("");
       invalidate();
     },
   });
@@ -206,16 +216,31 @@ export function AccessLinksView() {
   });
 
   async function handleCopyLink(publicId: string) {
-    setCopyState((s) => ({ ...s, [publicId]: "copying" }));
+    const set = (state: CopyState | undefined) => setCopyState((s) => ({ ...s, [publicId]: state }));
+    set({ kind: "copying" });
+    let url: string;
     try {
-      const result = await copyMagicLinkGrant(publicId);
-      await navigator.clipboard?.writeText(result.access_url);
-      setCopyState((s) => ({ ...s, [publicId]: "copied" }));
-      setTimeout(() => setCopyState((s) => ({ ...s, [publicId]: "copied" })), 3000);
+      url = (await copyMagicLinkGrant(publicId)).access_url;
     } catch (err: unknown) {
-      // 409 = legacy grant without encrypted_token
-      const isLegacy = err instanceof Error && err.message.includes("409");
-      setCopyState((s) => ({ ...s, [publicId]: isLegacy ? "legacy" : "error" }));
+      const status = err instanceof ApiError ? err.status : 0;
+      set({
+        kind: "error",
+        message:
+          status === 409
+            ? "This link can't be copied — it has expired, been revoked, or was issued before Copy link existed. Regenerate it."
+            : status === 404 || status === 403
+              ? "You don't have access to this link."
+              : "Couldn't retrieve the link. Try again.",
+      });
+      return;
+    }
+    try {
+      if (!navigator.clipboard) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(url);
+      set({ kind: "copied" });
+      setTimeout(() => set(undefined), 3000);
+    } catch {
+      set({ kind: "manual", url });
     }
   }
 
@@ -225,7 +250,7 @@ export function AccessLinksView() {
     <div>
       <PageHeader
         title="Client Access Links"
-        description="Generate a secure magic link that lets a client (or prospect) open the Client Talent Review Workspace — a read-only view of their own approved candidates and progress. No login is provisioned; the link is the credential. An OTP is sent to the contact email on each new browser session. Revoke at any time."
+        description="Generate a secure magic link that lets a client (or prospect) open the Client Talent Review Workspace — a read-only view of their own approved candidates and progress. No login is provisioned; the link is the credential. Opening the link always requires a 6-digit verification code emailed to the registered contact, and again whenever a session ends. Revoke at any time."
       />
 
       {freshLink && (
@@ -235,8 +260,8 @@ export function AccessLinksView() {
       <Card className="mb-6 p-6">
         <h2 className="text-base font-semibold text-dt-text-primary">Generate a client access link</h2>
         <p className="mt-1 text-sm text-dt-text-secondary">
-          One link per client contact. A verification code (OTP) will be sent to the contact email
-          each time a new session is opened. Expiry defaults to {DEFAULT_EXPIRY_DAYS} days and can be
+          One link per client contact. The contact email is required: the verification code is only
+          ever sent there, and the recipient cannot change it. Expiry defaults to {DEFAULT_EXPIRY_DAYS} days and can be
           set anywhere from {MIN_EXPIRY_DAYS} to {MAX_EXPIRY_DAYS} days.
         </p>
 
@@ -349,6 +374,11 @@ export function AccessLinksView() {
                       ) : (
                         "—"
                       )}
+                      {g.needs_remediation && (
+                        <div className="mt-1 inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700">
+                          ⚠ No email — regenerate required
+                        </div>
+                      )}
                     </Td>
                     <Td>
                       <code className="text-xs text-dt-text-secondary">{g.token_prefix}…</code>
@@ -391,41 +421,27 @@ export function AccessLinksView() {
                         </div>
                       ) : (
                         <div className="flex flex-col gap-1.5">
-                          {/* Copy link — first in the action order */}
-                          {g.has_recoverable_token ? (
-                            <div className="flex flex-col gap-0.5">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                disabled={cs === "copying"}
-                                onClick={() => void handleCopyLink(g.public_id)}
-                              >
-                                {cs === "copied"
-                                  ? "Copied!"
-                                  : cs === "copying"
-                                    ? "Copying…"
-                                    : "Copy link"}
-                              </Button>
-                              {cs === "error" && (
-                                <p className="text-xs text-dt-danger">Could not copy — regenerate</p>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="flex flex-col gap-0.5">
-                              <Button size="sm" variant="secondary" disabled title="Regenerate to enable Copy link">
-                                Copy link
-                              </Button>
-                              {cs === "legacy" && (
-                                <p className="text-xs text-dt-text-secondary">
-                                  Regenerate the link to enable copying.
-                                </p>
-                              )}
-                            </div>
-                          )}
                           <div className="flex flex-wrap gap-2">
                             <Button
                               size="sm"
                               variant="secondary"
+                              disabled={!g.has_recoverable_token || g.status !== "ACTIVE" || cs?.kind === "copying"}
+                              title={
+                                g.status !== "ACTIVE"
+                                  ? "Expired links can't be copied — extend or regenerate it"
+                                  : !g.has_recoverable_token
+                                    ? "Issued before Copy link existed — regenerate to enable copying"
+                                    : undefined
+                              }
+                              onClick={() => void handleCopyLink(g.public_id)}
+                            >
+                              {cs?.kind === "copied" ? "Copied" : cs?.kind === "copying" ? "Copying…" : "Copy link"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={g.needs_remediation}
+                              title={g.needs_remediation ? "Regenerate with the recipient's email first" : undefined}
                               onClick={() => {
                                 setExtendingId(g.public_id);
                                 setExtendDate(dateInputValue(DEFAULT_EXPIRY_DAYS));
@@ -437,7 +453,11 @@ export function AccessLinksView() {
                               size="sm"
                               variant="secondary"
                               disabled={regenerate.isPending}
-                              onClick={() => regenerate.mutate(g.public_id)}
+                              onClick={() =>
+                                g.needs_remediation
+                                  ? setRemediatingId(g.public_id)
+                                  : regenerate.mutate({ publicId: g.public_id })
+                              }
                             >
                               Regenerate
                             </Button>
@@ -450,6 +470,72 @@ export function AccessLinksView() {
                               Revoke
                             </Button>
                           </div>
+                          {cs?.kind === "copied" && (
+                            <p className="text-xs text-dt-success" role="status">
+                              Link copied to the clipboard.
+                            </p>
+                          )}
+                          {cs?.kind === "manual" && (
+                            <div className="flex flex-col gap-1">
+                              <p className="text-xs text-dt-text-secondary" role="status">
+                                Your browser blocked clipboard access. Select and copy the link:
+                              </p>
+                              <Input
+                                readOnly
+                                value={cs.url}
+                                onFocus={(e) => e.currentTarget.select()}
+                                aria-label="Access link"
+                                className="py-1 text-xs"
+                              />
+                            </div>
+                          )}
+                          {cs?.kind === "error" && (
+                            <p className="text-xs text-dt-danger" role="alert">
+                              {cs.message}
+                            </p>
+                          )}
+                          {g.status === "ACTIVE" && !g.has_recoverable_token && !g.needs_remediation && (
+                            <p className="text-xs text-dt-text-secondary">
+                              Issued before Copy link existed — regenerate to enable copying.
+                            </p>
+                          )}
+                          {remediatingId === g.public_id && (
+                            <form
+                              className="flex flex-col gap-1.5"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                if (isEmailValid(remediationEmail.trim())) {
+                                  regenerate.mutate({ publicId: g.public_id, contactEmail: remediationEmail.trim() });
+                                }
+                              }}
+                            >
+                              <p className="text-xs text-dt-text-secondary">
+                                This link has no registered recipient. Enter the client contact&apos;s email — the
+                                verification code will only ever be sent there.
+                              </p>
+                              <div className="flex items-center gap-2">
+                                <Input
+                                  type="email"
+                                  required
+                                  value={remediationEmail}
+                                  onChange={(e) => setRemediationEmail(e.target.value)}
+                                  placeholder="name@client.com"
+                                  aria-label="Recipient email"
+                                  className="w-52 py-1.5 text-xs"
+                                />
+                                <Button
+                                  size="sm"
+                                  type="submit"
+                                  disabled={!isEmailValid(remediationEmail.trim()) || regenerate.isPending}
+                                >
+                                  Reissue
+                                </Button>
+                                <Button size="sm" variant="ghost" type="button" onClick={() => setRemediatingId(null)}>
+                                  Cancel
+                                </Button>
+                              </div>
+                            </form>
+                          )}
                         </div>
                       )}
                     </Td>

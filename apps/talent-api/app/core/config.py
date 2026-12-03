@@ -61,9 +61,15 @@ class Settings(BaseSettings):
     portal_otp_validity_minutes: int = 5
     portal_otp_max_attempts: int = 5
     portal_otp_resend_cooldown_seconds: int = 60
+    # HMAC key for OTP code storage — dedicated KV secret (C.3).
+    # Dev default is insecure; production must inject a 32-byte random value.
+    portal_otp_hmac_secret: str = "dev-only-otp-hmac-secret-change-me"
+    # Dedicated Fernet encryption key for recoverable token storage (Copy Link).
+    # Production: a 32-byte random value stored in Key Vault (C.9).
+    token_encryption_secret: str = "dev-only-token-encryption-secret-change-me"
 
     # Mail transport for talent-api (OTP emails to portal users).
-    # Same pattern as atwork-api: "null" | "graph".
+    # "null" | "graph" (Microsoft Graph through the system-assigned identity).
     mail_transport: str = "null"
     # Policy: "disabled" | "internal_allowlist" | "production"
     mail_policy: str = "disabled"
@@ -84,3 +90,26 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+_SECRET_FIELDS = (
+    "platform_jwt_secret",
+    "internal_service_secret",
+    "external_session_jwt_secret",
+    "portal_otp_hmac_secret",
+    "token_encryption_secret",
+)
+
+
+def insecure_secrets(settings: Settings) -> list[str]:
+    """Secrets the API must not serve with. Every hosted environment uses a
+    server database; SQLite is local/CI only. Migration jobs and scripts do
+    not call this — they receive only a database URL."""
+    if settings.is_sqlite or settings.app_env == "test":
+        return []
+    weak = [n for n in _SECRET_FIELDS if getattr(settings, n).startswith("dev-only")]
+    weak += [
+        n for n in ("portal_otp_hmac_secret", "token_encryption_secret")
+        if n not in weak and len(getattr(settings, n)) < 32
+    ]
+    return weak

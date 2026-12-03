@@ -24,6 +24,7 @@ ROUTE_POLICY: dict[str, str] = {
     "GET /api/talent/candidates/{candidate_id}": SENSITIVE,
     "GET /api/talent/external/grants": SENSITIVE,
     "POST /api/talent/external/grants": SENSITIVE,
+    "POST /api/talent/external/grants/{public_id}/copy-link": SENSITIVE,
     "POST /api/talent/external/grants/{public_id}/extend": SENSITIVE,
     "POST /api/talent/external/grants/{public_id}/regenerate": SENSITIVE,
     "POST /api/talent/external/grants/{public_id}/revoke": SENSITIVE,
@@ -73,6 +74,7 @@ ROUTE_POLICY: dict[str, str] = {
     "GET /api/talent/ta/dashboard": READ,
     # --- EXEMPT (5)
     "POST /api/talent/external/redeem": EXEMPT,
+    "POST /api/talent/external/verify-otp": EXEMPT,
     "POST /api/talent/internal/recruitment/reconcile": EXEMPT,
     "GET /api/talent/summary": EXEMPT,
     "GET /health": EXEMPT,

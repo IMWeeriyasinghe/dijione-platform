@@ -25,6 +25,7 @@ SERVICES=(
   "birthday-api|birthdayMailTransport|birthdayMailPolicy|birthdayMailSharedMailbox|"
   "platform-api|platformMailTransport|platformMailPolicy|platformMailSharedMailbox|"
   "atwork-api|atworkMailTransport|atworkMailPolicy|atworkMailSharedMailbox|atworkMailAllowlist"
+  "talent-api|talentMailTransport|talentMailPolicy|talentMailSharedMailbox|talentMailAllowlist"
 )
 
 param_value() {  # value of `param <name> = '<value>'` in the .bicepparam ('' when absent)

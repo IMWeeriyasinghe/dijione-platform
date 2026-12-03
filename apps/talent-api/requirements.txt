@@ -11,6 +11,12 @@ httpx>=0.27
 python-multipart>=0.0.9
 python-dotenv>=1.0
 -e ../../packages/auth-client-py
+# Shared mail contract — portal OTP emails (Graph via managed identity).
+-e ../../packages/mail-client-py
+# EmailStr validation for grant recipient emails.
+email-validator>=2.1
+# Fernet encryption of recoverable link tokens (Copy Link).
+cryptography>=42
 
 pytest>=8.3
 pytest-asyncio>=0.24

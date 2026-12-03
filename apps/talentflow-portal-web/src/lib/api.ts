@@ -5,7 +5,7 @@ import type {
   ExternalTalentRequestOut,
 } from "@dijione/contracts";
 
-import { currentSession, refreshSessionFromStoredToken } from "./external-auth";
+import { currentSession, endSession } from "./external-auth";
 
 /** This module only ever calls `/api/talent/external/*` — the redeem
  * endpoint and the client-safe read routes. It has no function that calls
@@ -43,15 +43,11 @@ function rawRequest(path: string, session: string | null): Promise<Response> {
 }
 
 async function request<T>(path: string): Promise<T> {
-  let res = await rawRequest(path, currentSession());
+  const res = await rawRequest(path, currentSession());
 
-  // One silent re-redeem on 401 — the ≈45-min session JWT has likely just
-  // expired while the grant is still valid. If re-redeem also fails, the
-  // grant is gone (revoked/expired) and the session is over.
-  if (res.status === 401) {
-    const fresh = await refreshSessionFromStoredToken();
-    if (fresh) res = await rawRequest(path, fresh);
-  }
+  // A 401 means the session expired or the link was revoked. Sessions are
+  // never renewed silently: the shell asks the visitor to verify again.
+  if (res.status === 401) endSession();
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");

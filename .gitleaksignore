@@ -1,0 +1,7 @@
+# Reviewed false positives only. Each line exempts one exact finding
+# (commit:file:rule:line), never a file or a rule.
+#
+# Synthetic UUID used as an OTP challenge identifier in portal unit tests
+# (not a credential); replaced by crypto.randomUUID() in 8f78818.
+acc0d0c336ac3b7c3c36dc3a0506fa055e836105:apps/talentflow-portal-web/src/lib/__tests__/external-auth.test.ts:generic-api-key:17
+acc0d0c336ac3b7c3c36dc3a0506fa055e836105:apps/talentflow-portal-web/src/components/__tests__/OtpVerification.test.tsx:generic-api-key:13

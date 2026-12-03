@@ -78,6 +78,9 @@ class MagicLinkGrant(TimestampMixin, Base):
     # this feature or when encryption is unavailable.  Used by the Copy Link
     # admin action only — never sent to the external portal.
     encrypted_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Claimed by a conditional UPDATE before an OTP email is sent, so the
+    # resend cooldown holds across replicas and restarts.
+    otp_last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     otp_challenges: Mapped[list[PortalOtpChallenge]] = relationship(
         "PortalOtpChallenge",

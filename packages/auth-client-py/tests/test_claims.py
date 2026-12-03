@@ -67,6 +67,15 @@ def test_decode_claims_parses_external_claim_when_present():
     assert claims.supplier is None
     assert claims.external is not None
     assert claims.external.grant_id == 7
+    assert claims.external.otp_verified is False
+
+
+def test_decode_claims_reads_otp_verified_only_when_true_in_the_external_claim():
+    base = dict(is_active=True, platform_role="PLATFORM_USER", platform_permissions=[], module_roles={})
+    verified = decode_claims(_issue(**base, external={"grant_id": 7, "otp_verified": True}), secret=SECRET)
+    assert verified.external.otp_verified is True
+    top_level = decode_claims(_issue(**base, external={"grant_id": 7}, otp_verified=True), secret=SECRET)
+    assert top_level.external.otp_verified is False
 
 
 def test_decode_claims_external_defaults_to_none_when_absent():

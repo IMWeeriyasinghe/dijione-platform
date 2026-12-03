@@ -11,6 +11,14 @@ const api = vi.hoisted(() => ({
   revokeMagicLinkGrant: vi.fn(),
   regenerateMagicLinkGrant: vi.fn(),
   extendMagicLinkGrant: vi.fn(),
+  copyMagicLinkGrant: vi.fn(),
+  ApiError: class ApiError extends Error {
+    status: number;
+    constructor(status: number, message: string) {
+      super(message);
+      this.status = status;
+    }
+  },
 }));
 
 vi.mock("@/lib/api", () => api);
@@ -44,6 +52,8 @@ const GRANT = {
   use_count: 0,
   revoked_at: null,
   revoked_by_user_id: null,
+  has_recoverable_token: true,
+  needs_remediation: false,
 };
 
 beforeEach(() => {
@@ -80,6 +90,7 @@ describe("AccessLinksView", () => {
 
     await screen.findAllByText("ABC Company");
     await user.selectOptions(screen.getByLabelText(/Client/i), "1");
+    await user.type(screen.getByLabelText(/Contact email/i), "priya@abc.example");
     await user.click(screen.getByRole("button", { name: /Generate access link/i }));
 
     await waitFor(() =>
@@ -114,6 +125,7 @@ describe("AccessLinksView", () => {
 
     await screen.findAllByText("ABC Company");
     await user.selectOptions(screen.getByLabelText(/Client/i), "1");
+    await user.type(screen.getByLabelText(/Contact email/i), "priya@abc.example");
     await user.click(screen.getByRole("button", { name: /Generate access link/i }));
     await waitFor(() =>
       expect(screen.getByText("http://localhost:3100/access#RAW-TOKEN-VALUE")).toBeInTheDocument(),
@@ -241,5 +253,88 @@ describe("dateInputValue / endOfDayIso — timezone consistency", () => {
     const backendMin = now + 1 * 86_400_000;
 
     expect(minSubmitted).toBeGreaterThanOrEqual(backendMin);
+  });
+});
+
+describe("AccessLinksView — Copy link", () => {
+  function buttonsIn(row: HTMLElement) {
+    return Array.from(row.querySelectorAll("button")).map((b) => b.textContent?.trim());
+  }
+
+  it("orders actions Copy link | Extend | Regenerate | Revoke", async () => {
+    wrap(<AccessLinksView />);
+    const copy = await screen.findByRole("button", { name: "Copy link" });
+    const row = copy.closest("tr") as HTMLElement;
+    expect(buttonsIn(row)).toEqual(["Copy link", "Extend", "Regenerate", "Revoke"]);
+  });
+
+  it("copies the recovered URL and confirms, without regenerating or extending", async () => {
+    api.copyMagicLinkGrant.mockResolvedValue({
+      public_id: GRANT.public_id, raw_token: "RAW", access_url: "https://portal.example/access#RAW",
+    });
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    wrap(<AccessLinksView />);
+    await user.click(await screen.findByRole("button", { name: "Copy link" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://portal.example/access#RAW"));
+    expect(await screen.findByText(/Link copied/i)).toBeInTheDocument();
+    expect(api.regenerateMagicLinkGrant).not.toHaveBeenCalled();
+    expect(api.extendMagicLinkGrant).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a selectable field when the clipboard is blocked", async () => {
+    api.copyMagicLinkGrant.mockResolvedValue({
+      public_id: GRANT.public_id, raw_token: "RAW", access_url: "https://portal.example/access#RAW",
+    });
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+      configurable: true,
+    });
+    wrap(<AccessLinksView />);
+    await user.click(await screen.findByRole("button", { name: "Copy link" }));
+    expect(await screen.findByDisplayValue("https://portal.example/access#RAW")).toBeInTheDocument();
+    expect(screen.getByText(/blocked clipboard access/i)).toBeInTheDocument();
+  });
+
+  it("explains a refused copy from the server", async () => {
+    api.copyMagicLinkGrant.mockRejectedValue(new api.ApiError(409, "expired"));
+    const user = userEvent.setup();
+    wrap(<AccessLinksView />);
+    await user.click(await screen.findByRole("button", { name: "Copy link" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Regenerate it/i);
+  });
+
+  it("disables Copy link for expired links and links issued before the feature", async () => {
+    api.listMagicLinkGrants.mockResolvedValue([
+      { ...GRANT, public_id: "mlg-exp", status: "EXPIRED" },
+      { ...GRANT, public_id: "mlg-old", has_recoverable_token: false },
+    ]);
+    wrap(<AccessLinksView />);
+    const copies = await screen.findAllByRole("button", { name: "Copy link" });
+    expect(copies).toHaveLength(2);
+    copies.forEach((b) => expect(b).toBeDisabled());
+    expect(screen.getByText(/Issued before Copy link existed/i)).toBeInTheDocument();
+  });
+
+  it("remediates a link with no recipient only by reissuing to an entered email", async () => {
+    api.listMagicLinkGrants.mockResolvedValue([
+      { ...GRANT, contact_email: "", contact_name: "", has_recoverable_token: false, needs_remediation: true },
+    ]);
+    api.regenerateMagicLinkGrant.mockResolvedValue({
+      ...GRANT, raw_token: "NEW", access_url: "https://portal.example/access#NEW",
+    });
+    const user = userEvent.setup();
+    wrap(<AccessLinksView />);
+    expect(await screen.findByText(/No email — regenerate required/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Extend" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Regenerate" }));
+    expect(api.regenerateMagicLinkGrant).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Recipient email"), "owner@abc.example");
+    await user.click(screen.getByRole("button", { name: "Reissue" }));
+    await waitFor(() =>
+      expect(api.regenerateMagicLinkGrant).toHaveBeenCalledWith(GRANT.public_id, { contact_email: "owner@abc.example" }),
+    );
   });
 });

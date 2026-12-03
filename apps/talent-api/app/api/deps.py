@@ -221,6 +221,12 @@ def get_talent_external_scope(
     if grant is None or not grant.is_valid:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, _EXTERNAL_AUTH_FAILED)
 
+    # Only a session minted by /verify-otp carries otp_verified=True. Any
+    # other session — including those issued before OTP existed — is
+    # rejected, as is any grant that has no registered recipient.
+    if not claims.external.otp_verified or not grant.contact_email:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, _EXTERNAL_AUTH_FAILED)
+
     return ExternalClientScope(
         grant_id=grant.id,
         client_id=grant.client_id,

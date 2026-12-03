@@ -228,6 +228,8 @@ export type MagicLinkGrantOut = {
   revoked_by_user_id: number | null;
   /** True when the encrypted_token column is populated and Copy Link is usable. */
   has_recoverable_token: boolean;
+  /** True when the grant has no contact_email and requires administrative remediation. */
+  needs_remediation: boolean;
 };
 
 export type MagicLinkGrantCreatedOut = MagicLinkGrantOut & {
@@ -245,18 +247,41 @@ export type CopyLinkResponse = {
 /** Returned by POST /api/talent/external/redeem when grant has contact_email. */
 export type OtpRequiredResponse = {
   status: "otp_required";
-  challenge_id: number;
+  /** UUID string — unpredictable external identifier, never the integer pk. */
+  challenge_token: string;
   masked_email: string;
+  /** True only when the mail service accepted the message for delivery. */
+  email_sent: boolean;
+  /** Seconds the emailed code stays valid. */
+  expires_in: number;
+  /** Seconds before another code may be requested. */
+  resend_after: number;
 };
 
-/** Returned by POST /api/talent/external/redeem on direct session. */
-export type RedeemSuccessResponse = {
+/** Body of POST /api/talent/external/verify-otp. */
+export type VerifyOtpRequest = {
+  token: string;
+  challenge_token: string;
+  otp_code: string;
+};
+
+/** Optional body of POST /grants/{public_id}/regenerate — honoured only for a
+ * link with no registered recipient (administrative remediation). */
+export type GrantRegenerateRequest = {
+  contact_email?: string;
+  contact_name?: string;
+};
+
+/** Returned by POST /api/talent/external/verify-otp — the only way a portal
+ * session is issued. */
+export type VerifyOtpResponse = {
   access_token: string;
   token_type: string;
   expires_in: number;
 };
 
-export type RedeemResponse = RedeemSuccessResponse | OtpRequiredResponse;
+/** /redeem never issues a session; it always starts verification. */
+export type RedeemResponse = OtpRequiredResponse;
 
 export const TALENT_CLIENT = "TALENT_CLIENT";
 export const TA_MEMBER = "TA_MEMBER";

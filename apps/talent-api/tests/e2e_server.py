@@ -17,6 +17,9 @@ if os.environ.get("CONTAINER_APP_NAME") or os.environ.get("APP_ENV", "developmen
 port = int(sys.argv[1])
 database = Path(tempfile.gettempdir()) / f"dijione-talent-e2e-{port}.db"
 os.environ["DATABASE_URL"] = f"sqlite:///{database.as_posix()}"
+# Every Playwright test re-opens links from one address within seconds; the
+# cooldown and rate limits are covered by pytest instead.
+os.environ["PORTAL_OTP_RESEND_COOLDOWN_SECONDS"] = "0"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import uvicorn  # noqa: E402
@@ -44,6 +47,33 @@ for method in ("record_audit_event", "notify_user", "broadcast_notification"):
 
 # Every test redeems from one address; pytest covers the limiter itself.
 redeem_rate_limiter.allow = lambda key: True
+
+from mail_client_py import MailClient, ProductionPolicy  # noqa: E402
+from mail_client_py.transport import MailOutcome, MailResult, MailTransport  # noqa: E402
+
+from app.services import portal_otp_service, portal_rate_limit  # noqa: E402
+
+portal_rate_limit.hit = lambda db, rule, key: True
+OUTBOX: dict[str, str] = {}
+
+
+class _Outbox(MailTransport):
+    """Captures the code from each verification email, keyed by recipient,
+    so the browser tests can complete the real OTP step."""
+
+    def send(self, *, to, subject, body, correlation_id, content_type="Text") -> MailResult:
+        import re
+
+        OUTBOX[to] = re.search(r"<strong>(\d{6})</strong>", body).group(1)
+        return MailResult(correlation_id=correlation_id, outcome=MailOutcome.SUBMITTED, sent=True)
+
+
+portal_otp_service.get_mail_client = lambda: MailClient(transport=_Outbox(), policy=ProductionPolicy())
+
+
+@app.get("/__e2e/last-otp")
+def _last_otp(to: str) -> dict:
+    return {"code": OUTBOX.get(to)}
 
 INTERNAL_NOTE = "internal-note-marker"
 RECRUITER_NOTE = "recruiter-secret-marker"
@@ -100,11 +130,12 @@ def seed() -> dict:
     interview(bella)
 
     grants = {
-        "alpha": make_magic_link_grant(db, alpha),
-        "beta": make_magic_link_grant(db, beta),
+        "alpha": make_magic_link_grant(db, alpha, contact_email="alpha@client.example"),
+        "beta": make_magic_link_grant(db, beta, contact_email="beta@client.example"),
         "expired": make_magic_link_grant(db, alpha, expires_delta=timedelta(days=-1)),
         "revoked": make_magic_link_grant(db, alpha, revoked=True),
-        "to_revoke": make_magic_link_grant(db, alpha),
+        "to_revoke": make_magic_link_grant(db, alpha, contact_email="to-revoke@client.example"),
+        "legacy": make_magic_link_grant(db, alpha, contact_email=""),
     }
     state = {
         "api": f"http://127.0.0.1:{port}",
@@ -112,6 +143,7 @@ def seed() -> dict:
         "alpha_request": alpha_request.id, "pending_request": pending.id, "beta_request": beta_request.id,
         "sam": sam.id, "hana": hana.id, "bella": bella.id,
         "tokens": {k: v[1] for k, v in grants.items()},
+        "emails": {k: v[0].contact_email for k, v in grants.items()},
         "to_revoke_id": grants["to_revoke"][0].public_id,
         "staff": {
             "ta": issue_token(201, full_name="Tara Member", role="TA_MEMBER"),
