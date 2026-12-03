@@ -10,7 +10,7 @@ import { OtpVerification } from "../OtpVerification";
 
 const pending = {
   status: "otp_required" as const,
-  challengeToken: "6f1c2a51-0b7e-4d0c-9b8c-1b2b3c4d5e6f",
+  challengeToken: crypto.randomUUID(),
   maskedEmail: "p***@abc.example",
   emailSent: true,
   expiresIn: 300,

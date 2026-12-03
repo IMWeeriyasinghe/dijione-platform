@@ -14,7 +14,7 @@ function mockFetch(impl: (url: string, init?: RequestInit) => Response | Promise
 
 const challenge = {
   status: "otp_required",
-  challenge_token: "6f1c2a51-0b7e-4d0c-9b8c-1b2b3c4d5e6f",
+  challenge_token: crypto.randomUUID(),
   masked_email: "p***@abc.example",
   email_sent: true,
   expires_in: 300,

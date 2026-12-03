@@ -1,6 +1,6 @@
 """Email client factory for talent-api portal OTP emails.
 
-Mirrors the atwork-api factory pattern: transport is cached (preserves Graph
+Transport is cached (preserves the Graph
 token), policy is not (allowlist changes should not need a restart).
 """
 

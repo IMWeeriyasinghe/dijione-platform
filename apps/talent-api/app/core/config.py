@@ -69,7 +69,7 @@ class Settings(BaseSettings):
     token_encryption_secret: str = "dev-only-token-encryption-secret-change-me"
 
     # Mail transport for talent-api (OTP emails to portal users).
-    # Same pattern as atwork-api: "null" | "graph".
+    # "null" | "graph" (Microsoft Graph through the system-assigned identity).
     mail_transport: str = "null"
     # Policy: "disabled" | "internal_allowlist" | "production"
     mail_policy: str = "disabled"
