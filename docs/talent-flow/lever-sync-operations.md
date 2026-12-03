@@ -65,7 +65,7 @@ A reconcile run is recorded in its own transaction; a recording failure is logge
 
 ## 4. Freshness shown to staff
 
-`GET /api/talent/recruitment/freshness` combines Lever ingestion (latest recruitment-api run) with the latest non-skipped TalentFlow reconcile. A request being accepted never counts.
+`GET /api/talent/integrations/recruitment/freshness` combines Lever ingestion (latest recruitment-api run) with the latest non-skipped TalentFlow reconcile. A request being accepted never counts.
 
 `stale` = no successful end-to-end run, or the last one is older than `RECRUITMENT_FRESHNESS_THRESHOLD_HOURS` (default **7**: the 6-hour schedule plus an hour for sync and reconcile). The time of a successful end-to-end run is the upstream completion of the last SUCCEEDED reconcile.
 
