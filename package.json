@@ -1,7 +1,7 @@
 {
   "name": "dijione-platform",
   "private": true,
-  "description": "Repository-level tooling for the DijiOne platform monorepo — see docs/platform/local-development.md.",
+  "description": "Repository-level tooling for the DijiOne platform monorepo \u2014 see docs/platform/local-development.md.",
   "workspaces": [
     "apps/shell-web",
     "apps/admin-web",
@@ -13,7 +13,8 @@
     "apps/atwork-web",
     "packages/design-system",
     "packages/auth-client-ts",
-    "packages/contracts"
+    "packages/contracts",
+    "packages/talent-portal-ui"
   ],
   "scripts": {
     "diagrams": "node scripts/generate-diagrams.js",

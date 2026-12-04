@@ -5,6 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ listClientPortfolios: vi.fn() }));
 vi.mock("@/lib/api", () => api);
+const scopeState = vi.hoisted(() => ({ canPreviewClients: true }));
+vi.mock("@dijione/auth-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@dijione/auth-client")>()),
+  useTalentScope: () => ({ isStaff: true, canPreviewClients: scopeState.canPreviewClients }),
+}));
 
 import ClientPortfoliosPage from "../page";
 
@@ -46,7 +51,7 @@ describe("ClientPortfoliosPage — card view + click-through", () => {
     expect(await screen.findByText("Simple Biz")).toBeInTheDocument();
     expect(screen.getByText("6 requests")).toBeInTheDocument();
     expect(screen.getByText("2 active")).toBeInTheDocument();
-    expect(screen.getByText(/4/)).toBeInTheDocument(); // shared-with-client count
+    expect(screen.getByText("shared with client", { exact: false }).textContent).toMatch(/^4 shared with client/); // shared-with-client count
 
     expect(screen.getByRole("link", { name: "Simple Biz" })).toHaveAttribute("href", "/clients/1");
     expect(screen.getByText("6 requests").closest("a")).toHaveAttribute("href", "/requests?client_id=1");
@@ -85,5 +90,53 @@ describe("ClientPortfoliosPage — card view + click-through", () => {
     await screen.findByText("Simple Biz");
     expect(screen.queryByText(/industry/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/account manager/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("ClientPortfoliosPage — search, filter, sort, pagination, View as Client", () => {
+  beforeEach(() => {
+    scopeState.canPreviewClients = true;
+    api.listClientPortfolios.mockResolvedValue([
+      client({ id: 1, name: "Simple Biz", status: "ACTIVE", active_requests: 2 }),
+      client({ id: 2, name: "Acme Corp", status: "INACTIVE", active_requests: 5 }),
+      client({ id: 3, name: "Zeta Ltd", status: "ACTIVE", active_requests: 0 }),
+    ]);
+  });
+
+  it("searches the whole list and clears", async () => {
+    const user = userEvent.setup();
+    wrap();
+    await screen.findByText("Simple Biz");
+    await user.type(screen.getByLabelText("Search clients"), "acme");
+    expect(screen.getByText("Acme Corp")).toBeInTheDocument();
+    expect(screen.queryByText("Simple Biz")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Clear filters/i }));
+    expect(screen.getByText("Simple Biz")).toBeInTheDocument();
+  });
+
+  it("filters by status and sorts by activity", async () => {
+    const user = userEvent.setup();
+    wrap();
+    await screen.findByText("Simple Biz");
+    await user.selectOptions(screen.getByLabelText("Filter by status"), "INACTIVE");
+    expect(screen.queryByText("Simple Biz")).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Filter by status"), "");
+    await user.selectOptions(screen.getByLabelText("Sort clients"), "active_requests");
+    const names = screen.getAllByText(/Simple Biz|Acme Corp|Zeta Ltd/).map((n) => n.textContent);
+    expect(names[0]).toBe("Acme Corp");
+  });
+
+  it("offers View as Client only to holders of the preview permission", async () => {
+    wrap();
+    await screen.findByText("Simple Biz");
+    const links = screen.getAllByRole("link", { name: /View as client/i });
+    expect(links[0].getAttribute("href")).toMatch(/^\/preview\/client\/\d+\?from=%2Fclients$/);
+  });
+
+  it("hides View as Client without the permission", async () => {
+    scopeState.canPreviewClients = false;
+    wrap();
+    await screen.findByText("Simple Biz");
+    expect(screen.queryByRole("link", { name: /View as client/i })).not.toBeInTheDocument();
   });
 });

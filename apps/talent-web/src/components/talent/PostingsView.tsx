@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@dijione/design-system";
+import { Button, Input } from "@dijione/design-system";
 import {
   EmptyState,
   ErrorState,
@@ -16,8 +16,9 @@ import {
   formatDate,
 } from "@dijione/design-system";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Search } from "lucide-react";
 import { useState } from "react";
-import { TABLE_PAGE_SIZES, keepPageWhile, usePaging } from "@/lib/paging";
+import { TABLE_PAGE_SIZES, keepPageWhile, useDebouncedSearch, usePaging } from "@/lib/paging";
 import { TalentPagination } from "./TalentPagination";
 import {
   type PostingRow,
@@ -93,12 +94,18 @@ export function PostingsView() {
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
   const [pickClientId, setPickClientId] = useState<number | null>(null);
   const [unmapTarget, setUnmapTarget] = useState<PostingRow | null>(null);
+  const { input: searchText, setInput: setSearchText, search } = useDebouncedSearch(paging.reset);
 
   const postings = useQuery({
-    queryKey: ["recruitment-postings", "paged", filter, paging.page, paging.pageSize],
+    queryKey: ["recruitment-postings", "paged", filter, paging.page, paging.pageSize, search],
     queryFn: () =>
-      listRecruitmentPostingsPaged({ view: filter, page: paging.page, page_size: paging.pageSize }),
-    placeholderData: keepPageWhile((k) => k[2] === filter),
+      listRecruitmentPostingsPaged({
+        view: filter,
+        search: search || undefined,
+        page: paging.page,
+        page_size: paging.pageSize,
+      }),
+    placeholderData: keepPageWhile((k) => k[2] === filter && k[5] === search),
   });
   const clients = useQuery({ queryKey: ["client-portfolios"], queryFn: listClientPortfolios });
 
@@ -142,6 +149,17 @@ export function PostingsView() {
         description="Lever job postings and their client mapping. A posting becomes visible to a client only once its 'DTC - <Client>' tag resolves to a verified client — or a staff member verifies it manually."
       />
 
+      <div className="relative mb-3 max-w-md">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dt-text-secondary" aria-hidden />
+        <Input
+          aria-label="Search postings"
+          placeholder="Search postings"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          className="pl-9"
+        />
+      </div>
+
       <div className="mb-2 flex flex-wrap gap-2">
         {FILTERS.map((f) => {
           const count = page.counts[f.key];
@@ -173,7 +191,10 @@ export function PostingsView() {
       </p>
 
       {page.total === 0 ? (
-        <EmptyState title="Nothing here" description="No postings match the current filter." />
+        <EmptyState
+          title="Nothing here"
+          description={search ? `No postings match "${search}" in this view.` : "No postings match the current filter."}
+        />
       ) : rows.length === 0 ? (
         <p className="mb-4 text-sm text-dt-text-secondary">
           This page is now empty — the list has changed.{" "}

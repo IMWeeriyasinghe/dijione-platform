@@ -68,6 +68,7 @@ TALENT_PERMISSIONS_BY_ROLE = {
         "talent.documents.create", "talent.requests.review",
     ],
 }
+TALENT_PERMISSIONS_BY_ROLE["TA_MANAGER"] = list(TALENT_PERMISSIONS_BY_ROLE["CUSTOMER_SUCCESS"])
 
 
 def issue_token(

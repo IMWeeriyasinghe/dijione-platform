@@ -1,6 +1,6 @@
 {
   "name": "talent-web",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3002",
@@ -21,7 +21,8 @@
     "next": "16.3.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "tailwind-merge": "^3.6.0"
+    "tailwind-merge": "^3.6.0",
+    "@dijione/talent-portal-ui": "*"
   },
   "devDependencies": {
     "@playwright/test": "1.49.1",

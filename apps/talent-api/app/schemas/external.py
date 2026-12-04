@@ -130,3 +130,24 @@ class CopyLinkResponse(BaseModel):
     public_id: str
     raw_token: str
     access_url: str
+
+
+class GrantPageOut(BaseModel):
+    """One server-side page of the caller's authorised grants."""
+
+    items: list[GrantOut]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+class ClientPreviewContextOut(BaseModel):
+    """Who is being previewed. ``grant_*`` is set only for an access-link
+    preview; a client-portfolio preview never implies an active link."""
+
+    kind: str
+    client_id: int
+    client_name: str
+    grant_public_id: str | None = None
+    grant_status: str | None = None

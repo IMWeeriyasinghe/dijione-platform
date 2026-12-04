@@ -7,6 +7,8 @@ import type {
   ClientPortfolioOut,
   ClientSafeCandidateOut,
   DocumentOut,
+  ExternalClientDashboardOut,
+  ExternalTalentRequestOut,
   InterviewOut,
   MessageOut,
   TaDashboardOut,
@@ -245,6 +247,23 @@ import type {
 export const listMagicLinkGrants = (clientId?: number) =>
   request<MagicLinkGrantOut[]>(`/api/talent/external/grants${qs({ client_id: clientId })}`);
 
+export type GrantPageParams = {
+  page: number;
+  page_size: number;
+  q?: string;
+  client_id?: number;
+  status?: "ACTIVE" | "EXPIRED" | "REVOKED";
+  expiring_within_days?: number;
+  redeemed?: boolean;
+  expires_from?: string;
+  expires_to?: string;
+  sort?: string;
+  direction?: "asc" | "desc";
+};
+
+export const pageMagicLinkGrants = (params: GrantPageParams) =>
+  request<PageOut<MagicLinkGrantOut>>(`/api/talent/external/grants/page${qs(params)}`);
+
 export const createMagicLinkGrant = (body: {
   client_id: number;
   contact_name?: string;
@@ -279,3 +298,32 @@ export const extendMagicLinkGrant = (publicId: string, expires_at: string) =>
     method: "POST",
     body: JSON.stringify({ expires_at }),
   });
+
+// --- Read-only View as Client (staff preview of the external workspace) ---
+// GET-only by construction: talent-api exposes no mutating preview route.
+export type PreviewKind = "grant" | "client";
+export type ClientPreviewContextOut = {
+  kind: PreviewKind;
+  client_id: number;
+  client_name: string;
+  grant_public_id: string | null;
+  grant_status: string | null;
+};
+
+const previewBase = (kind: PreviewKind, ref: string) =>
+  `/api/talent/preview/${kind}/${encodeURIComponent(ref)}`;
+
+export const getPreviewContext = (kind: PreviewKind, ref: string) =>
+  request<ClientPreviewContextOut>(previewBase(kind, ref));
+export const getPreviewDashboard = (kind: PreviewKind, ref: string) =>
+  request<ExternalClientDashboardOut>(`${previewBase(kind, ref)}/dashboard`);
+export const listPreviewRequests = (kind: PreviewKind, ref: string) =>
+  request<ExternalTalentRequestOut[]>(`${previewBase(kind, ref)}/requests`);
+export const getPreviewRequest = (kind: PreviewKind, ref: string, id: number) =>
+  request<ExternalTalentRequestOut>(`${previewBase(kind, ref)}/requests/${id}`);
+export const listPreviewRequestCandidates = (kind: PreviewKind, ref: string, id: number) =>
+  request<ClientSafeCandidateOut[]>(`${previewBase(kind, ref)}/requests/${id}/candidates`);
+export const getPreviewCandidate = (kind: PreviewKind, ref: string, applicationId: number) =>
+  request<ClientSafeCandidateOut>(`${previewBase(kind, ref)}/applications/${applicationId}`);
+export const listPreviewInterviews = (kind: PreviewKind, ref: string) =>
+  request<ClientInterviewOut[]>(`${previewBase(kind, ref)}/interviews`);

@@ -19,13 +19,18 @@ import {
 } from "@dijione/design-system";
 import type { MagicLinkGrantCreatedOut } from "@dijione/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Link2, Search, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Modal } from "./Modal";
+import { TalentPagination } from "./TalentPagination";
+import { ViewAsClientLink } from "./ViewAsClientLink";
 import {
   copyMagicLinkGrant,
   createMagicLinkGrant,
   extendMagicLinkGrant,
   listClientPortfolios,
-  listMagicLinkGrants,
+  pageMagicLinkGrants,
+  type GrantPageParams,
   regenerateMagicLinkGrant,
   revokeMagicLinkGrant,
   ApiError,
@@ -133,6 +138,52 @@ function OneTimeLinkPanel({
   );
 }
 
+const GRANT_PAGE_SIZES = [10, 20, 50, 100] as const;
+const EXPIRING_SOON_DAYS = 7;
+type SortKey = "client" | "contact" | "status" | "expires_at" | "issued_at" | "redeemed_at" | "last_used_at" | "use_count";
+type GrantFilters = {
+  clientId: number | null;
+  status: "" | "ACTIVE" | "EXPIRED" | "REVOKED";
+  redeemed: "" | "yes" | "no";
+  expiringSoon: boolean;
+  expiresFrom: string;
+  expiresTo: string;
+};
+const EMPTY_FILTERS: GrantFilters = {
+  clientId: null,
+  status: "",
+  redeemed: "",
+  expiringSoon: false,
+  expiresFrom: "",
+  expiresTo: "",
+};
+
+function SortableTh({
+  label,
+  active,
+  dir,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  dir: "asc" | "desc";
+  onClick: () => void;
+}) {
+  const Icon = !active ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <Th aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        onClick={onClick}
+        className="inline-flex items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dt-orange"
+      >
+        {label}
+        <Icon className={`h-3.5 w-3.5 ${active ? "text-dt-orange" : "opacity-40"}`} aria-hidden />
+      </button>
+    </Th>
+  );
+}
+
 export function AccessLinksView() {
   const qc = useQueryClient();
   const [clientId, setClientId] = useState<number | null>(null);
@@ -170,10 +221,72 @@ export function AccessLinksView() {
   }
 
   const clients = useQuery({ queryKey: ["client-portfolios"], queryFn: listClientPortfolios });
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [filters, setFiltersRaw] = useState<GrantFilters>(EMPTY_FILTERS);
+  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "issued_at", dir: "desc" });
+  const [requestedPage, setPage] = useState(1);
+  const [pageSize, setPageSizeRaw] = useState<number>(GRANT_PAGE_SIZES[0]);
+
+  // Any change to what is being looked at returns to page 1.
+  const setFilters: typeof setFiltersRaw = (next) => {
+    setFiltersRaw(next);
+    setPage(1);
+  };
+  const setPageSize = (size: number) => {
+    setPageSizeRaw(size);
+    setPage(1);
+  };
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebounced((prev) => {
+        const next = search.trim();
+        if (next !== prev) setPage(1);
+        return next;
+      });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  const [lastTotalPages, setLastTotalPages] = useState(1);
+  // A record-count change (e.g. the last row on the last page revoked) can
+  // leave the requested page past the end; read the last real page instead.
+  const page = Math.min(requestedPage, lastTotalPages);
+
+  const params: GrantPageParams = {
+    page,
+    page_size: pageSize,
+    q: debounced || undefined,
+    client_id: filters.clientId ?? undefined,
+    status: filters.status || undefined,
+    expiring_within_days: filters.expiringSoon ? EXPIRING_SOON_DAYS : undefined,
+    redeemed: filters.redeemed === "" ? undefined : filters.redeemed === "yes",
+    expires_from: filters.expiresFrom ? new Date(`${filters.expiresFrom}T00:00:00`).toISOString() : undefined,
+    expires_to: filters.expiresTo ? endOfDayIso(filters.expiresTo) : undefined,
+    sort: sort.key,
+    direction: sort.dir,
+  };
   const grants = useQuery({
-    queryKey: ["magic-link-grants"],
-    queryFn: () => listMagicLinkGrants(),
+    queryKey: ["magic-link-grants", "page", params],
+    queryFn: () => pageMagicLinkGrants(params),
+    placeholderData: (prev) => prev,
   });
+  if (grants.data && grants.data.total_pages !== lastTotalPages) setLastTotalPages(grants.data.total_pages);
+
+  const filtersActive =
+    debounced !== "" || JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
+  function clearFilters() {
+    setSearch("");
+    setDebounced("");
+    setFilters(EMPTY_FILTERS);
+  }
+  function toggleSort(key: SortKey) {
+    setPage(1);
+    setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "client" || key === "contact" ? "asc" : "desc" }));
+  }
+  const sortTh = (key: SortKey, label: string) => (
+    <SortableTh label={label} active={sort.key === key} dir={sort.dir} onClick={() => toggleSort(key)} />
+  );
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["magic-link-grants"] });
 
@@ -190,6 +303,7 @@ export function AccessLinksView() {
       setContactName("");
       setContactEmail("");
       setExpiryDate(dateInputValue(DEFAULT_EXPIRY_DAYS));
+      setGenerateOpen(false);
       invalidate();
     },
   });
@@ -254,16 +368,21 @@ export function AccessLinksView() {
     <div>
       <PageHeader
         title="Client Access Links"
-        description="Generate a secure magic link that lets a client (or prospect) open the Client Talent Review Workspace — a read-only view of their own approved candidates and progress. No login is provisioned; the link is the credential. Opening the link always requires a 6-digit verification code emailed to the registered contact, and again whenever a session ends. Revoke at any time."
+        description="Secure magic links that open the read-only Client Talent Review Workspace. Every visit requires a 6-digit code emailed to the registered contact. Revoke at any time."
+        action={
+          <Button onClick={() => setGenerateOpen(true)}>
+            <Link2 className="mr-1.5 h-4 w-4" aria-hidden />
+            Generate access link
+          </Button>
+        }
       />
 
       {freshLink && (
         <OneTimeLinkPanel grant={freshLink} onDismiss={() => rememberFreshLink(null)} />
       )}
 
-      <Card className="mb-6 p-6">
-        <h2 className="text-base font-semibold text-dt-text-primary">Generate a client access link</h2>
-        <p className="mt-1 text-sm text-dt-text-secondary">
+      <Modal open={generateOpen} onClose={() => setGenerateOpen(false)} title="Generate a client access link">
+        <p className="text-sm text-dt-text-secondary">
           One link per client contact. The contact email is required: the verification code is only
           ever sent there, and the recipient cannot change it. Expiry defaults to {DEFAULT_EXPIRY_DAYS} days and can be
           set anywhere from {MIN_EXPIRY_DAYS} to {MAX_EXPIRY_DAYS} days.
@@ -333,35 +452,128 @@ export function AccessLinksView() {
             {create.isPending ? "Generating…" : "Generate access link"}
           </Button>
         </div>
+      </Modal>
+
+      <Card className="mb-4 p-4">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dt-text-secondary" aria-hidden />
+              <Input
+                aria-label="Search access links"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search client, contact, email or link reference"
+                className="pl-9"
+              />
+            </div>
+            <Select
+              aria-label="Filter by client"
+              value={filters.clientId ?? ""}
+              onChange={(e) => setFilters((f) => ({ ...f, clientId: Number(e.target.value) || null }))}
+              className="md:w-48"
+            >
+              <option value="">All clients</option>
+              {(clients.data ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Filter by status"
+              value={filters.status}
+              onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value as GrantFilters["status"] }))}
+              className="md:w-40"
+            >
+              <option value="">All statuses</option>
+              <option value="ACTIVE">Active</option>
+              <option value="EXPIRED">Expired</option>
+              <option value="REVOKED">Revoked</option>
+            </Select>
+            <Select
+              aria-label="Filter by redemption"
+              value={filters.redeemed}
+              onChange={(e) => setFilters((f) => ({ ...f, redeemed: e.target.value as GrantFilters["redeemed"] }))}
+              className="md:w-44"
+            >
+              <option value="">Redeemed or not</option>
+              <option value="yes">Redeemed</option>
+              <option value="no">Not redeemed</option>
+            </Select>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <label className="inline-flex items-center gap-2 text-dt-text-primary">
+              <input
+                type="checkbox"
+                checked={filters.expiringSoon}
+                onChange={(e) => setFilters((f) => ({ ...f, expiringSoon: e.target.checked }))}
+                className="h-4 w-4 accent-dt-orange"
+              />
+              Expiring within {EXPIRING_SOON_DAYS} days
+            </label>
+            <span className="text-dt-text-secondary">Expires between</span>
+            <Input
+              type="date"
+              aria-label="Expires from"
+              value={filters.expiresFrom}
+              onChange={(e) => setFilters((f) => ({ ...f, expiresFrom: e.target.value }))}
+              className="w-40 py-1.5"
+            />
+            <span className="text-dt-text-secondary">and</span>
+            <Input
+              type="date"
+              aria-label="Expires to"
+              value={filters.expiresTo}
+              onChange={(e) => setFilters((f) => ({ ...f, expiresTo: e.target.value }))}
+              className="w-40 py-1.5"
+            />
+            {filtersActive && (
+              <Button size="sm" variant="ghost" onClick={clearFilters}>
+                <X className="mr-1 h-3.5 w-3.5" aria-hidden />
+                Clear filters
+              </Button>
+            )}
+          </div>
+        </div>
       </Card>
 
       {grants.isLoading ? (
         <LoadingState label="Loading access links…" />
       ) : grants.isError || !grants.data ? (
         <ErrorState onRetry={() => grants.refetch()} />
-      ) : grants.data.length === 0 ? (
-        <EmptyState
-          title="No access links yet"
-          description="Generate one above to give a client read-only visibility into their engagement."
-        />
+      ) : grants.data.total === 0 ? (
+        filtersActive ? (
+          <EmptyState
+            title="No access links match"
+            description="Try a different search or clear the filters."
+            action={<Button variant="secondary" onClick={clearFilters}>Clear filters</Button>}
+          />
+        ) : (
+          <EmptyState
+            title="No access links yet"
+            description="Use Generate access link to give a client read-only visibility into their engagement."
+          />
+        )
       ) : (
-        <div className="overflow-x-auto">
+        <Card className="overflow-hidden p-0">
+        <div className="overflow-x-auto" aria-busy={grants.isFetching}>
           <Table>
             <Thead>
               <Tr>
-                <Th>Client</Th>
-                <Th>Contact</Th>
+                {sortTh("client", "Client")}
+                {sortTh("contact", "Contact")}
                 <Th>Link</Th>
-                <Th>Status</Th>
-                <Th>Expires</Th>
-                <Th>Redeemed</Th>
-                <Th>Last used</Th>
-                <Th>Uses</Th>
+                {sortTh("status", "Status")}
+                {sortTh("expires_at", "Expires")}
+                {sortTh("redeemed_at", "Redeemed")}
+                {sortTh("last_used_at", "Last used")}
+                {sortTh("use_count", "Uses")}
                 <Th>Actions</Th>
               </Tr>
             </Thead>
             <tbody>
-              {grants.data.map((g) => {
+              {grants.data.items.map((g) => {
                 const cs = copyState[g.public_id];
                 return (
                   <Tr key={g.public_id}>
@@ -398,7 +610,15 @@ export function AccessLinksView() {
                     <Td>{g.use_count}</Td>
                     <Td>
                       {g.status === "REVOKED" ? (
-                        <span className="text-xs text-dt-text-secondary">Revoked {fmt(g.revoked_at)}</span>
+                        <div className="flex flex-col items-start gap-1.5">
+                          <span className="text-xs text-dt-text-secondary">Revoked {fmt(g.revoked_at)}</span>
+                          <ViewAsClientLink
+                            kind="grant"
+                            previewRef={g.public_id}
+                            from="/access-links"
+                            clientName={g.client_name}
+                          />
+                        </div>
                       ) : extendingId === g.public_id ? (
                         <div className="flex items-center gap-2">
                           <Input
@@ -465,11 +685,18 @@ export function AccessLinksView() {
                             >
                               Regenerate
                             </Button>
+                            <ViewAsClientLink
+                              kind="grant"
+                              previewRef={g.public_id}
+                              from="/access-links"
+                              clientName={g.client_name}
+                            />
                             <Button
                               size="sm"
                               variant="ghost"
                               disabled={revoke.isPending}
                               onClick={() => revoke.mutate(g.public_id)}
+                              className="text-dt-danger hover:bg-red-50"
                             >
                               Revoke
                             </Button>
@@ -549,6 +776,19 @@ export function AccessLinksView() {
             </tbody>
           </Table>
         </div>
+        <div className="border-t border-dt-border px-4 py-3">
+          <TalentPagination
+            page={grants.data.page}
+            pageSize={pageSize}
+            pageSizes={GRANT_PAGE_SIZES}
+            total={grants.data.total}
+            totalPages={grants.data.total_pages}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            noun={["access link", "access links"]}
+          />
+        </div>
+        </Card>
       )}
     </div>
   );

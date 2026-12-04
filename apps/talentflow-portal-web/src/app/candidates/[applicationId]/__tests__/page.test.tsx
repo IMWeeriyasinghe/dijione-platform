@@ -30,9 +30,16 @@ vi.mock("@/lib/api", () => api);
 
 import CandidateReviewPage from "../page";
 
+import { PortalDataProvider } from "@dijione/talent-portal-ui";
+import { EXTERNAL_SOURCE } from "@/lib/portal-source";
+
 function wrap(node: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}>{node}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={qc}>
+      <PortalDataProvider source={EXTERNAL_SOURCE}>{node}</PortalDataProvider>
+    </QueryClientProvider>,
+  );
 }
 
 function candidate(over: Partial<Record<string, unknown>> = {}) {

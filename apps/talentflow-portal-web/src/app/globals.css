@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @source "../../../../packages/design-system/src/**/*.{ts,tsx}";
+@source "../../../../packages/talent-portal-ui/src/**/*.{ts,tsx}";
 
 /* Official Dijital Team brand system — see
    packages/design-system/src/globals.css (the canonical source) and

@@ -3,6 +3,7 @@
 import { AccessManagementPage, AppShell, AuthGate, EmptyState, VersionFooter } from "@dijione/design-system";
 import type { NavSection } from "@dijione/design-system";
 import { useTalentScope } from "@dijione/auth-client";
+import { usePathname } from "next/navigation";
 import {
   Briefcase,
   Building2,
@@ -17,6 +18,7 @@ import {
 
 function TalentFlowContent({ children }: { children: React.ReactNode }) {
   const scope = useTalentScope();
+  const pathname = usePathname();
 
   if (!scope) {
     return (
@@ -37,6 +39,10 @@ function TalentFlowContent({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
+
+  // View as Client renders the external workspace full-screen, never inside
+  // the internal shell (talent-api still authorises every request).
+  if (pathname?.startsWith("/preview/") && scope.isStaff) return <>{children}</>;
 
   // Messages/Documents deliberately not in the top-level nav (DijiTalentFlow
   // simplification, approved plan §I.5): both are empty in the real dataset

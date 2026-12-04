@@ -9,6 +9,7 @@ import { ErrorState, LoadingState, EmptyState } from "@dijione/design-system";
 import { Card, CardContent } from "@dijione/design-system";
 import { StatusBadge } from "@dijione/design-system";
 import { RequestCard } from "@/components/talent/RequestCard";
+import { ViewAsClientLink } from "@/components/talent/ViewAsClientLink";
 import { formatDate } from "@dijione/design-system";
 
 export default function ClientPortfolioDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -42,7 +43,10 @@ export default function ClientPortfolioDetailPage({ params }: { params: Promise<
             <div>
               <h1 className="text-xl font-semibold text-dt-text-primary">{client.name}</h1>
             </div>
-            <StatusBadge status={client.status} />
+            <div className="flex items-center gap-2">
+              <ViewAsClientLink kind="client" previewRef={client.id} from={`/clients/${client.id}`} clientName={client.name} />
+              <StatusBadge status={client.status} />
+            </div>
           </div>
           {/* Industry / Account Manager omitted: real, nullable ClientOut
               columns, but nothing populates them for the real DTC-verified

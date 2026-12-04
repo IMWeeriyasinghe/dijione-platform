@@ -10,7 +10,7 @@ import { cn } from "@dijione/design-system";
 import { Button } from "@dijione/design-system";
 import { StatusBadge } from "@dijione/design-system";
 import { ErrorState, LoadingState } from "@dijione/design-system";
-import { StageProgressBar } from "@dijione/design-system";
+import { StageProgressBar, StageStepper } from "@dijione/design-system";
 import { OverviewTab } from "@/components/talent/tabs/OverviewTab";
 import { ClientCandidatesTab, StaffCandidatesTab } from "@/components/talent/tabs/CandidatesTab";
 import { MessagesTab } from "@/components/talent/tabs/MessagesTab";
@@ -52,11 +52,13 @@ export function RequestDetail({ requestId, initialTab }: { requestId: number; in
         Back to requests
       </Link>
 
-      <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-dt-border bg-dt-surface p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-6 rounded-2xl border border-dt-border bg-dt-surface p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-semibold text-dt-text-primary">{request.designation}</h1>
             <StatusBadge status={request.lifecycle_status} />
+            <StatusBadge status={request.current_stage} />
           </div>
           <p className="mt-1 text-sm text-dt-text-secondary">
             {request.request_code}
@@ -89,11 +91,18 @@ export function RequestDetail({ requestId, initialTab }: { requestId: number; in
           </div>
         )}
       </div>
+      <div className="mt-5 border-t border-dt-border pt-4">
+        <StageStepper stages={request.stage_timeline} />
+      </div>
+      </div>
 
-      <div className="mb-6 flex gap-1 overflow-x-auto border-b border-dt-border">
+      <div role="tablist" aria-label="Request sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-dt-border">
         {TABS.map((t) => (
           <button
             key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
             onClick={() => setTab(t)}
             className={cn(
               "whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition",

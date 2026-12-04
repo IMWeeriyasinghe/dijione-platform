@@ -70,3 +70,66 @@ export function StageProgressBar({ percent }: { percent: number }) {
     </div>
   );
 }
+
+/**
+ * Horizontal recruitment stepper: every canonical stage, done / current /
+ * upcoming, with a "Stage n of N" summary. Scrolls horizontally on narrow
+ * screens instead of wrapping, so the order always reads left to right.
+ */
+export function StageStepper({ stages }: { stages: StageProgress[] }) {
+  const currentIndex = stages.findIndex((s) => s.state === "CURRENT");
+  const doneCount = stages.filter((s) => s.state === "DONE").length;
+  const position = currentIndex >= 0 ? currentIndex + 1 : doneCount;
+  const current = currentIndex >= 0 ? stages[currentIndex] : undefined;
+  return (
+    <div>
+      <p className="mb-2 text-xs text-dt-text-secondary">
+        Stage {position} of {stages.length}
+        {current ? (
+          <>
+            {" · "}
+            <span className="font-semibold text-dt-burnt-orange">{current.label}</span>
+          </>
+        ) : null}
+      </p>
+      <ol className="flex items-start overflow-x-auto pb-1" aria-label="Recruitment progress">
+        {stages.map((s, i) => (
+          <li
+            key={s.stage}
+            className="flex min-w-[4.5rem] flex-1 flex-col items-center text-center"
+            aria-current={s.state === "CURRENT" ? "step" : undefined}
+          >
+            <div className="flex w-full items-center">
+              <div className={cn("h-0.5 flex-1", i === 0 ? "bg-transparent" : s.state === "UPCOMING" ? "bg-dt-border" : "bg-dt-success")} />
+              <div
+                className={cn(
+                  "flex size-6 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-bold",
+                  s.state === "DONE" && "border-dt-success bg-dt-success text-white",
+                  s.state === "CURRENT" && "border-dt-orange bg-dt-orange text-white ring-4 ring-dt-orange/15",
+                  s.state === "UPCOMING" && "border-dt-border bg-dt-surface text-dt-text-secondary",
+                )}
+              >
+                {s.state === "DONE" ? <Check className="size-3.5" aria-hidden /> : i + 1}
+              </div>
+              <div
+                className={cn(
+                  "h-0.5 flex-1",
+                  i === stages.length - 1 ? "bg-transparent" : s.state === "DONE" ? "bg-dt-success" : "bg-dt-border",
+                )}
+              />
+            </div>
+            <span
+              className={cn(
+                "mt-1.5 px-1 text-[11px] leading-tight",
+                s.state === "CURRENT" ? "font-semibold text-dt-burnt-orange" : s.state === "DONE" ? "text-dt-text-primary" : "text-dt-text-secondary",
+              )}
+            >
+              {s.label}
+              <span className="sr-only">{s.state === "DONE" ? " (completed)" : s.state === "CURRENT" ? " (current)" : ""}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
