@@ -157,8 +157,9 @@ export function OtpVerification({ rawToken, pending, resent = false, onSuccess, 
           .
         </div>
         <p className="mt-4 text-xs text-dt-text-secondary">
-          The code can only be sent to the registered address. If that address is wrong, ask your Dijital Team
-          contact to reissue the link.
+          The code can only be sent to the registered address shown above. If nothing arrives within a few minutes,
+          that address may be incorrect or unable to receive mail: ask your Dijital Team contact to check it and
+          reissue the link.
         </p>
       </div>
     </div>

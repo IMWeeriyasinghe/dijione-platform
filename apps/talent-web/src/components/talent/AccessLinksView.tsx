@@ -105,6 +105,10 @@ function OneTimeLinkPanel({
           <p className="mt-1 text-xs text-dt-warning">
             Shown once here. You can copy it now or use the Copy link action from the table later.
           </p>
+          <p className="mt-2 text-sm text-dt-text-primary">
+            Verification codes go only to <strong className="break-all">{grant.contact_email}</strong>. Check this
+            address is spelled correctly before sending the link — if it is wrong, the client cannot sign in.
+          </p>
           <code className="mt-2 block break-all rounded-md bg-dt-surface px-3 py-2 text-xs text-dt-text-primary">
             {grant.access_url}
           </code>
