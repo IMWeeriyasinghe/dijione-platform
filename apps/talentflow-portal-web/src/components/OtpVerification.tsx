@@ -8,6 +8,8 @@ import { OtpPending, verifyOtp } from "@/lib/external-auth";
 type Props = {
   rawToken: string;
   pending: OtpPending;
+  /** True when this code replaced an earlier one via "send a new code". */
+  resent?: boolean;
   onSuccess: (sessionToken: string) => void;
   /** Requests a new code. Resolves to a wait in seconds when the server
    * refuses because one was sent too recently, otherwise null. */
@@ -31,7 +33,7 @@ function mmss(total: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-export function OtpVerification({ rawToken, pending, onSuccess, onResend }: Props) {
+export function OtpVerification({ rawToken, pending, resent = false, onSuccess, onResend }: Props) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -86,6 +88,11 @@ export function OtpVerification({ rawToken, pending, onSuccess, onResend }: Prop
           Client Talent Review Workspace
         </p>
         <h1 className="mt-2 text-xl font-semibold text-dt-text-primary">Verify your email</h1>
+        {resent && pending.emailSent && (
+          <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800" role="status">
+            A new code has been sent. Earlier codes no longer work.
+          </p>
+        )}
         {pending.emailSent ? (
           <p className="mt-2 text-sm text-dt-text-secondary">
             We sent a 6-digit code to{" "}
@@ -150,8 +157,9 @@ export function OtpVerification({ rawToken, pending, onSuccess, onResend }: Prop
           .
         </div>
         <p className="mt-4 text-xs text-dt-text-secondary">
-          The code can only be sent to the registered address. If that address is wrong, ask your Dijital Team
-          contact to reissue the link.
+          The code can only be sent to the registered address shown above. If nothing arrives within a few minutes,
+          that address may be incorrect or unable to receive mail: ask your Dijital Team contact to check it and
+          reissue the link.
         </p>
       </div>
     </div>

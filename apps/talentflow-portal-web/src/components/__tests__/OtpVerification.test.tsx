@@ -81,3 +81,10 @@ describe("OtpVerification", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/no code was sent/);
   });
 });
+
+describe("OtpVerification resend notice", () => {
+  it("confirms a new code was sent and that earlier codes no longer work", () => {
+    render(<OtpVerification rawToken="raw-1" pending={pending} resent onSuccess={vi.fn()} onResend={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveTextContent(/new code has been sent/i);
+  });
+});

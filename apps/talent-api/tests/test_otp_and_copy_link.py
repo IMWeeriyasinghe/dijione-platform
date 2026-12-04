@@ -628,3 +628,13 @@ def test_api_refuses_dev_secrets_against_a_server_database_but_migrations_still_
                      portal_otp_hmac_secret="short", token_encryption_secret=strong)
     assert insecure_secrets(short) == ["portal_otp_hmac_secret"]
     assert insecure_secrets(Settings(app_env="development", database_url="sqlite:///x.db")) == []
+
+
+def test_failed_send_does_not_block_an_immediate_retry(api_client, client_abc, mailbox):
+    mailbox.outcome = MailOutcome.FAILED
+    link = create_link(api_client, client_abc)
+    assert redeem(api_client, link["raw_token"]).status_code == 503
+    mailbox.outcome = MailOutcome.SUBMITTED
+    resp = redeem(api_client, link["raw_token"])
+    assert resp.status_code == 200 and resp.json()["email_sent"] is True
+    assert len(mailbox.sent) == 2
