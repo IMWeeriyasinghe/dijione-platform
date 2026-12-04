@@ -74,7 +74,7 @@ describe("TalentShell", () => {
       clientId: null,
       isStaff: true,
       isClient: false,
-      isCustomerSuccessOrManager: false,
+      isCustomerSuccessOrManager: false, canPreviewClients: false,
       canManageAccess: false,
       accessAdminOnly: false,
     });
@@ -95,7 +95,7 @@ describe("TalentShell", () => {
       clientId: 42,
       isStaff: false,
       isClient: true,
-      isCustomerSuccessOrManager: false,
+      isCustomerSuccessOrManager: false, canPreviewClients: false,
       canManageAccess: false,
       accessAdminOnly: false,
     });

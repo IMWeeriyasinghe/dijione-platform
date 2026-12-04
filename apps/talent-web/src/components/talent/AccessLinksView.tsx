@@ -23,6 +23,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Link2, Search, X } from "lucide-react"
 import { useEffect, useState } from "react";
 import { Modal } from "./Modal";
 import { TalentPagination } from "./TalentPagination";
+import { ViewAsClientLink } from "./ViewAsClientLink";
 import {
   copyMagicLinkGrant,
   createMagicLinkGrant,
@@ -609,7 +610,15 @@ export function AccessLinksView() {
                     <Td>{g.use_count}</Td>
                     <Td>
                       {g.status === "REVOKED" ? (
-                        <span className="text-xs text-dt-text-secondary">Revoked {fmt(g.revoked_at)}</span>
+                        <div className="flex flex-col items-start gap-1.5">
+                          <span className="text-xs text-dt-text-secondary">Revoked {fmt(g.revoked_at)}</span>
+                          <ViewAsClientLink
+                            kind="grant"
+                            previewRef={g.public_id}
+                            from="/access-links"
+                            clientName={g.client_name}
+                          />
+                        </div>
                       ) : extendingId === g.public_id ? (
                         <div className="flex items-center gap-2">
                           <Input
@@ -676,11 +685,18 @@ export function AccessLinksView() {
                             >
                               Regenerate
                             </Button>
+                            <ViewAsClientLink
+                              kind="grant"
+                              previewRef={g.public_id}
+                              from="/access-links"
+                              clientName={g.client_name}
+                            />
                             <Button
                               size="sm"
                               variant="ghost"
                               disabled={revoke.isPending}
                               onClick={() => revoke.mutate(g.public_id)}
+                              className="text-dt-danger hover:bg-red-50"
                             >
                               Revoke
                             </Button>

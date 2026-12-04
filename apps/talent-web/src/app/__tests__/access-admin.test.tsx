@@ -24,7 +24,7 @@ import { TalentShell } from "../talent-shell";
 import AccessPage from "../access/page";
 
 const scope = vi.mocked(useTalentScope);
-const base = { clientId: null, isCustomerSuccessOrManager: false };
+const base = { clientId: null, isCustomerSuccessOrManager: false , canPreviewClients: false};
 
 describe("DijiTalentFlow access administration", () => {
   it("an access administrator without a business role sees only Access, not the client workspace", () => {

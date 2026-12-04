@@ -262,6 +262,8 @@ export function useTalentScope() {
       isStaff: !access.accessAdminOnly && STAFF_ROLES.has(role.role),
       isClient: !access.accessAdminOnly && role.role === "TALENT_CLIENT",
       isCustomerSuccessOrManager: role.role === "CUSTOMER_SUCCESS" || role.role === "TA_MANAGER",
+      // Read-only View as Client. UI hint only — talent-api enforces it.
+      canPreviewClients: (role.permissions ?? []).includes("talent.clients.preview"),
       ...access,
     };
   }, [user]);

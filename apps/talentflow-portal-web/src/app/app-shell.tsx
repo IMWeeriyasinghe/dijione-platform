@@ -1,19 +1,15 @@
 "use client";
 
 import { BrandLogo, VersionFooter } from "@dijione/design-system";
+import { PortalDataProvider, PortalFrame } from "@dijione/talent-portal-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Briefcase, CalendarClock, LayoutDashboard, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { ExternalAuthProvider, useExternalAuth } from "@/lib/external-auth";
-
-const NAV = [
-  { label: "Overview", href: "/", icon: LayoutDashboard },
-  { label: "Requests", href: "/requests", icon: Briefcase },
-  { label: "Interviews", href: "/interviews", icon: CalendarClock },
-];
+import { EXTERNAL_SOURCE } from "@/lib/portal-source";
 
 function NoSession({ hasLink }: { hasLink: boolean }) {
   return (
@@ -63,57 +59,38 @@ function Shell({ children }: { children: React.ReactNode }) {
   if (!session) return <NoSession hasLink={hasLink} />;
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-dt-border bg-dt-surface px-6 py-4">
-        <div className="flex items-center gap-3">
-          {/* 120px = the guideline's stated minimum on-screen width for the
-              wordmark without a tagline. */}
-          <BrandLogo width={120} />
-          <div className="border-l border-dt-border pl-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-dt-text-secondary">
-              Dijital Team
-            </p>
-            <h1 className="text-lg font-semibold text-dt-text-primary">
-              Client Talent Review Workspace
-            </h1>
-          </div>
-        </div>
-        <nav className="flex items-center gap-4 text-sm font-medium text-dt-text-secondary">
-          {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className="hover:text-dt-text-primary">
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <button
-          type="button"
-          onClick={clear}
-          className="flex items-center gap-1.5 rounded-lg border border-dt-border px-3 py-1.5 text-sm text-dt-text-secondary hover:text-dt-text-primary"
-        >
-          <LogOut className="size-4" />
-          Sign out
-        </button>
-      </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">{children}</main>
-      <footer className="space-y-1 px-6 py-4 text-center text-xs text-dt-text-secondary">
-        <p>A read-only view of your engagement, provided by Dijital Team.</p>
-        {/* Every DijiOne app owns and exposes its own version/build identity
-            — no exemption for an external/client-facing portal. Reuses the
-            same VersionFooter architecture as the internal apps, styled
-            (tone="light") to sit quietly under the existing client-facing
-            message rather than compete with it. */}
-        <div className="[&_p]:!text-dt-text-secondary">
-        <VersionFooter
-          appName="Client Talent Review Workspace"
-          version={process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0"}
-          gitSha={process.env.NEXT_PUBLIC_GIT_SHA ?? "dev"}
-          // releaseDate intentionally omitted — not wired to a runtime
-          // RELEASE_DATE source yet (round 3 only did this for birthday-web).
-          tone="light"
-        />
-        </div>
-      </footer>
-    </div>
+    <PortalDataProvider source={EXTERNAL_SOURCE}>
+      <PortalFrame
+        currentPath={pathname}
+        action={
+          <button
+            type="button"
+            onClick={clear}
+            className="flex items-center gap-1.5 rounded-lg border border-dt-border px-3 py-1.5 text-sm text-dt-text-secondary hover:text-dt-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dt-orange"
+          >
+            <LogOut className="size-4" aria-hidden />
+            Sign out
+          </button>
+        }
+        footer={
+          <footer className="space-y-1 px-6 py-4 text-center text-xs text-dt-text-secondary">
+            <p>A read-only view of your engagement, provided by Dijital Team.</p>
+            {/* Every DijiOne app owns and exposes its own version/build
+                identity — no exemption for the client-facing portal. */}
+            <div className="[&_p]:!text-dt-text-secondary">
+              <VersionFooter
+                appName="Client Talent Review Workspace"
+                version={process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0"}
+                gitSha={process.env.NEXT_PUBLIC_GIT_SHA ?? "dev"}
+                tone="light"
+              />
+            </div>
+          </footer>
+        }
+      >
+        {children}
+      </PortalFrame>
+    </PortalDataProvider>
   );
 }
 

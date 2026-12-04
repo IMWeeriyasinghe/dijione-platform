@@ -27,6 +27,11 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api", () => api);
+const scopeState = vi.hoisted(() => ({ canPreviewClients: true }));
+vi.mock("@dijione/auth-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@dijione/auth-client")>()),
+  useTalentScope: () => ({ isStaff: true, canPreviewClients: scopeState.canPreviewClients }),
+}));
 
 import {
   AccessLinksView,
@@ -385,5 +390,14 @@ describe("AccessLinksView — search, filters, sorting, pagination", () => {
     wrap(<AccessLinksView />);
     await user.type(screen.getByLabelText("Search access links"), "nobody");
     expect(await screen.findByText("No access links match")).toBeInTheDocument();
+  });
+});
+
+describe("AccessLinksView — View as Client", () => {
+  it("links each row to a read-only preview of that access link", async () => {
+    wrap(<AccessLinksView />);
+    await screen.findAllByText("ABC Company");
+    const link = screen.getByRole("link", { name: /View as client/i });
+    expect(link.getAttribute("href")).toBe("/preview/grant/mlg-abc123?from=%2Faccess-links");
   });
 });
