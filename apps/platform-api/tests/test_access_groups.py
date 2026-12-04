@@ -355,3 +355,10 @@ def test_jwt_claims_include_group_derived_module_roles(api_client, db, two_tenan
     claims = get_auth_provider().decode_token(resp.json()["access_token"])
     assert claims["module_roles"][MODULE_TALENT_FLOW]["role"] == "TA_MEMBER"
     assert "talent.candidates.read" in claims["module_roles"][MODULE_TALENT_FLOW]["permissions"]
+
+
+def test_client_preview_is_granted_only_to_customer_success_and_ta_manager():
+    from app.core.permissions import TALENT_ROLES
+
+    holders = {r.key for r in TALENT_ROLES if "talent.clients.preview" in r.permissions}
+    assert holders == {"CUSTOMER_SUCCESS", "TA_MANAGER"}

@@ -7,6 +7,7 @@ from app.api.routes import (
     recruitment,
     talent_applications,
     talent_candidates,
+    talent_client_preview,
     talent_clients,
     talent_dashboard,
     talent_documents,
@@ -74,6 +75,7 @@ app.include_router(talent_documents.router)
 app.include_router(talent_dashboard.router)
 app.include_router(talent_external.router)
 app.include_router(talent_external_admin.router)
+app.include_router(talent_client_preview.router)
 app.include_router(talent_postings.router)
 app.include_router(recruitment.router)
 app.include_router(recruitment.internal_router)
