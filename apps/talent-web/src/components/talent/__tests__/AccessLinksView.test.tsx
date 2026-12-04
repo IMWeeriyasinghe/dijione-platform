@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,11 @@ const api = vi.hoisted(() => ({
   regenerateMagicLinkGrant: vi.fn(),
   extendMagicLinkGrant: vi.fn(),
   copyMagicLinkGrant: vi.fn(),
+  // The view reads one server page; existing fixtures keep using the list mock.
+  pageMagicLinkGrants: vi.fn(async (params: { page_size: number }) => {
+    const items = (await api.listMagicLinkGrants()) as unknown[];
+    return { items, total: items.length, page: 1, page_size: params.page_size, total_pages: 1 };
+  }),
   ApiError: class ApiError extends Error {
     status: number;
     constructor(status: number, message: string) {
@@ -33,6 +38,14 @@ import {
 function wrap(node: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{node}</QueryClientProvider>);
+}
+
+async function generateVia(user: ReturnType<typeof userEvent.setup>, email: string) {
+  await user.click(screen.getByRole("button", { name: /Generate access link/i }));
+  const dialog = await screen.findByRole("dialog");
+  await user.selectOptions(within(dialog).getByLabelText(/^Client/i), "1");
+  await user.type(within(dialog).getByLabelText(/Contact email/i), email);
+  await user.click(within(dialog).getByRole("button", { name: /Generate access link/i }));
 }
 
 const GRANT = {
@@ -74,7 +87,7 @@ describe("AccessLinksView", () => {
     wrap(<AccessLinksView />);
     expect((await screen.findAllByText("ABC Company")).length).toBeGreaterThan(0);
     expect(screen.getByText(/Ab3xTk9p/)).toBeInTheDocument();
-    expect(screen.getByText(/^active$/i)).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText(/^active$/i)).toBeInTheDocument();
     // The list view must never carry a raw token or the access URL.
     expect(screen.queryByText(/\/access#/)).not.toBeInTheDocument();
   });
@@ -89,9 +102,7 @@ describe("AccessLinksView", () => {
     wrap(<AccessLinksView />);
 
     await screen.findAllByText("ABC Company");
-    await user.selectOptions(screen.getByLabelText(/Client/i), "1");
-    await user.type(screen.getByLabelText(/Contact email/i), "priya@abc.example");
-    await user.click(screen.getByRole("button", { name: /Generate access link/i }));
+    await generateVia(user, "priya@abc.example");
 
     await waitFor(() =>
       expect(screen.getByText("http://localhost:3100/access#RAW-TOKEN-VALUE")).toBeInTheDocument(),
@@ -124,9 +135,7 @@ describe("AccessLinksView", () => {
     const first = wrap(<AccessLinksView />);
 
     await screen.findAllByText("ABC Company");
-    await user.selectOptions(screen.getByLabelText(/Client/i), "1");
-    await user.type(screen.getByLabelText(/Contact email/i), "priya@abc.example");
-    await user.click(screen.getByRole("button", { name: /Generate access link/i }));
+    await generateVia(user, "priya@abc.example");
     await waitFor(() =>
       expect(screen.getByText("http://localhost:3100/access#RAW-TOKEN-VALUE")).toBeInTheDocument(),
     );
@@ -336,5 +345,45 @@ describe("AccessLinksView — Copy link", () => {
     await waitFor(() =>
       expect(api.regenerateMagicLinkGrant).toHaveBeenCalledWith(GRANT.public_id, { contact_email: "owner@abc.example" }),
     );
+  });
+});
+
+describe("AccessLinksView — search, filters, sorting, pagination", () => {
+  const lastParams = () => api.pageMagicLinkGrants.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+
+  it("requests 10 per page, newest first, by default", async () => {
+    wrap(<AccessLinksView />);
+    await screen.findAllByText("ABC Company");
+    expect(lastParams()).toMatchObject({ page: 1, page_size: 10, sort: "issued_at", direction: "desc" });
+  });
+
+  it("sends search and status to the server and clears them", async () => {
+    const user = userEvent.setup();
+    wrap(<AccessLinksView />);
+    await screen.findAllByText("ABC Company");
+    await user.type(screen.getByLabelText("Search access links"), "priya");
+    await user.selectOptions(screen.getByLabelText("Filter by status"), "REVOKED");
+    await waitFor(() => expect(lastParams()).toMatchObject({ q: "priya", status: "REVOKED", page: 1 }));
+    await user.click(screen.getByRole("button", { name: /Clear filters/i }));
+    await waitFor(() => expect(lastParams().q).toBeUndefined());
+    expect(lastParams().status).toBeUndefined();
+  });
+
+  it("sorts by a column and toggles direction", async () => {
+    const user = userEvent.setup();
+    wrap(<AccessLinksView />);
+    await screen.findAllByText("ABC Company");
+    await user.click(screen.getByRole("button", { name: /^Client/ }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ sort: "client", direction: "asc" }));
+    await user.click(screen.getByRole("button", { name: /^Client/ }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ sort: "client", direction: "desc" }));
+  });
+
+  it("shows a filtered empty state with a clear action", async () => {
+    api.listMagicLinkGrants.mockResolvedValue([]);
+    const user = userEvent.setup();
+    wrap(<AccessLinksView />);
+    await user.type(screen.getByLabelText("Search access links"), "nobody");
+    expect(await screen.findByText("No access links match")).toBeInTheDocument();
   });
 });

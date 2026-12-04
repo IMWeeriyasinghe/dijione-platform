@@ -245,6 +245,23 @@ import type {
 export const listMagicLinkGrants = (clientId?: number) =>
   request<MagicLinkGrantOut[]>(`/api/talent/external/grants${qs({ client_id: clientId })}`);
 
+export type GrantPageParams = {
+  page: number;
+  page_size: number;
+  q?: string;
+  client_id?: number;
+  status?: "ACTIVE" | "EXPIRED" | "REVOKED";
+  expiring_within_days?: number;
+  redeemed?: boolean;
+  expires_from?: string;
+  expires_to?: string;
+  sort?: string;
+  direction?: "asc" | "desc";
+};
+
+export const pageMagicLinkGrants = (params: GrantPageParams) =>
+  request<PageOut<MagicLinkGrantOut>>(`/api/talent/external/grants/page${qs(params)}`);
+
 export const createMagicLinkGrant = (body: {
   client_id: number;
   contact_name?: string;
