@@ -6,12 +6,12 @@
 |---|---|
 | Document title | DijiTalentFlow: User Manual |
 | Document purpose | Explains how Dijital Team staff run talent requests from Lever postings and control what clients see, and how client contacts use the Client Talent Review Workspace. |
-| Document version | 1.7 |
-| Publication date | 3 December 2026 |
+| Document version | 1.8 |
+| Publication date | 4 December 2026 |
 | Document status | Final. No formal review or approval process applies to these manuals. Hosted UAT verification was not performed (see section K). |
-| Application version | DijiTalentFlow: Talent Acquisition Workspace v1.6.0 (`talent-web`), Client Talent Review Workspace v1.1.0 (`talentflow-portal-web`) |
+| Application version | DijiTalentFlow: Talent Acquisition Workspace v1.7.1 (`talent-web`), Client Talent Review Workspace v1.2.0 (`talentflow-portal-web`) |
 | Platform name | DijiOne by Dijital Team |
-| Release reference | Pull request #243 (verification codes, Copy link) and pull request #244 (`fix/lever-sync`: Lever sync reliability, end-to-end sync status, active-work counts) |
+| Release reference | Pull request #247 (UI/UX modernisation, read-only View as Client) and pull request #248 (Access Links layout); earlier: #243 (verification codes, Copy link), #244 (Lever sync) |
 | Solutions Architect & Development Engineer | Madushanka Weeriyasinghe |
 | Business owner | Dijital Team |
 | Document owner | Madushanka Weeriyasinghe |
@@ -32,7 +32,8 @@ Dates are the dates of the documentation commits in the repository; all revision
 | 1.4 | 15 November 2026 | Document control and revision history added; information classification and distribution stated; footer shows version and classification. (documentation commit `41923a1`) | Madushanka Weeriyasinghe | No formal review |
 | 1.5 | 15 November 2026 | Document control corrected: confirmed Solutions Architect & Development Engineer, business owner and document owner; review and approval fields removed (no formal review process applies); standard hyphens used throughout. (documentation commit on `docs/end-user-manuals`) | Madushanka Weeriyasinghe | No formal review |
 | 1.6 | 3 December 2026 | Client access links: mandatory recipient email, emailed 6-digit verification code on every sign-in, Copy link, remediation of links without a recipient, session behaviour, security guidance and troubleshooting; new and replaced screenshots; access-link lifecycle and verification diagrams. (documentation commit `ab17ae0`) | Madushanka Weeriyasinghe | No formal review |
-| 1.7 | 3 December 2026 | Recruitment data panel: end-to-end sync states (Syncing, Up to date, Delayed, Partially failed, Failed, Status unavailable) and what to do, the out-of-date warning, precise meaning of Active requests, Active applications and Offers in progress; troubleshooting and known limitations. (this revision) | Madushanka Weeriyasinghe | No formal review |
+| 1.7 | 3 December 2026 | Recruitment data panel: end-to-end sync states (Syncing, Up to date, Delayed, Partially failed, Failed, Status unavailable) and what to do, the out-of-date warning, precise meaning of Active requests, Active applications and Offers in progress; troubleshooting and known limitations. | Madushanka Weeriyasinghe | No formal review |
+| 1.8 | 4 December 2026 | Modernised screens: Client Access Links (Generate dialog, search, filters, sorting, 10 per page), read-only View as Client (new section E13), Client Portfolios search/filter/sort/paging, Interview Manager filters, Recruitment Postings search, request header stepper and Key facts; permission matrix and screenshots updated. (this revision) | Madushanka Weeriyasinghe | No formal review |
 
 **DijiTalentFlow by Dijital Team**: talent operations and client recruitment visibility.
 
@@ -43,8 +44,8 @@ Dates are the dates of the documentation commits in the repository; all revision
 | I am… | Start with | Most-used workflows |
 |---|---|---|
 | Talent Acquisition Member | [TA Member guide](#talent-acquisition-member) | [Check data](#e1-check-that-the-data-is-current-and-refresh-it) · [Map postings](#e2-map-a-lever-posting-to-a-client) · [Update stage](#e4-update-a-requests-stage-and-the-message-the-client-sees) · [Share candidates](#e5-share-candidates-with-the-client) · [Interviews](#e7-schedule-an-interview-and-track-it) · [Client access](#e10-give-a-client-access) |
-| Customer Success | [Customer Success guide](#customer-success) | As TA Member, plus [Review a pending request](#e12-review-a-pending-request-customer-success-ta-manager) |
-| TA Manager | [TA Manager guide](#ta-manager) | As Customer Success, plus mapping conflicts and Reopen |
+| Customer Success | [Customer Success guide](#customer-success) | As TA Member, plus [Review a pending request](#e12-review-a-pending-request-customer-success-ta-manager) · [View as Client](#e13-view-as-client-read-only-preview) |
+| TA Manager | [TA Manager guide](#ta-manager) | As Customer Success (including [View as Client](#e13-view-as-client-read-only-preview)), plus mapping conflicts and Reopen |
 | Client contact (external) | [Client guide](#client-contact-talent-client) | [What the client does](#e11-what-the-client-does-client-talent-review-workspace) |
 
 ## Contents
@@ -233,9 +234,10 @@ Rejected, hired and withdrawn applications, applications archived in Lever, and 
 
 ### Lists, search and pages
 
-- **Search** boxes filter as you type (request title or code; candidate name or title; application role title).
-- **Filters** are drop-downs (for example **All stages**, **All statuses**).
-- Lists are paged. Under each list: "Showing 1–5 of 5 requests", **Per page** (12, 24, 48, 96 for cards; 20, 50, 100 for postings), and **Previous** / **Next** with page numbers.
+- **Search** boxes filter as you type (request title or code; candidate name or title; application role title; client name on **Client Portfolios**; candidate, role or client on **Interview Manager**; posting on **Recruitment Postings**; client, contact, email or link reference on **Client Access Links**). Search always covers every record you are allowed to see, not just the page on screen.
+- **Filters** are drop-downs (for example **All stages**, **All statuses**). When any search or filter is active, **Clear filters** resets them.
+- Column headings with ⇅ arrows sort the table; select again to reverse the order.
+- Lists are paged. Under each list: "Showing 1–5 of 5 requests", **Per page** (12, 24, 48, 96 for cards; 20, 50, 100 for tables; 10, 20, 50, 100 for Client Access Links), first/previous/next/last buttons and page numbers. Changing a search, filter, sort or page size returns to page 1.
 
 ### Status and stage badges
 
@@ -318,6 +320,7 @@ Read each column from top to bottom, then move to the next column. Staff move a 
 | Recruitment Postings: verify, change, unmap | Yes | Yes | Yes | No |
 | Recruitment Postings: **Reopen** | Only with **All Clients** scope | Only with **All Clients** scope | Only with **All Clients** scope | No |
 | Client Access Links | Yes | Yes | Yes | No |
+| **View as Client** (read-only preview, E13) | No | Yes | Yes | No |
 | **Sync now** | Yes | Yes | Yes | No |
 | Create talent requests or candidates by hand | No (retired) | No | No | No |
 
@@ -527,7 +530,9 @@ Only **Auto-verified** and **Manually verified** postings are visible to a clien
 
    ![Request overview](screenshots/22-request-overview.png)
 
-The **Overview** tab shows description, seniority, location, engagement, target start, priority and the progress timeline. Requests created from Lever often have only some of these filled in.
+The request header shows the lifecycle and current-stage badges, the client-facing status text, the progress bar and a **stage stepper** ("Stage 3 of 9 · Sourcing") with every stage marked done, current or upcoming. The **Overview** tab shows the description, required skills and notes beside **Key facts** (seniority, location, engagement, target start, priority, progress and active candidates). Requests created from Lever often have only some of these filled in.
+
+![Request page header and Overview](screenshots/76-request-detail.png)
 
 ### E4. Update a request's stage and the message the client sees
 
@@ -660,7 +665,9 @@ flowchart TD
 
 5. To record what happened, open **Interview Manager** and change the status drop-down: **Scheduled**, **Completed**, **Cancelled**, **Rescheduled**, **No Show**. It saves immediately.
 
-   ![Interview Manager](screenshots/44-interview-manager.png)
+   Interview Manager opens on **Upcoming** (soonest first). Switch to **Past** (most recent first) or **All**, search by candidate, role or client, and filter by status.
+
+   ![Interview Manager](screenshots/77-interview-manager.png)
 
 **Expected result:** If the interview is visible to the client **and** the candidate is shared, the client sees it under **Interviews** with a **Join** link.
 
@@ -699,9 +706,9 @@ To see offers, open **Applications** with the Offer filter (the dashboard's **Of
 | **Roles** | All DijiTalentFlow staff roles (Talent Acquisition Member, Customer Success, TA Manager), for clients in their client scope. Clients cannot create or manage links. |
 | **Start at** | **Client Access Links** |
 
-1. Under **Generate a client access link**, choose the **Client**, enter the **Contact name** and the **Contact email** (required), and choose **Expires on** (default 14 days, from 1 to 90 days).
+1. Select **Generate access link** (top right). In the dialog, choose the **Client**, enter the **Contact name** and the **Contact email** (required), and choose **Expires on** (default 14 days, from 1 to 90 days).
 
-   ![Client Access Links](screenshots/60-access-links-empty.png)
+   ![Generate access link dialog](screenshots/73-generate-link-modal.png)
 
    > **Important:** The contact email is where every verification code is sent. Check it carefully. The recipient cannot change it, and DijiTalentFlow never sends a code anywhere else.
 
@@ -709,9 +716,13 @@ To see offers, open **Applications** with the Offer filter (the dashboard's **Of
 
    ![Access link generated (link blurred)](screenshots/61-access-link-generated.png)
 
-3. The table lists each link with **CLIENT**, **CONTACT**, **LINK** (a short prefix only), **STATUS**, **EXPIRES**, **REDEEMED**, **LAST USED**, **USES** and **ACTIONS**. The actions are, in order, **Copy link**, **Extend**, **Regenerate** and **Revoke**.
+3. The table lists each link with **CLIENT**, **CONTACT**, **LINK** (a short prefix only), **STATUS**, **EXPIRES**, **REDEEMED**, **LAST USED**, **USES** and **ACTIONS**, 10 per page by default. The actions are, in order, **Copy link**, **Extend**, **Regenerate**, the eye icon (**View as client**, Customer Success and TA Manager only, section E13) and **Revoke** (in red).
 
-   ![Access links table](screenshots/62-access-links-table.png)
+   ![Access links table](screenshots/72-access-links.png)
+
+   To find a link, type a client name, contact name, email address or link reference in the search box. Narrow the list with **All clients**, **All statuses** (Active, Expired, Revoked), **Redeemed or not**, **Expiring within 7 days** or an **Expires between** date range, and sort by any column with ⇅ arrows. Searches never match the secret part of a link.
+
+   ![Searching access links](screenshots/74-access-links-search.png)
 
 4. Manage a link:
    - **Copy link**: copies the link again, for example after you refresh the page or sign in on another day. It does not create a new link and does not change the expiry date or usage history. A confirmation appears under the buttons. Copy link is available only for **Active** links issued since this release; each copy is recorded in the audit log.
@@ -894,6 +905,32 @@ In the current release requests come from Lever already approved, so this review
 
 ---
 
+### E13. View as Client (read-only preview)
+
+| | |
+|---|---|
+| **Purpose** | See exactly what a client sees in the Client Talent Review Workspace, for example before sending a link or when a client asks a question, without their link or verification code. |
+| **Roles** | **Customer Success** and **TA Manager**, for clients in their client scope. TA Members and clients do not have it. |
+| **Start at** | **Client Portfolios** (card or table), a client's detail page, or a row in **Client Access Links** |
+
+1. Select **View as client** (or the eye icon in tables).
+
+   ![View as client on Client Portfolios](screenshots/70-client-portfolios-cards.png)
+
+2. The client workspace opens with a banner: **Viewing as *Client name* — Read-only Preview**. From **Client Portfolios** it shows the client-level view ("no access link implied"); from **Client Access Links** it names the link and its status.
+
+   ![Preview overview](screenshots/79-view-as-client-overview.png)
+
+3. Use **Overview**, **Requests** and **Interviews** exactly as the client would. You see only what the client sees: requests for that client, candidates marked **Client Visible**, and client-visible interviews. Internal notes, hidden candidates and other clients never appear.
+
+   ![Preview of a request](screenshots/80-view-as-client-request.png)
+
+4. Select **Exit preview** to return to the screen you came from.
+
+> **Note:** A preview never signs in as the client, never sends a verification code and never changes the link's **REDEEMED**, **LAST USED** or **USES**. Nothing in the preview can change data. Every page you view is recorded in the audit log under your own name. A revoked or expired link can still be previewed (the banner shows its status); the client cannot open it.
+
+![Preview on a phone](screenshots/82-view-as-client-mobile.png)
+
 ## F. Role-specific operating guides
 
 Each guide below is a complete routine for one role. The workflow references (E1, E5 …) point to more detail and screenshots if you need them.
@@ -930,10 +967,11 @@ Each guide below is a complete routine for one role. The workflow references (E1
 
 **Your job:** everything in the TA Member routine, plus owning the client relationship.
 
-**Your screens:** the same as a Talent Acquisition Member, plus **Review Request** on a request that is pending review.
+**Your screens:** the same as a Talent Acquisition Member, plus **Review Request** on a request that is pending review and **View as client** (E13).
 
 - Check **NEEDS ATTENTION — PENDING CUSTOMER SUCCESS REVIEW** on the dashboard. In the current release it is normally empty; if a request appears, open it and select **Review Request** to approve, reject or ask for clarification (E12).
 - Usually you manage the client's access links and agree the client-facing wording with the TA team (E4, E10).
+- Before sending a link, or when a client asks what they can see, use **View as client** to check their workspace read-only (E13).
 
 ### TA Manager
 
