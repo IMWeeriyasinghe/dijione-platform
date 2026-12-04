@@ -31,7 +31,7 @@ export function TaDashboardView() {
       {/* "Available Candidates" (availability_status==AVAILABLE) is
           intentionally not shown — that field has no real source and is
           structurally 0 against Lever-promoted data (plan §D). */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <MetricCard label="Clients" value={data.clients} icon={Building2} href="/clients" />
         <MetricCard
           label="Active Requests"
