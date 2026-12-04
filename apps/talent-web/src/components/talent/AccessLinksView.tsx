@@ -577,7 +577,7 @@ export function AccessLinksView() {
                 const cs = copyState[g.public_id];
                 return (
                   <Tr key={g.public_id}>
-                    <Td>
+                    <Td className="min-w-[8rem]">
                       <div className="font-medium text-dt-text-primary">{g.client_name}</div>
                       <div className="text-xs text-dt-text-secondary">Issued {fmt(g.issued_at)}</div>
                     </Td>
@@ -644,8 +644,8 @@ export function AccessLinksView() {
                           </Button>
                         </div>
                       ) : (
-                        <div className="flex flex-col gap-1.5">
-                          <div className="flex flex-wrap gap-2">
+                        <div className="flex w-[14.5rem] flex-col gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <Button
                               size="sm"
                               variant="secondary"
@@ -690,6 +690,7 @@ export function AccessLinksView() {
                               previewRef={g.public_id}
                               from="/access-links"
                               clientName={g.client_name}
+                              compact
                             />
                             <Button
                               size="sm"

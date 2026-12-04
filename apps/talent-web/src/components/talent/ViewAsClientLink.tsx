@@ -32,7 +32,7 @@ export function ViewAsClientLink({
     <Link
       href={previewHref(kind, previewRef, from)}
       title={`Open the client workspace as ${clientName} sees it (read-only)`}
-      aria-label={compact ? `View as ${clientName}` : undefined}
+      aria-label={compact ? `View as client: ${clientName}` : undefined}
       className={`inline-flex items-center gap-1.5 rounded-lg border border-dt-border bg-dt-surface px-2.5 py-1.5 text-xs font-medium text-dt-text-primary transition hover:border-dt-orange hover:text-dt-burnt-orange focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dt-orange ${className}`}
     >
       <Eye className="size-3.5" aria-hidden />
