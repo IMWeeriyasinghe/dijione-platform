@@ -130,3 +130,13 @@ class CopyLinkResponse(BaseModel):
     public_id: str
     raw_token: str
     access_url: str
+
+
+class GrantPageOut(BaseModel):
+    """One server-side page of the caller's authorised grants."""
+
+    items: list[GrantOut]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int

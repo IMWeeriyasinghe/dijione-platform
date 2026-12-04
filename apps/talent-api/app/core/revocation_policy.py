@@ -23,6 +23,7 @@ ROUTE_POLICY: dict[str, str] = {
     "GET /api/talent/candidates/paged": SENSITIVE,
     "GET /api/talent/candidates/{candidate_id}": SENSITIVE,
     "GET /api/talent/external/grants": SENSITIVE,
+    "GET /api/talent/external/grants/page": SENSITIVE,
     "POST /api/talent/external/grants": SENSITIVE,
     "POST /api/talent/external/grants/{public_id}/copy-link": SENSITIVE,
     "POST /api/talent/external/grants/{public_id}/extend": SENSITIVE,

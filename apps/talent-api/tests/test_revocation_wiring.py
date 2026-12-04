@@ -174,6 +174,7 @@ def test_bulk_personal_data_is_sensitive_not_read():
         "GET /api/talent/candidates", "GET /api/talent/candidates/paged", "GET /api/talent/candidates/{candidate_id}",
         "GET /api/talent/applications", "GET /api/talent/applications/paged",
         "GET /api/talent/requests/{request_id}/documents", "GET /api/talent/external/grants",
+        "GET /api/talent/external/grants/page",
     ):
         assert ROUTE_POLICY[key] == "SENSITIVE", key
 

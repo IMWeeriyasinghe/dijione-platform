@@ -15,10 +15,14 @@ returns 409 with an explanation.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from datetime import datetime
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import TalentScope, require_staff_scope
+from app.api.pagination import require_page_size, total_pages
 from app.db.session import get_db
 from app.repositories.client_repo import ClientRepository
 from app.repositories.magic_link_grant_repo import MagicLinkGrantRepository
@@ -28,6 +32,7 @@ from app.schemas.external import (
     GrantCreateRequest,
     GrantExtendRequest,
     GrantOut,
+    GrantPageOut,
     GrantRegenerateRequest,
 )
 from app.services.audit_service import AuditService
@@ -79,6 +84,55 @@ def list_grants(
         client_id=client_id, allowed_client_ids=scope.client_ids
     )
     return [_to_out(g, names.get(g.client_id, "")) for g in grants]
+
+
+GRANT_PAGE_SIZES = (10, 20, 50, 100)
+GrantSort = Literal["client", "contact", "status", "expires_at", "issued_at", "redeemed_at", "last_used_at", "use_count"]
+
+
+@router.get("/page", response_model=GrantPageOut)
+def page_grants(
+    page: int = Query(1, ge=1),
+    page_size: int = 10,
+    q: str = Query("", max_length=200),
+    client_id: int | None = None,
+    status_filter: Literal["ACTIVE", "EXPIRED", "REVOKED"] | None = Query(None, alias="status"),
+    expiring_within_days: int | None = Query(None, ge=1, le=90),
+    redeemed: bool | None = None,
+    expires_from: datetime | None = None,
+    expires_to: datetime | None = None,
+    sort: GrantSort = "issued_at",
+    direction: Literal["asc", "desc"] = "desc",
+    scope: TalentScope = Depends(require_staff_scope),
+    db: Session = Depends(get_db),
+) -> GrantPageOut:
+    """Server-side search/filter/sort/pagination for Client Access Links.
+    Applies to the caller's complete authorised set (portfolio scope is
+    enforced in SQL); a client outside scope yields an empty page."""
+    require_page_size(page_size, GRANT_PAGE_SIZES)
+    if client_id is not None and not _client_in_scope(scope, client_id):
+        return GrantPageOut(items=[], total=0, page=1, page_size=page_size, total_pages=1)
+    rows, total = MagicLinkGrantRepository(db).page_for_scope(
+        allowed_client_ids=scope.client_ids,
+        page=page,
+        page_size=page_size,
+        q=q,
+        client_id=client_id,
+        status=status_filter,
+        expiring_within_days=expiring_within_days,
+        redeemed=redeemed,
+        expires_from=expires_from,
+        expires_to=expires_to,
+        sort=sort,
+        direction=direction,
+    )
+    return GrantPageOut(
+        items=[_to_out(g, name) for g, name in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages(total, page_size),
+    )
 
 
 @router.post("", response_model=GrantCreatedOut, status_code=status.HTTP_201_CREATED)
