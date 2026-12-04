@@ -43,7 +43,7 @@ for (const tab of ["Overview", "Candidates", "Interviews", "Messages", "Document
     await signIn(page, "TA_MEMBER", 201);
     await page.addInitScript(([k, v]) => localStorage.setItem(k, v), ["dijione.devToken", seed.staff.ta]);
     await page.goto(`/talent-flow/requests/${seed.alpha_request}`);
-    await page.getByRole("button", { name: tab }).click(LOAD);
+    await page.getByRole("tab", { name: tab }).click(LOAD);
     await page.waitForLoadState("networkidle");
     await audit(page, `request/${tab}`);
   });
@@ -64,7 +64,7 @@ test("dialogs are named, contain focus, announce errors and restore focus", asyn
   await signIn(page, "TA_MEMBER", 201);
   await page.addInitScript(([k, v]) => localStorage.setItem(k, v), ["dijione.devToken", seed.staff.ta]);
   await page.goto(`/talent-flow/requests/${seed.alpha_request}`);
-  await page.getByRole("button", { name: "Interviews" }).click(LOAD);
+  await page.getByRole("tab", { name: "Interviews" }).click(LOAD);
   const opener = page.getByRole("button", { name: "Schedule Interview" });
   await opener.click(LOAD);
   const dialog = page.getByRole("dialog", { name: "Schedule Interview" });

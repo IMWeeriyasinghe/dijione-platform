@@ -147,7 +147,7 @@ test("staff can move a request through stages", async ({ page, request }) => {
 test("sharing a candidate reaches the portal and withdrawing removes them", async ({ page, request }) => {
   await signIn(page, "ta");
   await page.goto(`/talent-flow/requests/${seed.alpha_request}?tab=Candidates`);
-  await page.getByRole("button", { name: "Candidates" }).click(LOAD);
+  await page.getByRole("tab", { name: "Candidates" }).click(LOAD);
   const row = page.getByRole("row").filter({ hasText: "Hana Hidden" });
   const box = row.getByRole("checkbox");
   await expect(box).not.toBeChecked(LOAD);
@@ -170,7 +170,7 @@ test("staff can schedule an interview", async ({ page, request }) => {
   const before = (await (await talentApi(request, "ta", "/interviews")).json()).length;
   await signIn(page, "ta");
   await page.goto(`/talent-flow/requests/${seed.alpha_request}`);
-  await page.getByRole("button", { name: "Interviews" }).click(LOAD);
+  await page.getByRole("tab", { name: "Interviews" }).click(LOAD);
   await page.getByRole("button", { name: "Schedule Interview" }).click(LOAD);
   await page.locator("#application").selectOption(String(seed.sam));
   await page.locator("#scheduled-at").fill("2030-01-15T10:00");
