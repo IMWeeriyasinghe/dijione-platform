@@ -128,3 +128,11 @@ def test_preview_matches_the_external_portal_projection(api_client, world):
     dash = api_client.get(f"{base}/dashboard", headers=cs()).json()
     assert dash["client_name"] == "ABC Company"
     assert {r["request_code"] for r in dash["requests"]} <= {"TA-1"}
+
+
+def test_preview_permission_is_held_only_by_client_facing_staff_roles():
+    from app.api.routes.talent_client_preview import PREVIEW_PERMISSION
+    from tests.conftest import TALENT_PERMISSIONS_BY_ROLE
+
+    holders = {role for role, perms in TALENT_PERMISSIONS_BY_ROLE.items() if PREVIEW_PERMISSION in perms}
+    assert holders == {"CUSTOMER_SUCCESS", "TA_MANAGER"}

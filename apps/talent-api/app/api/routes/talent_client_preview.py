@@ -14,8 +14,12 @@ client is chosen differs:
   implication that an active external link exists.
 
 Authorisation is re-evaluated on every request from the caller's signed
-claims: the ``talent.clients.preview`` permission (CUSTOMER_SUCCESS and
-TA_MANAGER only) *and* the client inside the caller's portfolio scope. A
+claims: ``PREVIEW_PERMISSION`` *and* the client inside the caller's
+portfolio scope. ``PREVIEW_PERMISSION`` is the existing
+``talent.requests.review`` permission, held only by CUSTOMER_SUCCESS and
+TA_MANAGER (not TA_MEMBER, never a client role) — the client-facing roles.
+Reusing it needs no platform catalog change; a dedicated permission can
+replace this one constant later. A
 client or grant outside scope is an indistinguishable 404. Only GET routes
 exist, so every mutation is rejected by the router (405). Each view writes a
 separate ``talent.client_preview.viewed`` audit event carrying the real
@@ -46,7 +50,7 @@ from app.services.dashboard_service import DashboardService
 from app.services.interview_service import InterviewService
 from app.services.talent_request_service import TalentRequestService
 
-PREVIEW_PERMISSION = "talent.clients.preview"
+PREVIEW_PERMISSION = "talent.requests.review"
 router = APIRouter(prefix="/api/talent/preview", tags=["talent-client-preview"])
 _NOT_FOUND = "Not found"
 

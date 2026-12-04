@@ -8,8 +8,8 @@ import { previewHref } from "@/lib/preview";
 
 /**
  * Entry point to the read-only View as Client preview. Rendered only for
- * holders of ``talent.clients.preview`` (a UI hint — talent-api authorises
- * every preview request itself).
+ * CUSTOMER_SUCCESS / TA_MANAGER (``talent.requests.review``) — a UI hint;
+ * talent-api authorises every preview request itself.
  */
 export function ViewAsClientLink({
   kind,

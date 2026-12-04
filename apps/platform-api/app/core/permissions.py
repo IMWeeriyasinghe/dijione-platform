@@ -143,12 +143,6 @@ TALENT_PERMISSIONS: list[PermissionDef] = [
         MODULE_TALENT_FLOW, "Requests",
     ),
     PermissionDef(
-        "talent.clients.preview", "View as Client (read-only)",
-        "Preview the external client workspace for a client in one's portfolio, read-only, "
-        "without the client's link or verification code. Every preview is audited.",
-        MODULE_TALENT_FLOW, "Requests",
-    ),
-    PermissionDef(
         "talent.requests.read_own", "View Own Requests", "View talent requests for one's own organization.",
         MODULE_TALENT_FLOW, "Requests",
     ),
@@ -283,13 +277,13 @@ TALENT_ROLES: list[RoleDef] = [
         "CUSTOMER_SUCCESS", "Customer Success",
         "Reviews and approves incoming talent requests in addition to standard staff access.",
         MODULE_TALENT_FLOW,
-        _TA_MEMBER_PERMISSIONS + ("talent.requests.review", "talent.clients.preview"),
+        _TA_MEMBER_PERMISSIONS + ("talent.requests.review",),
     ),
     RoleDef(
         "TA_MANAGER", "TA Manager",
         "TA Member permissions plus Customer Success review rights and cross-client oversight.",
         MODULE_TALENT_FLOW,
-        _TA_MEMBER_PERMISSIONS + ("talent.requests.review", "talent.clients.preview"),
+        _TA_MEMBER_PERMISSIONS + ("talent.requests.review",),
     ),
 ]
 
